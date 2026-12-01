@@ -197,8 +197,28 @@ yarn ios:open   # open ios/App/App.xcodeproj in Xcode
    Developer App -> Trust. The phone needs internet for this. Then run
    again.
 
-Selecting the team writes =DEVELOPMENT_TEAM= into
-~ios/App/App.xcodeproj/project.pbxproj~. Do not upstream that line.
+*** Signing team
+
+The App target's Debug and Release configurations are based on the
+tracked ~ios/App/App/Signing.xcconfig~, which includes the untracked
+~ios/App/App/Local.xcconfig~ (ignored by git). Put your team ID there:
+
+#+BEGIN_SRC conf
+DEVELOPMENT_TEAM = <your team id>
+#+END_SRC
+
+To find the ID, select your team in Xcode once (step 1 above): Xcode
+writes =DEVELOPMENT_TEAM = <id>;= into
+~ios/App/App.xcodeproj/project.pbxproj~. Copy the value into
+~Local.xcconfig~ and revert the project file with ~git checkout
+ios/App/App.xcodeproj/project.pbxproj~. With a paid membership, the
+team ID is also listed under Membership details on
+[[https://developer.apple.com/account][developer.apple.com/account]].
+
+Never commit a team ID in ~project.pbxproj~: it is personal, and a
+value there overrides ~Local.xcconfig~ for everyone. Without
+~Local.xcconfig~, simulator builds still work; device builds fail
+with "Signing requires a development team".
 
 *** Build and install from the command line
 
@@ -252,8 +272,9 @@ to ~ios/App/App/Info.plist~.
 - "Untrusted Developer" when launching: trust the developer profile on
   the phone (see above).
 - The app no longer opens after 7 days: rebuild and reinstall.
-- Signing errors: pass ~-allowProvisioningUpdates~, make sure a team
-  is selected in Xcode, the Mac is online and the phone is unlocked.
+- Signing errors: pass ~-allowProvisioningUpdates~, make sure
+  ~ios/App/App/Local.xcconfig~ sets your =DEVELOPMENT_TEAM=, the Mac
+  is online and the phone is unlocked.
 - Dropbox reports a =redirect_uri= mismatch: the redirect URI in the
   App Console differs from =NATIVE_OAUTH_REDIRECT_URI=.
 - The login sheet does not return to the app: check =CFBundleURLTypes=

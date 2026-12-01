@@ -1,0 +1,10 @@
+// Base configuration of the App target (Debug and Release).
+//
+// The signing team is personal, so it is not committed. Put it into
+// Local.xcconfig next to this file (ignored by git), for example:
+//
+//   DEVELOPMENT_TEAM = <your team id>
+//
+// See "Signing team" in CONTRIBUTING.org.
+
+#include? "Local.xcconfig"
