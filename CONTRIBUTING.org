@@ -255,6 +255,32 @@ xcrun simctl launch booted ch.200ok.organice.dev
 
 Use any simulator listed by ~xcrun simctl list devices available~.
 
+*** App icon, launch screen and status bar
+
+The app icon and launch screen are generated from ~public/organice.png~
+with ImageMagick (~brew install imagemagick~), on the Solarized Light
+background =#fdf6e3=. App icons must be opaque, hence ~-alpha off~:
+
+#+BEGIN_SRC shell
+magick public/organice.png -background '#fdf6e3' -flatten -fuzz 3% -trim +repage \
+  -resize x800 -gravity center -extent 1024x1024 -alpha off -strip \
+  PNG24:ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png
+S=ios/App/App/Assets.xcassets/Splash.imageset
+magick public/organice.png -background '#fdf6e3' -flatten -fuzz 3% -trim +repage \
+  -resize x720 -gravity center -extent 2732x2732 -alpha off -strip \
+  PNG24:$S/splash-2732x2732.png
+cp $S/splash-2732x2732.png $S/splash-2732x2732-1.png
+cp $S/splash-2732x2732.png $S/splash-2732x2732-2.png
+#+END_SRC
+
+=ios.contentInset: "always"= in ~capacitor.config.json~ keeps the web
+content out of the status bar, Dynamic Island and home indicator
+areas. ~OrganiceBridgeViewController~ in
+~ios/App/App/CapacitorView.swift~ paints those areas in the page's
+background colour and switches the status bar text between light and
+dark so it follows organice's theme. None of this touches the web
+build.
+
 *** Bundle ID and regenerating ~ios/~
 
 Capacitor's ~cap add ios~ rejects =ch.200ok.organice.dev= ("Each
@@ -264,8 +290,10 @@ regenerate ~ios/~, set a placeholder =appId= such as
 =ch.twohundredok.organice.dev= in ~capacitor.config.json~, run ~npx cap
 add ios~, then set the real ID again in ~capacitor.config.json~ and in
 both =PRODUCT_BUNDLE_IDENTIFIER= lines of
-~ios/App/App.xcodeproj/project.pbxproj~, and re-add =CFBundleURLTypes=
-to ~ios/App/App/Info.plist~.
+~ios/App/App.xcodeproj/project.pbxproj~, re-add =CFBundleURLTypes=
+to ~ios/App/App/Info.plist~, and restore
+~OrganiceBridgeViewController~ in ~ios/App/App/CapacitorView.swift~,
+the app icon and the launch screen images (see above).
 
 *** Troubleshooting
 
