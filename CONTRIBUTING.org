@@ -273,13 +273,13 @@ cp $S/splash-2732x2732.png $S/splash-2732x2732-1.png
 cp $S/splash-2732x2732.png $S/splash-2732x2732-2.png
 #+END_SRC
 
-=ios.contentInset: "always"= in ~capacitor.config.json~ keeps the web
-content out of the status bar, Dynamic Island and home indicator
-areas. ~OrganiceBridgeViewController~ in
-~ios/App/App/CapacitorView.swift~ paints those areas in the page's
-background colour and switches the status bar text between light and
-dark so it follows organice's theme. None of this touches the web
-build.
+~SafeAreaBridgeContainer~ in ~ios/App/App/CapacitorView.swift~ lays
+out Capacitor's web view inside the safe area, so no page content,
+scrolled or not, can end up under the status bar, Dynamic Island or
+home indicator. It paints the strips outside the safe area in the
+page's background colour and switches the status bar text between
+light and dark so it follows organice's theme. None of this touches
+the web build.
 
 *** Bundle ID and regenerating ~ios/~
 
@@ -292,7 +292,7 @@ add ios~, then set the real ID again in ~capacitor.config.json~ and in
 both =PRODUCT_BUNDLE_IDENTIFIER= lines of
 ~ios/App/App.xcodeproj/project.pbxproj~, re-add =CFBundleURLTypes=
 to ~ios/App/App/Info.plist~, and restore
-~OrganiceBridgeViewController~ in ~ios/App/App/CapacitorView.swift~,
+~SafeAreaBridgeContainer~ in ~ios/App/App/CapacitorView.swift~,
 the app icon and the launch screen images (see above).
 
 *** Troubleshooting
