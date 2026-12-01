@@ -2,6 +2,5 @@
   "appId": "ch.200ok.organice.dev",
   "appName": "organice",
   "webDir": "dist",
-  "server": { "errorPath": "index.html" },
-  "ios": { "contentInset": "always" }
+  "server": { "errorPath": "index.html" }
 }
