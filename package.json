@@ -10,6 +10,10 @@
   },
   "dependencies": {
     "@bity/oauth2-auth-code-pkce": "^2.13.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/browser": "^9.0.2",
+    "@capacitor/core": "^9.0.0",
+    "@capacitor/ios": "^9.0.0",
     "@fortawesome/fontawesome-free": "5.1.1",
     "@parcel/service-worker": "^2.14.4",
     "@types/node-fetch": "^2.5.7",
@@ -66,11 +70,14 @@
     "prettier": "./node_modules/.bin/prettier \"**/*.js\"",
     "prettier-eslint": "./node_modules/.bin/prettier-eslint \"`pwd`/**/*.js\"",
     "lint": "eslint src",
-    "postinstall": "if [ \"$ON_HEROKU\" ]; then npm install -g serve; fi"
+    "postinstall": "if [ \"$ON_HEROKU\" ]; then npm install -g serve; fi",
+    "ios:sync": "rm -rf dist && yarn build && cap sync ios",
+    "ios:open": "cap open ios"
   },
   "devDependencies": {
     "@babel/core": "^7.16.0",
     "@babel/plugin-proposal-private-property-in-object": "^7.21.11",
+    "@capacitor/cli": "^9.0.0",
     "@parcel/packager-raw-url": "2.14.4",
     "@parcel/transformer-inline-string": "2.14.4",
     "@parcel/transformer-sass": "^2.14.4",
