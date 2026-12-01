@@ -9,7 +9,11 @@ import GitLabLogo from 'url:./gitlab.svg';
 import ForgejoLogo from 'url:./forgejo.svg';
 
 import { persistField } from '../../util/settings_persister';
-import { dropboxRedirectUri, isNativeApp, openAuthorizationUrl } from '../../lib/native_app';
+import {
+  dropboxRedirectUri,
+  openAuthorizationUrl,
+  persistOAuthSignInStart,
+} from '../../lib/native_app';
 import {
   createGitlabOAuth,
   gitLabProjectIdFromURL,
@@ -121,7 +125,7 @@ function GitLab() {
     evt.preventDefault();
     const projectId = gitLabProjectIdFromURL(project);
     if (projectId) {
-      persistField('authenticatedSyncService', 'GitLab');
+      persistOAuthSignInStart('GitLab');
       persistField('gitLabProject', projectId);
       createGitlabOAuth().fetchAuthorizationCode();
     } else {
@@ -258,10 +262,7 @@ export default class SyncServiceSignIn extends PureComponent {
   }
 
   handleDropboxClick() {
-    // In the native app, this is persisted only once a code arrives
-    // (`listenForDropboxRedirect`), so that a cancelled login does not
-    // leave the app signed in without a token.
-    if (!isNativeApp()) persistField('authenticatedSyncService', 'Dropbox');
+    persistOAuthSignInStart('Dropbox');
     const REDIRECT_URI = dropboxRedirectUri();
 
     const dbxAuth = new DropboxAuth({

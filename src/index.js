@@ -6,7 +6,7 @@ import './index.css';
 import './fontawesome.css';
 import App from './App';
 import { readCachedFiles } from './util/file_persister';
-import { isNativeApp, listenForDropboxRedirect } from './lib/native_app';
+import { isNativeApp, listenForOAuthRedirect } from './lib/native_app';
 
 const rootElement = document.getElementById('root');
 
@@ -44,7 +44,7 @@ function render() {
   });
 }
 
-listenForDropboxRedirect();
+listenForOAuthRedirect();
 render();
 
 // The service worker caches the app, so that it also starts offline.
