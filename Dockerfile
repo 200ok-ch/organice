@@ -1,7 +1,7 @@
 # Multi-stage Dockerfile for organice
 # Supports both development and production builds
 
-FROM node:20.17.0-bookworm AS base
+FROM node:24.23.0-bookworm AS base
 
 WORKDIR /opt/organice
 
@@ -47,7 +47,7 @@ RUN bin/transient_env_vars.sh bait >> .env
 RUN yarn build
 
 # Production stage
-FROM node:20.17.0-bookworm-slim AS production
+FROM node:24.23.0-bookworm-slim AS production
 
 RUN npm install -g serve
 

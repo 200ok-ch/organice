@@ -3,7 +3,7 @@
   "version": "0.2.0",
   "private": true,
   "engines": {
-    "node": "^20.17.0"
+    "node": "^24.23.0"
   },
   "resolutions": {
     "@babel/core": "^7.16.0"
