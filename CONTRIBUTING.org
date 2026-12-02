@@ -189,19 +189,12 @@ xcrun devicectl device install app --device <UDID> \
 
 - ~ios/App/App/CapacitorView.swift~ keeps the web view inside the safe
   area and colours the status bar to match organice's theme.
-- App icon and launch screen are generated from ~public/organice.png~:
-  #+BEGIN_SRC shell
-  magick public/organice.png -background '#fdf6e3' -flatten -fuzz 3% -trim +repage \
-    -resize x800 -gravity center -extent 1024x1024 -alpha off -strip \
-    PNG24:ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png
-  #+END_SRC
-  The launch images in ~Splash.imageset~ use ~-resize x720 -extent 2732x2732~.
 - ~npx cap add ios~ rejects =ch.200ok.organice.dev= (segments must start
   with a letter). To regenerate ~ios/~, run it with a placeholder
   =appId=, then restore the real ID (~capacitor.config.json~, both
   =PRODUCT_BUNDLE_IDENTIFIER= lines), =CFBundleURLTypes= in
-  ~Info.plist~, ~Signing.xcconfig~, ~CapacitorView.swift~ and the
-  images.
+  ~Info.plist~, ~Signing.xcconfig~, ~CapacitorView.swift~, the app
+  icon and the launch images.
 
 Thanks!🙏🙇
 
