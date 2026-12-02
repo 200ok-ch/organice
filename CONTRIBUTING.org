@@ -143,213 +143,65 @@ An issue is done when:
 :CUSTOM_ID: ios-app
 :END:
 
-The directory ~ios/~ holds a [[https://capacitorjs.com/][Capacitor]] shell that wraps the web app into
-an iOS app. It is meant for testing on your own iPhone: it supports
-Dropbox, GitLab and Forgejo and is not distributed through the App
-Store. The bundle ID and URL scheme are =ch.200ok.organice.dev=.
+~ios/~ holds a [[https://capacitorjs.com/][Capacitor]] shell around the web app. Bundle ID and URL
+scheme: =ch.200ok.organice.dev=. Native code paths are guarded by
+~Capacitor.isNativePlatform()~; the web build is unaffected.
 
-*** Prerequisites
+*** Setup
 
-- A Mac with Xcode and the iOS SDK.
-- Node as given in ~.nvmrc~ (with fnm: ~eval "$(fnm env --shell bash)" && fnm use~) and Yarn 1.
-- A ~.env~ file with =REACT_APP_DROPBOX_CLIENT_ID=, and for GitLab
-  =REACT_APP_GITLAB_CLIENT_ID= and =REACT_APP_GITLAB_SECRET= (see the
-  Dropbox and GitLab sections in ~README.org~). The values are
-  compiled into the app.
-- An iPhone paired with the Mac (connect it by cable once and trust
-  the Mac), with Developer Mode on: Settings -> Privacy & Security ->
-  Developer Mode.
-- An Apple ID added in Xcode -> Settings -> Accounts. A free Apple ID
-  ("Personal Team") is enough.
+- Xcode, Node from ~.nvmrc~, and a ~.env~ (see ~README.org~). The
+  ~.env~ values are compiled into the app.
+- Signing: put your team into the untracked
+  ~ios/App/App/Local.xcconfig~ (included by
+  ~ios/App/App/Signing.xcconfig~):
+  #+BEGIN_SRC conf
+  DEVELOPMENT_TEAM = <your team id>
+  #+END_SRC
+  If Xcode writes =DEVELOPMENT_TEAM= into
+  ~ios/App/App.xcodeproj/project.pbxproj~, move it to ~Local.xcconfig~
+  and don't commit it.
+- Dropbox and GitLab: register ~ch.200ok.organice.dev://oauth~ as an
+  additional redirect URI of the OAuth app. Login opens in an in-app
+  browser; the redirect reloads the app at ~/?code=...~, where the web
+  code exchange runs.
+- Forgejo needs no setup. Self-hosted instances must allow the app's
+  origin: ~ALLOW_DOMAIN = https://organice.200ok.ch,capacitor://localhost~
+  in the =[cors]= section of ~app.ini~.
 
-Limits of a free Apple ID: the app stops launching after 7 days
-(rebuild and reinstall it; its data is kept as long as the app is not
-deleted), at most 3 such apps per device, no iCloud or push
-notifications.
-
-*** Dropbox setup
-
-Add ~ch.200ok.organice.dev://oauth~ as redirect URI of the Dropbox app
-whose client ID is in ~.env~: [[https://www.dropbox.com/developers/apps/][App Console]] -> your app -> Settings ->
-OAuth 2 -> Redirect URIs. Use exactly this string, without a trailing
-slash. It must match =NATIVE_OAUTH_REDIRECT_URI= in
-~src/lib/native_app.js~ and the URL scheme in ~ios/App/App/Info.plist~.
-
-In the app, the Dropbox login opens in an in-app browser. Dropbox
-redirects to the URL scheme, iOS hands the URL to the app, and the app
-reloads itself at ~/?code=...~, where the same code exchange as on the
-web runs.
-
-*** GitLab setup
-
-Add ~ch.200ok.organice.dev://oauth~ as an additional redirect URI of
-the GitLab OAuth application whose ID is in ~.env~: gitlab.com ->
-Preferences -> Applications -> your application -> Edit. Redirect URIs
-are entered one per line; keep the existing web URI and add this
-string on a new line, exactly as given, without a trailing slash.
-
-The login works like the Dropbox login: the GitLab authorization page
-opens in the in-app browser, and GitLab redirects to the URL scheme.
-The app reloads itself at ~/?code=...&state=...~, where the same code
-exchange as on the web runs. gitlab.com allows cross-origin requests
-from any origin, so the app (origin =capacitor://localhost=) can call
-its token endpoint and API directly.
-
-The app signs in only once a code arrives, both for Dropbox and
-GitLab. Closing the login sheet with "Done" leaves the app signed out
-on the sign-in page.
-
-*** Forgejo
-
-Forgejo needs no setup for the app: it uses a personal access token,
-no OAuth. Codeberg allows cross-origin requests from any origin. A
-self-hosted instance must also allow the app's origin
-=capacitor://localhost= in the =[cors]= section of ~app.ini~, next to
-the web domain (the full section is in the Forgejo section of
-~README.org~):
-
-#+BEGIN_SRC conf
-[cors]
-ALLOW_DOMAIN = https://organice.200ok.ch,capacitor://localhost
-#+END_SRC
-
-*** First install (Xcode)
-
-No signing certificate exists before the first build, so the first
-install goes through Xcode:
+*** Build and run
 
 #+BEGIN_SRC shell
-yarn ios:sync   # build the web app into dist/ and copy it into ios/
-yarn ios:open   # open ios/App/App.xcodeproj in Xcode
+yarn ios:sync   # build the web app and copy it into ios/
+yarn ios:open   # open the project in Xcode, then Run
 #+END_SRC
 
-1. Target App -> Signing & Capabilities: enable "Automatically manage
-   signing" and select your team, e.g. "<name> (Personal Team)". Xcode
-   creates the development certificate and the provisioning profile;
-   allow the keychain prompt.
-2. Select the iPhone as run destination and press Run.
-3. On the phone: Settings -> General -> VPN & Device Management ->
-   Developer App -> Trust. The phone needs internet for this. Then run
-   again.
-
-*** Signing team
-
-The App target's Debug and Release configurations are based on the
-tracked ~ios/App/App/Signing.xcconfig~, which includes the untracked
-~ios/App/App/Local.xcconfig~ (ignored by git). Put your team ID there:
-
-#+BEGIN_SRC conf
-DEVELOPMENT_TEAM = <your team id>
-#+END_SRC
-
-To find the ID, select your team in Xcode once (step 1 above): Xcode
-writes =DEVELOPMENT_TEAM = <id>;= into
-~ios/App/App.xcodeproj/project.pbxproj~. Copy the value into
-~Local.xcconfig~ and revert the project file with ~git checkout
-ios/App/App.xcodeproj/project.pbxproj~. With a paid membership, the
-team ID is also listed under Membership details on
-[[https://developer.apple.com/account][developer.apple.com/account]].
-
-Never commit a team ID in ~project.pbxproj~: it is personal, and a
-value there overrides ~Local.xcconfig~ for everyone. Without
-~Local.xcconfig~, simulator builds still work; device builds fail
-with "Signing requires a development team".
-
-*** Build and install from the command line
-
-Find the device ID with ~xcrun devicectl list devices~, then:
+Or from the command line (device ID from ~xcrun devicectl list devices~):
 
 #+BEGIN_SRC shell
-yarn ios:sync
 xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
   -destination 'id=<UDID>' -derivedDataPath ios/DerivedData \
   -allowProvisioningUpdates build
 xcrun devicectl device install app --device <UDID> \
   ios/DerivedData/Build/Products/Debug-iphoneos/App.app
-xcrun devicectl device process launch --device <UDID> ch.200ok.organice.dev
 #+END_SRC
 
-~-allowProvisioningUpdates~ also renews the 7-day profile (~npx cap run
-ios~ does not pass it). The phone must be unlocked. After the first
-pairing by cable, install and launch also work over Wi-Fi when Mac and
-phone are on the same network.
+*** Notes
 
-*** Simulator
-
-No signing is needed for the simulator:
-
-#+BEGIN_SRC shell
-yarn ios:sync
-xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
-  -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
-  -derivedDataPath ios/DerivedData build
-xcrun simctl boot 'iPhone 18 Pro'
-xcrun simctl install booted ios/DerivedData/Build/Products/Debug-iphonesimulator/App.app
-xcrun simctl launch booted ch.200ok.organice.dev
-#+END_SRC
-
-Use any simulator listed by ~xcrun simctl list devices available~.
-
-*** App icon, launch screen and status bar
-
-The app icon and launch screen are generated from ~public/organice.png~
-with ImageMagick (~brew install imagemagick~), on the Solarized Light
-background =#fdf6e3=. App icons must be opaque, hence ~-alpha off~:
-
-#+BEGIN_SRC shell
-magick public/organice.png -background '#fdf6e3' -flatten -fuzz 3% -trim +repage \
-  -resize x800 -gravity center -extent 1024x1024 -alpha off -strip \
-  PNG24:ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png
-S=ios/App/App/Assets.xcassets/Splash.imageset
-magick public/organice.png -background '#fdf6e3' -flatten -fuzz 3% -trim +repage \
-  -resize x720 -gravity center -extent 2732x2732 -alpha off -strip \
-  PNG24:$S/splash-2732x2732.png
-cp $S/splash-2732x2732.png $S/splash-2732x2732-1.png
-cp $S/splash-2732x2732.png $S/splash-2732x2732-2.png
-#+END_SRC
-
-~SafeAreaBridgeContainer~ in ~ios/App/App/CapacitorView.swift~ lays
-out Capacitor's web view inside the safe area, so no page content,
-scrolled or not, can end up under the status bar, Dynamic Island or
-home indicator. It paints the strips outside the safe area in the
-page's background colour and switches the status bar text between
-light and dark so it follows organice's theme. None of this touches
-the web build.
-
-*** Bundle ID and regenerating ~ios/~
-
-Capacitor's ~cap add ios~ rejects =ch.200ok.organice.dev= ("Each
-segment must start with a letter", a Java package rule that iOS does
-not have). ~cap sync~, ~cap open~ and ~cap run~ accept it. To
-regenerate ~ios/~, set a placeholder =appId= such as
-=ch.twohundredok.organice.dev= in ~capacitor.config.json~, run ~npx cap
-add ios~, then set the real ID again in ~capacitor.config.json~ and in
-both =PRODUCT_BUNDLE_IDENTIFIER= lines of
-~ios/App/App.xcodeproj/project.pbxproj~, re-add =CFBundleURLTypes=
-to ~ios/App/App/Info.plist~, and restore
-~SafeAreaBridgeContainer~ in ~ios/App/App/CapacitorView.swift~,
-the app icon and the launch screen images (see above).
-
-*** Troubleshooting
-
-- "Untrusted Developer" when launching: trust the developer profile on
-  the phone (see above).
-- The app no longer opens after 7 days: rebuild and reinstall.
-- Signing errors: pass ~-allowProvisioningUpdates~, make sure
-  ~ios/App/App/Local.xcconfig~ sets your =DEVELOPMENT_TEAM=, the Mac
-  is online and the phone is unlocked.
-- Dropbox reports a =redirect_uri= mismatch: the redirect URI in the
-  App Console differs from =NATIVE_OAUTH_REDIRECT_URI=.
-- GitLab reports "The redirect URI included is not valid": add
-  =NATIVE_OAUTH_REDIRECT_URI= to the GitLab application (see above).
-- The login sheet does not return to the app: check =CFBundleURLTypes=
-  in ~ios/App/App/Info.plist~.
-- Blank page: run ~yarn ios:sync~ again and check that
-  ~ios/App/App/public/index.html~ exists.
-- Debugging: Safari -> Develop -> <device> -> organice opens the Web
-  Inspector for debug builds.
-- ~cap add ios~ fails with "Invalid App ID": see the bundle ID section
-  above.
+- ~ios/App/App/CapacitorView.swift~ keeps the web view inside the safe
+  area and colours the status bar to match organice's theme.
+- App icon and launch screen are generated from ~public/organice.png~:
+  #+BEGIN_SRC shell
+  magick public/organice.png -background '#fdf6e3' -flatten -fuzz 3% -trim +repage \
+    -resize x800 -gravity center -extent 1024x1024 -alpha off -strip \
+    PNG24:ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png
+  #+END_SRC
+  The launch images in ~Splash.imageset~ use ~-resize x720 -extent 2732x2732~.
+- ~npx cap add ios~ rejects =ch.200ok.organice.dev= (segments must start
+  with a letter). To regenerate ~ios/~, run it with a placeholder
+  =appId=, then restore the real ID (~capacitor.config.json~, both
+  =PRODUCT_BUNDLE_IDENTIFIER= lines), =CFBundleURLTypes= in
+  ~Info.plist~, ~Signing.xcconfig~, ~CapacitorView.swift~ and the
+  images.
 
 Thanks!🙏🙇
 

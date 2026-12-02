@@ -5,6 +5,6 @@
 //
 //   DEVELOPMENT_TEAM = <your team id>
 //
-// See "Signing team" in CONTRIBUTING.org.
+// See "Building the iOS app" in CONTRIBUTING.org.
 
 #include? "Local.xcconfig"
