@@ -1,6 +1,16 @@
-import { addDays, format, isBefore, isSameDay, set, startOfDay, subMinutes } from 'date-fns';
+import {
+  addDays,
+  format,
+  isBefore,
+  isSameDay,
+  set,
+  startOfDay,
+  subDays,
+  subMinutes,
+} from 'date-fns';
 
 import { List } from 'immutable';
+import _ from 'lodash';
 
 import { isTodoKeywordCompleted } from './org_utils';
 import { dateForTimestamp } from './timestamps';
@@ -42,6 +52,7 @@ const planningItemsOfHeader = (header, path, todoKeywordSets) => {
         date: dateForTimestamp(timestamp),
         isTimed: !!timestamp.get('startHour'),
         hasTodoKeyword: !!todoKeyword,
+        headerId: header.get('id'),
         title: plainTitle(rawTitle),
         rawTitle,
         path,
@@ -62,6 +73,10 @@ export const collectPlanningItems = (files, fileSettings) =>
     .toArray();
 
 const isOverdueOn = (day) => (item) => item.hasTodoKeyword && isBefore(item.date, day);
+
+// A header with both SCHEDULED and DEADLINE in the past is overdue once.
+const overdueHeadersOn = (items, day) =>
+  _.uniqBy(items.filter(isOverdueOn(day)), (item) => item.headerId);
 
 const pluralize = (count, word) => (count === 1 ? word : `${word}s`);
 
@@ -89,13 +104,20 @@ const atTimeOfDay = (day, timeOfDay) => {
 
 const digestForDay = (items, day, digestTime) => {
   const itemsOfDay = items.filter((item) => !item.isTimed && isSameDay(item.date, day));
-  const overdue = items.filter(isOverdueOn(day)).length;
-  if (itemsOfDay.length === 0 && overdue === 0) return null;
+  const overdueItems = overdueHeadersOn(items, day);
+  if (itemsOfDay.length === 0 && overdueItems.length === 0) return null;
 
   const count = (type) => itemsOfDay.filter((item) => item.type === type).length;
+  // iOS may not present a notification without a body: without items
+  // of its own, the digest lists the overdue ones.
+  const listedItems = itemsOfDay.length > 0 ? itemsOfDay : overdueItems;
   return {
-    title: digestTitle({ scheduled: count('SCHEDULED'), deadlines: count('DEADLINE'), overdue }),
-    body: digestBody(itemsOfDay.map((item) => item.title)),
+    title: digestTitle({
+      scheduled: count('SCHEDULED'),
+      deadlines: count('DEADLINE'),
+      overdue: overdueItems.length,
+    }),
+    body: digestBody(listedItems.map((item) => item.title)),
     at: atTimeOfDay(day, digestTime),
   };
 };
@@ -112,13 +134,18 @@ export const formatLeadTime = (minutes) => {
   return `in ${minutes} min`;
 };
 
+// Whole days keep the wall-clock time when daylight saving time starts
+// or ends in between.
+const leadTimeBefore = (date, minutes) =>
+  minutes % 1440 === 0 ? subDays(date, minutes / 1440) : subMinutes(date, minutes);
+
 const typeText = { SCHEDULED: 'Scheduled', DEADLINE: 'Deadline' };
 
 const timedNotifications = (item, leadMinutes) =>
   [0, ...leadMinutes].map((minutes) => ({
     title: item.title,
     body: `${typeText[item.type]} ${formatLeadTime(minutes)} · ${format(item.date, 'HH:mm')}`,
-    at: subMinutes(item.date, minutes),
+    at: leadTimeBefore(item.date, minutes),
     path: item.path,
     rawTitle: item.rawTitle,
   }));

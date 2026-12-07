@@ -67,7 +67,10 @@ describe('notification planner', () => {
       expect(plan(contents, { now: new Date(2026, 11, 7, 9, 0) })).toEqual([]);
     });
 
-    test('keep the digest time when daylight saving time ends', () => {
+    // Jest cannot switch the time zone per test file. These tests pass in
+    // every time zone and catch a regression only in one with daylight
+    // saving time on 25 October 2026, such as Europe/Zurich.
+    test('keep the digest time when daylight saving time ends (DST time zone)', () => {
       const notifications = plan(
         { '/todo.org': '* TODO A\n  SCHEDULED: <2026-10-24 Sat>\n' },
         { now: new Date(2026, 9, 24, 7, 0) }
@@ -95,8 +98,35 @@ describe('notification planner', () => {
       expect(notifications).toHaveLength(7);
       notifications.forEach((digest) => {
         expect(digest.title).toEqual('Today: 1 overdue');
-        expect(digest.body).toEqual('');
+        expect(digest.body).toEqual('Late');
       });
+    });
+
+    test('counts a header with several past planning items as overdue once', () => {
+      const [digest] = plan({
+        '/todo.org': '* TODO Late\n  DEADLINE: <2026-12-02 Wed> SCHEDULED: <2026-12-01 Tue>\n',
+      });
+      expect(digest.title).toEqual('Today: 1 overdue');
+      expect(digest.body).toEqual('Late');
+    });
+
+    test('lists the overdue titles when the day has no items of its own', () => {
+      const contents = ['A', 'B', 'C', 'D', 'E']
+        .map((title) => `* TODO ${title}\n  DEADLINE: <2026-12-01 Tue>\n`)
+        .join('');
+      const [digest] = plan({ '/todo.org': contents });
+      expect(digest.title).toEqual('Today: 5 overdue');
+      expect(digest.body).toEqual('A\nB\nC\nD\n+1 more');
+    });
+
+    test("lists only the day's titles when it has items of its own", () => {
+      const [digest] = plan({
+        '/todo.org':
+          '* TODO Late\n  DEADLINE: <2026-12-01 Tue>\n' +
+          '* TODO Today\n  SCHEDULED: <2026-12-07 Mon>\n',
+      });
+      expect(digest.title).toEqual('Today: 1 scheduled, 1 overdue');
+      expect(digest.body).toEqual('Today');
     });
 
     test('counts timed items of the day before as overdue', () => {
@@ -151,6 +181,28 @@ describe('notification planner', () => {
       expect(timed(notifications).map(({ body }) => body)).toEqual(['Scheduled now · 14:00']);
     });
 
+    test('include items at 00:00', () => {
+      const notifications = plan(
+        { '/todo.org': '* TODO Midnight\n  SCHEDULED: <2026-12-08 Tue 00:00>\n' },
+        { leadMinutes: [] }
+      );
+      expect(timed(notifications)).toEqual([
+        expect.objectContaining({ body: 'Scheduled now · 00:00', at: new Date(2026, 11, 8, 0, 0) }),
+      ]);
+      expect(digests(notifications).filter(({ at }) => at.getDate() === 8)).toEqual([]);
+    });
+
+    test('keep the wall-clock time for a lead of whole days across a DST change (DST time zone)', () => {
+      const notifications = plan(
+        { '/todo.org': '* TODO Hike\n  SCHEDULED: <2027-03-28 Sun 09:00>\n' },
+        { now: new Date(2027, 2, 26, 12, 0), leadMinutes: [1440] }
+      );
+      expect(timed(notifications).map(({ at }) => at)).toEqual([
+        new Date(2027, 2, 27, 9, 0),
+        new Date(2027, 2, 28, 9, 0),
+      ]);
+    });
+
     test('use the start of a time range', () => {
       const [notification] = plan(
         { '/todo.org': '* TODO Meeting\n  SCHEDULED: <2026-12-07 Mon 14:00-15:00>\n' },
@@ -201,6 +253,12 @@ describe('notification planner', () => {
       const contents = { '/off.org': '* TODO A\n  SCHEDULED: <2026-12-08 Tue>\n' };
       const fileSettings = fromJS([{ path: '/off.org', includeInAgenda: false }]);
       expect(plan(contents, { fileSettings })).toEqual([]);
+    });
+
+    test('nothing of a file included through its agenda setting', () => {
+      const contents = { '/on.org': '* TODO A\n  SCHEDULED: <2026-12-08 Tue>\n' };
+      const fileSettings = fromJS([{ path: '/on.org', includeInAgenda: true }]);
+      expect(plan(contents, { fileSettings })).toHaveLength(6);
     });
 
     test('static files', () => {
