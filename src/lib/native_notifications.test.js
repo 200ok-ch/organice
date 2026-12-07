@@ -46,6 +46,7 @@ describe('native_notifications', () => {
       await notifications.syncNotifications(PLAN);
       await notifications.cancelAllNotifications();
       expect(await notifications.hasNotificationPermission()).toBe(false);
+      expect(await notifications.getNotificationPermission()).toBeNull();
       expect(await notifications.requestNotificationPermission()).toBe(false);
       notifications.listenForNotificationTaps(jest.fn())();
 
@@ -112,6 +113,7 @@ describe('native_notifications', () => {
 
     test('reports the permission', async () => {
       expect(await notifications.hasNotificationPermission()).toBe(true);
+      expect(await notifications.getNotificationPermission()).toEqual('granted');
       expect(await notifications.requestNotificationPermission()).toBe(false);
     });
 

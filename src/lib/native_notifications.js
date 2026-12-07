@@ -7,8 +7,13 @@ const isGranted = ({ display }) => display === 'granted';
 export const requestNotificationPermission = async () =>
   isNativeApp() && isGranted(await LocalNotifications.requestPermissions());
 
+// 'granted', 'denied' or 'prompt' (not asked yet); null outside the
+// native app.
+export const getNotificationPermission = async () =>
+  isNativeApp() ? (await LocalNotifications.checkPermissions()).display : null;
+
 export const hasNotificationPermission = async () =>
-  isNativeApp() && isGranted(await LocalNotifications.checkPermissions());
+  (await getNotificationPermission()) === 'granted';
 
 // iOS only accepts property list values in `extra`, so leave out
 // missing values instead of sending null.
