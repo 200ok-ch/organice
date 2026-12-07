@@ -67,6 +67,15 @@ describe('notification planner', () => {
       expect(plan(contents, { now: new Date(2026, 11, 7, 9, 0) })).toEqual([]);
     });
 
+    test('keep the digest time when daylight saving time ends', () => {
+      const notifications = plan(
+        { '/todo.org': '* TODO A\n  SCHEDULED: <2026-10-24 Sat>\n' },
+        { now: new Date(2026, 9, 24, 7, 0) }
+      );
+      expect(notifications).toHaveLength(7);
+      notifications.forEach(({ at }) => expect([at.getHours(), at.getMinutes()]).toEqual([8, 0]));
+    });
+
     test('are only announced within the next 7 days', () => {
       expect(plan({ '/todo.org': '* TODO A\n  SCHEDULED: <2026-12-14 Mon>\n' })).toEqual([]);
       expect(plan({ '/todo.org': '* TODO A\n  SCHEDULED: <2026-12-13 Sun>\n' })).toHaveLength(1);

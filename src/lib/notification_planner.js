@@ -1,4 +1,4 @@
-import { addDays, addMinutes, format, isBefore, isSameDay, startOfDay, subMinutes } from 'date-fns';
+import { addDays, format, isBefore, isSameDay, set, startOfDay, subMinutes } from 'date-fns';
 
 import { List } from 'immutable';
 
@@ -81,9 +81,10 @@ export const digestBody = (titles) => {
   return shownTitles.concat(hiddenCount > 0 ? [`+${hiddenCount} more`] : []).join('\n');
 };
 
+// Wall-clock time, also on days when daylight saving time starts or ends.
 const atTimeOfDay = (day, timeOfDay) => {
   const [hours, minutes] = timeOfDay.split(':').map((part) => parseInt(part, 10));
-  return addMinutes(day, hours * 60 + minutes);
+  return set(day, { hours, minutes });
 };
 
 const digestForDay = (items, day, digestTime) => {
