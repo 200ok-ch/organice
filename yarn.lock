@@ -1367,6 +1367,11 @@
   resolved "https://registry.yarnpkg.com/@capacitor/ios/-/ios-9.0.0.tgz#00baf109cf3c5c009602d2e7c2c95743ce8db185"
   integrity sha512-7gpian5iCiUzWNDFbPDEr9Du7cyvgwLR1+bG2gbaow0hyscW1Smg0gihtFtyf4L2ojLy69+1wrgIJYa9RPzQ3Q==
 
+"@capacitor/local-notifications@^9.0.0":
+  version "9.0.0"
+  resolved "https://registry.yarnpkg.com/@capacitor/local-notifications/-/local-notifications-9.0.0.tgz#556f103dfd25bf6724dc60ee89c9fa1db8878353"
+  integrity sha512-yWewzHPjC/RK6Uw/plFL94p5mUCS9is3SdEhBXnqBnq7VPyzzTq+IhUR28iFeEWNpQFMuvuN0rQF4WKBuMTeNw==
+
 "@eslint/eslintrc@^0.4.3":
   version "0.4.3"
   resolved "https://registry.yarnpkg.com/@eslint/eslintrc/-/eslintrc-0.4.3.tgz#9e42981ef035beb3dd49add17acb96e8ff6f394c"

@@ -5,7 +5,13 @@ import thunk from 'redux-thunk';
 import rootReducer from '../reducers';
 import { parseOrg } from '../lib/parse_org';
 import { readInitialState } from '../util/settings_persister';
-import { insertCaptureFromHeader, insertPendingCapture, sync, updateHeaderTitle } from './org';
+import {
+  insertCaptureFromHeader,
+  insertPendingCapture,
+  selectHeaderWithRawTitle,
+  sync,
+  updateHeaderTitle,
+} from './org';
 
 // Sync first checks for an unsynced local copy (asynchronously) before
 // fetching the file.
@@ -219,6 +225,53 @@ describe('org actions', () => {
 
       expect(client.getFileContentsAndMetadata).toHaveBeenCalledWith('/target.org');
       expect(client.getFileContentsAndMetadata).not.toHaveBeenCalledWith('/a.org');
+    });
+  });
+
+  describe('selectHeaderWithRawTitle', () => {
+    afterEach(() => jest.useRealTimers());
+
+    const storeWithFile = () => {
+      const state = readInitialState();
+      state.org.present = state.org.present.setIn(
+        ['files', '/todo.org'],
+        parseOrg('* TODO First\n* Second :tag:\n** TODO Child\n')
+      );
+      return createStore(rootReducer, state, applyMiddleware(thunk));
+    };
+
+    it('opens the file and selects the header with the raw title', () => {
+      jest.useFakeTimers();
+      const store = storeWithFile();
+      const child = store
+        .getState()
+        .org.present.getIn(['files', '/todo.org', 'headers'])
+        .find((header) => header.getIn(['titleLine', 'rawTitle']) === 'Child');
+
+      store.dispatch(selectHeaderWithRawTitle('/todo.org', 'Child'));
+      jest.runAllTimers();
+
+      const org = store.getState().org.present;
+      expect(org.get('path')).toEqual('/todo.org');
+      expect(org.getIn(['files', '/todo.org', 'selectedHeaderId'])).toEqual(child.get('id'));
+    });
+
+    it('only opens the file when the header is gone', () => {
+      jest.useFakeTimers();
+      const store = storeWithFile();
+
+      store.dispatch(selectHeaderWithRawTitle('/todo.org', 'Renamed'));
+      jest.runAllTimers();
+
+      const org = store.getState().org.present;
+      expect(org.get('path')).toEqual('/todo.org');
+      expect(org.getIn(['files', '/todo.org', 'selectedHeaderId'])).toBeUndefined();
+    });
+
+    it('opens a file that is not loaded yet', () => {
+      const store = storeWithFile();
+      store.dispatch(selectHeaderWithRawTitle('/other.org', 'First'));
+      expect(store.getState().org.present.get('path')).toEqual('/other.org');
     });
   });
 });
