@@ -102,7 +102,16 @@ export function syncOnBecomingVisible(store) {
   let visProp = getHiddenProp();
   if (visProp) {
     const evtname = visProp.replace(/[H|h]idden/, '') + 'visibilitychange';
-    document.addEventListener(evtname, () => debouncedDispatchSync(store));
+    document.addEventListener(evtname, () => {
+      // The event also fires when the page is hidden. A sync started
+      // then is killed when iOS suspends the app, and its error
+      // ("Load failed") is shown on return.
+      if (document[visProp]) {
+        debouncedDispatchSync.cancel();
+      } else {
+        debouncedDispatchSync(store);
+      }
+    });
   }
 }
 
