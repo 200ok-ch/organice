@@ -307,6 +307,35 @@ The settings show an overview of the storage organice uses (section
 that failed since organice was started. Signing out deletes everything
 organice stored in your browser.
 
+** Notifications in the iOS app
+   :PROPERTIES:
+   :CUSTOM_ID: notifications
+   :END:
+
+The iOS app can remind you of =SCHEDULED= and =DEADLINE= items. Turn
+on "Notifications" in the settings and allow notifications when iOS
+asks. The web app has no notifications.
+
+- Items without a time are summarised in one notification per day at
+  the time of the "Daily summary" setting (08:00 by default), for
+  example "Today: 3 scheduled, 1 deadline, 2 overdue". Its text lists
+  the headings of that day. Overdue are open TODO items whose date
+  has passed. There is no summary on a day without anything to report.
+- Items with a time notify at that time and at each time chosen in
+  "Remind before timed items" (10 minutes before by default).
+- Tapping a notification of a timed item opens its heading.
+- Done items, plain timestamps and files whose file setting excludes
+  them from the agenda are left out. Of a repeating item, only the
+  next occurrence is notified. Deadline warning periods (=-3d=) are
+  ignored.
+
+Notifications are planned on the device while organice runs: they
+reflect your files as of the last time organice was open and synced. A
+task you reschedule elsewhere keeps its old notification until you
+open organice again. iOS keeps at most 64 pending notifications per
+app, so organice plans the summaries of the next 7 days and the timed
+items of the next 30 days, and keeps the earliest 64.
+
 ** Multi file support
    :PROPERTIES:
    :CUSTOM_ID: multi_file_support

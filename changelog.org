@@ -7,6 +7,14 @@ All user visible changes to organice will be documented in this file.
 
 When there are updates to the changelog, you will be notified and see a 'gift' icon appear on the top right corner.
 
+* [2026-12-07 Mon]
+** Added
+*** Notifications for SCHEDULED and DEADLINE items in the iOS app
+    - Turn on "Notifications" in the settings of the iOS app to be reminded of your SCHEDULED and DEADLINE items.
+    - Items without a time are summarised once a day (at 08:00 by default), together with the overdue ones, e.g. "Today: 3 scheduled, 1 deadline, 2 overdue".
+    - Items with a time notify at that time and, by default, 10 minutes before it. Tap a notification to open its heading.
+    - Notifications reflect your files as of the last time organice was open and synced.
+
 * [2026-10-10 Sat]
 ** Fixed
 *** Long-pressing + duplicates the header again
