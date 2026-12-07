@@ -810,7 +810,8 @@ export const parseTodoKeywordConfig = (line) => {
   }
 
   const keywordsString = line.substr(line.indexOf(':') + 2);
-  const keywordTokens = keywordsString.split(/\s/);
+  // Like Org mode, treat any run of whitespace as a single separator.
+  const keywordTokens = keywordsString.trim().split(/\s+/);
   const keywords = keywordTokens
     .filter((keyword) => keyword !== '|')
     // Remove fast access TODO states suffix from keyword, because

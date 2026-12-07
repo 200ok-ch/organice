@@ -20,6 +20,9 @@ When there are updates to the changelog, you will be notified and see a 'gift' i
     - organice also synced when it was put in the background. iOS suspends the app shortly after, which cut off that sync, and "Could not sync ... TypeError: Load failed" was shown on return.
     - organice now only syncs when it becomes visible again.
     - PR: https://github.com/200ok-ch/organice/pull/1148
+*** Extra whitespace in =#+TODO:= lines no longer adds an empty TODO state
+    - With more than one space between the keywords of a =#+TODO:= line, e.g. =#+TODO: START  INPROGRESS | FINISHED=, organice added an empty keyword to the cycle. Advancing =START= then removed the keyword instead of switching to =INPROGRESS=.
+    - Like Org mode, organice now treats any amount of whitespace between the keywords as one separator.
 
 * [2026-10-10 Sat]
 ** Fixed
