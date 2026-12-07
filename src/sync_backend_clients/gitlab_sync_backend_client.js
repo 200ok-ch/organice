@@ -4,12 +4,65 @@ import {
   ErrorServerError,
   ErrorTemporarilyUnavailable,
   ErrorUnknown,
+  LOCALSTORAGE_STATE,
   OAuth2AuthCodePKCE,
+  RECOMMENDED_STATE_LENGTH,
 } from '@bity/oauth2-auth-code-pkce';
 import { orgFileExtensions } from '../lib/org_utils';
-import { getPersistedField } from '../util/settings_persister';
+import {
+  gitlabRedirectUri,
+  isNativeApp,
+  openAuthorizationUrl,
+  PENDING_OAUTH_SERVICE_FIELD,
+} from '../lib/native_app';
+import { getPersistedField, persistField } from '../util/settings_persister';
 
 import { fromJS, Map } from 'immutable';
+
+// The library's `fetchAuthorizationCode` navigates the page itself
+// (`location.replace`) and has no option to change that. In the native
+// app, that would replace the app with gitlab.com in the web view. This
+// override does the same steps (and stores the same state, so that
+// `isReturningFromAuthServer` and `getAccessToken` work unchanged after
+// the redirect), but opens the URL in the in-app browser. Mirrors
+// version 2.13.0 of the library.
+export class NativeOAuth2AuthCodePKCE extends OAuth2AuthCodePKCE {
+  async fetchAuthorizationCode(oneTimeParams) {
+    // Also reached through `onInvalidGrant`, not only from the sign-in page.
+    persistField(PENDING_OAUTH_SERVICE_FIELD, 'GitLab');
+    const {
+      authorizationUrl,
+      clientId,
+      extraAuthorizationParams,
+      redirectUrl,
+      scopes,
+    } = this.config;
+    const { codeChallenge, codeVerifier } = await OAuth2AuthCodePKCE.generatePKCECodes();
+    const stateQueryParam = OAuth2AuthCodePKCE.generateRandomState(RECOMMENDED_STATE_LENGTH);
+
+    this.state = {
+      ...this.state,
+      codeChallenge,
+      codeVerifier,
+      stateQueryParam,
+      isHTTPDecoratorActive: true,
+    };
+    localStorage.setItem(LOCALSTORAGE_STATE, JSON.stringify(this.state));
+
+    const query = OAuth2AuthCodePKCE.objectToQueryString({
+      response_type: 'code',
+      client_id: clientId,
+      redirect_uri: redirectUrl,
+      scope: scopes.join(' '),
+      state: stateQueryParam,
+      code_challenge: codeChallenge,
+      code_challenge_method: 'S256',
+      ...extraAuthorizationParams,
+      ...oneTimeParams,
+    });
+    openAuthorizationUrl(`${authorizationUrl}?${query}`);
+  }
+}
 
 export const createGitlabOAuth = () => {
   // Use promises as mutex to prevent concurrent token refresh attempts, which causes problems.
@@ -17,11 +70,12 @@ export const createGitlabOAuth = () => {
   // TODO: remove this workaround if/when oauth2-auth-code-pkce fixes the issue.
   let expiryPromise;
   let invalidGrantPromise;
-  return new OAuth2AuthCodePKCE({
+  const OAuthClient = isNativeApp() ? NativeOAuth2AuthCodePKCE : OAuth2AuthCodePKCE;
+  return new OAuthClient({
     authorizationUrl: 'https://gitlab.com/oauth/authorize',
     tokenUrl: 'https://gitlab.com/oauth/token',
     clientId: process.env.REACT_APP_GITLAB_CLIENT_ID,
-    redirectUrl: window.location.origin,
+    redirectUrl: gitlabRedirectUri(),
     scopes: ['api'],
     extraAuthorizationParams: {
       clientSecret: process.env.REACT_APP_GITLAB_SECRET,
