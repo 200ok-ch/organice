@@ -4,7 +4,17 @@ import './stylesheet.css';
 
 import classNames from 'classnames';
 
-export default ({ buttons, titles, values, selectedButton, useEqualWidthTabs, onSelect }) => {
+// With `selectedButtons` (a list of values), several buttons can be
+// selected at once.
+export default ({
+  buttons,
+  titles,
+  values,
+  selectedButton,
+  selectedButtons,
+  useEqualWidthTabs,
+  onSelect,
+}) => {
   const handleButtonClick = (buttonName) => () => onSelect(buttonName);
 
   const containerClassName = classNames('tab-buttons', {
@@ -20,7 +30,9 @@ export default ({ buttons, titles, values, selectedButton, useEqualWidthTabs, on
       {buttons.map((buttonName, index) => {
         const value = values ? values[index] : buttonName;
         const className = classNames('tab-buttons__btn', {
-          'tab-buttons__btn--selected': value === selectedButton,
+          'tab-buttons__btn--selected': selectedButtons
+            ? selectedButtons.includes(value)
+            : value === selectedButton,
         });
         // Optionally add a title
         let title = '';

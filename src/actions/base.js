@@ -1,5 +1,6 @@
 import { parseFile, resetFileDisplay, setPath } from './org';
 import { STATIC_FILE_PREFIX } from '../lib/org_utils';
+import { requestNotificationPermission } from '../lib/native_notifications';
 
 import changelogContent from 'bundle-text:../../changelog.org';
 import sampleContent from 'bundle-text:../../sample.org';
@@ -251,3 +252,21 @@ export const setOrgHabitFollowingDays = (orgHabitFollowingDays) => (dispatch) =>
     type: 'SET_ORG_HABIT_FOLLOWING_DAYS',
     orgHabitFollowingDays,
   });
+
+// Turning notifications on asks for the iOS permission first. Resolves
+// to false when it is denied; the setting then stays off.
+export const setShouldNotify = (shouldNotify) => async (dispatch) => {
+  const isAllowed = !shouldNotify || (await requestNotificationPermission());
+  dispatch({ type: 'SET_SHOULD_NOTIFY', shouldNotify: shouldNotify && isAllowed });
+  return isAllowed;
+};
+
+export const setNotificationDigestTime = (notificationDigestTime) => ({
+  type: 'SET_NOTIFICATION_DIGEST_TIME',
+  notificationDigestTime,
+});
+
+export const setNotificationLeadMinutes = (notificationLeadMinutes) => ({
+  type: 'SET_NOTIFICATION_LEAD_MINUTES',
+  notificationLeadMinutes,
+});
