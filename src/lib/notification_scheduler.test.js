@@ -1,13 +1,19 @@
 import { Map, List } from 'immutable';
 
 import { parseOrg } from './parse_org';
-import { updateNotifications } from './notification_scheduler';
+import { App } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
+
+import { createStore } from 'redux';
+
+import { scheduleNotificationsOnChanges, updateNotifications } from './notification_scheduler';
 import {
   cancelAllNotifications,
   hasNotificationPermission,
   syncNotifications,
 } from './native_notifications';
 
+jest.mock('@capacitor/app', () => ({ App: { addListener: jest.fn() } }));
 jest.mock('./native_notifications', () => ({
   cancelAllNotifications: jest.fn(),
   hasNotificationPermission: jest.fn(),
@@ -28,9 +34,13 @@ const stateWith = ({ shouldNotify = true, files }) => ({
 const sampleFile = parseOrg('* Sample\n');
 const todoFile = parseOrg('* TODO Call\n  SCHEDULED: <2026-12-07 Mon 14:00>\n');
 
-describe('updateNotifications', () => {
-  beforeEach(() => hasNotificationPermission.mockResolvedValue(true));
+beforeEach(() => {
+  jest.clearAllMocks();
+  hasNotificationPermission.mockResolvedValue(true);
+});
+afterEach(() => jest.restoreAllMocks());
 
+describe('updateNotifications', () => {
   test('schedules the plan of the loaded files', async () => {
     await updateNotifications(stateWith({ files: Map({ '/todo.org': todoFile }) }), NOW);
     const [plan] = syncNotifications.mock.calls[0];
@@ -58,5 +68,32 @@ describe('updateNotifications', () => {
     hasNotificationPermission.mockResolvedValue(false);
     await updateNotifications(stateWith({ files: Map({ '/todo.org': todoFile }) }), NOW);
     expect(syncNotifications).not.toHaveBeenCalled();
+  });
+});
+
+describe('scheduleNotificationsOnChanges', () => {
+  afterEach(() => jest.useRealTimers());
+
+  const listenerFor = (eventName) =>
+    App.addListener.mock.calls.find(([name]) => name === eventName)[1];
+
+  test('replans right away when the app goes to the background', async () => {
+    jest.useFakeTimers();
+    jest.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true);
+    const store = createStore(
+      (state) => state,
+      stateWith({ shouldNotify: false, files: Map({ '/todo.org': todoFile }) })
+    );
+
+    scheduleNotificationsOnChanges(store);
+    expect(cancelAllNotifications).not.toHaveBeenCalled();
+
+    listenerFor('pause')();
+    expect(cancelAllNotifications).toHaveBeenCalledTimes(1);
+  });
+
+  test('does nothing on the web', () => {
+    scheduleNotificationsOnChanges(createStore((state) => state, stateWith({ files: Map() })));
+    expect(App.addListener).not.toHaveBeenCalled();
   });
 });

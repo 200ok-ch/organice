@@ -1,6 +1,6 @@
 import { parseFile, resetFileDisplay, setPath } from './org';
 import { STATIC_FILE_PREFIX } from '../lib/org_utils';
-import { requestNotificationPermission } from '../lib/native_notifications';
+import { cancelAllNotifications, requestNotificationPermission } from '../lib/native_notifications';
 
 import changelogContent from 'bundle-text:../../changelog.org';
 import sampleContent from 'bundle-text:../../sample.org';
@@ -254,8 +254,11 @@ export const setOrgHabitFollowingDays = (orgHabitFollowingDays) => (dispatch) =>
   });
 
 // Turning notifications on asks for the iOS permission first. Resolves
-// to false when it is denied; the setting then stays off.
+// to false when it is denied; the setting then stays off. Turning them
+// off cancels them right away: the app may be suspended before the
+// debounced replanning runs.
 export const setShouldNotify = (shouldNotify) => async (dispatch) => {
+  if (!shouldNotify) cancelAllNotifications();
   const isAllowed = !shouldNotify || (await requestNotificationPermission());
   dispatch({ type: 'SET_SHOULD_NOTIFY', shouldNotify: shouldNotify && isAllowed });
   return isAllowed;

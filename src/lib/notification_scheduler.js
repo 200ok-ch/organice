@@ -45,7 +45,8 @@ export const updateNotifications = async (state, now = new Date()) => {
 
 // Keeps the scheduled notifications in line with the Org files and the
 // notification settings. Also replans when the app returns to the
-// foreground, so that the planned days move forward.
+// foreground, so that the planned days move forward, and right away
+// when it goes to the background, where timers do not run.
 export const scheduleNotificationsOnChanges = (store) => {
   if (!isNativeApp()) return;
 
@@ -59,5 +60,6 @@ export const scheduleNotificationsOnChanges = (store) => {
     }
   });
   App.addListener('resume', rebuild);
+  App.addListener('pause', () => rebuild.flush());
   rebuild();
 };
