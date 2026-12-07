@@ -10,6 +10,11 @@ import ForgejoLogo from 'url:./forgejo.svg';
 
 import { persistField } from '../../util/settings_persister';
 import {
+  dropboxRedirectUri,
+  openAuthorizationUrl,
+  persistOAuthSignInStart,
+} from '../../lib/native_app';
+import {
   createGitlabOAuth,
   gitLabProjectIdFromURL,
 } from '../../sync_backend_clients/gitlab_sync_backend_client';
@@ -120,7 +125,7 @@ function GitLab() {
     evt.preventDefault();
     const projectId = gitLabProjectIdFromURL(project);
     if (projectId) {
-      persistField('authenticatedSyncService', 'GitLab');
+      persistOAuthSignInStart('GitLab');
       persistField('gitLabProject', projectId);
       createGitlabOAuth().fetchAuthorizationCode();
     } else {
@@ -257,8 +262,8 @@ export default class SyncServiceSignIn extends PureComponent {
   }
 
   handleDropboxClick() {
-    persistField('authenticatedSyncService', 'Dropbox');
-    const REDIRECT_URI = window.location.origin + '/';
+    persistOAuthSignInStart('Dropbox');
+    const REDIRECT_URI = dropboxRedirectUri();
 
     const dbxAuth = new DropboxAuth({
       clientId: process.env.REACT_APP_DROPBOX_CLIENT_ID,
@@ -269,7 +274,7 @@ export default class SyncServiceSignIn extends PureComponent {
       .getAuthenticationUrl(REDIRECT_URI, undefined, 'code', 'offline', undefined, undefined, true)
       .then((authUrl) => {
         persistField('codeVerifier', dbxAuth.codeVerifier);
-        window.location.href = authUrl;
+        openAuthorizationUrl(authUrl);
       })
       .catch((error) => console.error(error));
   }
