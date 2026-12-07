@@ -223,6 +223,40 @@ describe('Parse tags in a headline', () => {
       })
     ).toEqual(content);
   });
+
+  test('followed by trailing spaces', () => {
+    const titleLine = parseTitleLine('TODO Example :fun:work:  ', todoKeywordSets);
+    expect(titleLine.get('tags').toJS()).toEqual(['fun', 'work']);
+    expect(titleLine.get('rawTitle')).toEqual('Example ');
+  });
+
+  test('followed by a trailing tab', () => {
+    const titleLine = parseTitleLine('Example\t:fun:\t', todoKeywordSets);
+    expect(titleLine.get('tags').toJS()).toEqual(['fun']);
+    expect(titleLine.get('rawTitle')).toEqual('Example\t');
+  });
+
+  test('only tags, followed by trailing spaces', () => {
+    const titleLine = parseTitleLine(':fun:  ', todoKeywordSets);
+    expect(titleLine.get('tags').toJS()).toEqual(['fun']);
+    expect(titleLine.get('rawTitle')).toEqual('');
+  });
+
+  test('trailing spaces without tags are kept in the title', () => {
+    const titleLine = parseTitleLine('Example  ', todoKeywordSets);
+    expect(titleLine.get('tags').toJS()).toEqual([]);
+    expect(titleLine.get('rawTitle')).toEqual('Example  ');
+  });
+
+  test('followed by trailing spaces export without the title being changed', () => {
+    const parsedFile = parseOrg('* TODO Example :fun:work:  \n');
+    expect(
+      exportOrg({
+        headers: parsedFile.get('headers'),
+        linesBeforeHeadings: parsedFile.get('linesBeforeHeadings'),
+      })
+    ).toEqual('* TODO Example :fun:work:\n');
+  });
 });
 
 describe('Parse in-buffer TODO keyword settings', () => {

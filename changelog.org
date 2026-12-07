@@ -20,6 +20,9 @@ When there are updates to the changelog, you will be notified and see a 'gift' i
     - organice also synced when it was put in the background. iOS suspends the app shortly after, which cut off that sync, and "Could not sync ... TypeError: Load failed" was shown on return.
     - organice now only syncs when it becomes visible again.
     - PR: https://github.com/200ok-ch/organice/pull/1148
+*** Tags followed by trailing whitespace no longer change the title
+    - Org mode allows whitespace after the tags of a heading, e.g. =* TODO Example :fun:work:= followed by spaces or tabs. organice cut the title at the wrong position and kept part of the tags in it (=Example := or =Example :fu=, depending on the amount of whitespace). Saving the file wrote that broken title back.
+    - The tags are now recognised regardless of trailing whitespace, and the title is kept as is.
 
 * [2026-10-10 Sat]
 ** Fixed
