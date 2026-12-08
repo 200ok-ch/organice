@@ -191,8 +191,9 @@ xcrun devicectl device install app --device <UDID> \
   area and colours the status bar to match organice's theme.
 - ~ios/App/App/SiriCapture.swift~ holds the Siri / Shortcuts action
   "Add Todo" and the local plugin =PendingCapture=, registered in
-  ~CapacitorView.swift~. The action stores the capture, the web view
-  drains it (~listenForPendingCaptures~ in ~src/lib/native_app.js~).
+  ~CapacitorView.swift~. The action stores the capture; the web view
+  reads it (~listenForPendingCaptures~ in ~src/lib/native_app.js~) and
+  removes it by id once it is inserted.
 - ~npx cap add ios~ rejects =ch.200ok.organice.dev= (segments must start
   with a letter). To regenerate ~ios/~, run it with a placeholder
   =appId=, then restore the real ID (~capacitor.config.json~, both
