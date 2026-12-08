@@ -20,6 +20,7 @@ import { parseISO } from 'date-fns';
 import { persistIsDirty, saveFileContents, saveSyncedFile } from '../util/file_persister';
 import { getFileRecord } from '../util/file_store';
 import { localStorageAvailable, readOpennessState } from '../util/settings_persister';
+import { removeNativeCapture } from '../lib/native_captures';
 
 export const parseFile = (path, contents) => (dispatch, getState) => {
   // Asynchronous, never throws: a failed write of the local copy must
@@ -606,39 +607,53 @@ export const setPendingCapture = (pendingCapture) => ({
   pendingCapture,
 });
 
+const isTemplateAvailableIn = (template, path) =>
+  template.get('isAvailableInAllOrgFiles') || template.get('orgFilesWhereAvailable').includes(path);
+
+// A capture from the iOS app that fails stays stored on the phone and
+// is tried again, so the message names the todo and what to fix.
+export const nativeCaptureFailure = (content, reason) =>
+  `Could not capture "${content}": ${reason} organice tries again the next time it is opened.`;
+
 // Captures from Siri and the Shortcuts app in the iOS app name a
 // template but no file. They go through the same pending capture as
-// URL captures, which opens the target file and inserts once it is loaded.
-export const captureFromNative = ({ content, template: templateName }) => (dispatch, getState) => {
-  if (!getState().syncBackend.get('isAuthenticated')) {
-    dispatch(
-      setDisappearingLoadingMessage(
-        `You need to sign in before you can use capture templates`,
-        5000
-      )
-    );
-    return;
+// URL captures, which opens the target file and inserts once it is
+// loaded. Returns the failure message, or null once the capture is pending.
+export const captureFromNative = ({ id, content, template: templateName }) => (
+  dispatch,
+  getState
+) => {
+  const state = getState();
+  if (!state.syncBackend.get('isAuthenticated')) {
+    return nativeCaptureFailure(content, 'sign in first.');
   }
 
-  const template = getState()
-    .capture.get('captureTemplates')
+  const template = state.capture
+    .get('captureTemplates')
     .find((template) => template.get('description').trim() === templateName.trim());
   if (!template) {
-    dispatch(
-      setDisappearingLoadingMessage(`Capture failed: "${templateName}" template not found`, 8000)
+    return nativeCaptureFailure(
+      content,
+      `there is no capture template named "${templateName}". Create it.`
     );
-    return;
   }
 
-  const capturePath = template.get('file') || getState().org.present.get('path');
+  // The sample and the changelog cannot be captured into.
+  const openPath = state.org.present.get('path');
+  const capturePath =
+    template.get('file') ||
+    (openPath && !openPath.startsWith(STATIC_FILE_PREFIX) ? openPath : null);
   if (!capturePath) {
-    dispatch(
-      setDisappearingLoadingMessage(
-        `Capture failed: set a target file in the "${templateName}" template`,
-        8000
-      )
+    return nativeCaptureFailure(
+      content,
+      `the "${templateName}" capture template has no target file. Set one in the template.`
     );
-    return;
+  }
+  if (!isTemplateAvailableIn(template, capturePath)) {
+    return nativeCaptureFailure(
+      content,
+      `the "${templateName}" capture template is not available in ${capturePath}. Make it available there.`
+    );
   }
 
   dispatch(
@@ -648,7 +663,29 @@ export const captureFromNative = ({ content, template: templateName }) => (dispa
         captureTemplateName: templateName,
         captureContent: content,
         customCaptureVariables: Map(),
+        nativeCaptureId: id,
       })
+    )
+  );
+  return null;
+};
+
+// A capture from the iOS app whose target file cannot be downloaded
+// would keep redirecting to that file. It stays stored on the phone.
+export const releaseNativeCaptureForFile = (path) => (dispatch, getState) => {
+  const pendingCapture = getState().org.present.get('pendingCapture');
+  if (!pendingCapture || !pendingCapture.get('nativeCaptureId')) return;
+  if (pendingCapture.get('capturePath') !== path) return;
+
+  const templateName = pendingCapture.get('captureTemplateName');
+  dispatch(clearPendingCapture());
+  dispatch(
+    setDisappearingLoadingMessage(
+      nativeCaptureFailure(
+        pendingCapture.get('captureContent'),
+        `${path} could not be loaded. Check the connection and the target file of the "${templateName}" template.`
+      ),
+      8000
     )
   );
 };
@@ -659,22 +696,24 @@ export const insertPendingCapture = () => (dispatch, getState) => {
   const templateName = pendingCapture.get('captureTemplateName');
   const captureContent = pendingCapture.get('captureContent');
   const customCaptureVariables = pendingCapture.get('customCaptureVariables');
+  const nativeCaptureId = pendingCapture.get('nativeCaptureId');
+  const failureMessage = (message, nativeReason) =>
+    nativeCaptureId ? nativeCaptureFailure(captureContent, nativeReason) : message;
 
   dispatch(clearPendingCapture());
   window.history.pushState({}, '', window.location.pathname);
 
   const template = getState()
     .capture.get('captureTemplates')
-    .filter(
-      (template) =>
-        template.get('isAvailableInAllOrgFiles') ||
-        template.get('orgFilesWhereAvailable').includes(getState().org.present.get('path'))
-    )
+    .filter((template) => isTemplateAvailableIn(template, path))
     .find((template) => template.get('description').trim() === templateName.trim());
   if (!template) {
     dispatch(
       setDisappearingLoadingMessage(
-        `Capture failed: "${templateName}" template not found or not available in this file`,
+        failureMessage(
+          `Capture failed: "${templateName}" template not found or not available in this file`,
+          `the "${templateName}" capture template is missing or not available in ${path}.`
+        ),
         8000
       )
     );
@@ -689,7 +728,10 @@ export const insertPendingCapture = () => (dispatch, getState) => {
   if (headerPaths.size > 0 && !targetHeader) {
     dispatch(
       setDisappearingLoadingMessage(
-        `Capture failed: "${template.get('description')}" header path invalid in ${targetPath}`,
+        failureMessage(
+          `Capture failed: "${template.get('description')}" header path invalid in ${targetPath}`,
+          `the header path of the "${templateName}" capture template does not exist in ${targetPath}. Fix the template.`
+        ),
         8000
       )
     );
@@ -709,6 +751,7 @@ export const insertPendingCapture = () => (dispatch, getState) => {
     : `${substitutedTemplate}${captureContent}`;
 
   dispatch(insertCapture(template.get('id'), content, template.get('shouldPrepend')));
+  if (nativeCaptureId) removeNativeCapture(nativeCaptureId);
   dispatch(sync({ successMessage: 'Item captured', path: targetPath }));
 };
 

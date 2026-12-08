@@ -2,26 +2,39 @@ import AppIntents
 import Capacitor
 import Foundation
 
-// Captures from Siri and the Shortcuts app wait here until the web view drains them.
-// The intent may run before the web view has loaded (cold start), so it cannot hand
-// the capture to JavaScript directly.
+// Captures from Siri and the Shortcuts app wait here until the web view has inserted them.
+// The intent may run before the web view has loaded (cold start), and the web view may
+// fail to insert (signed out, template missing) or be reloaded, so a capture is only removed
+// once JavaScript acknowledges it by its id. The intent and the plugin call in from
+// different threads, hence the lock around each read-modify-write.
 enum PendingCaptureStore {
     static let didAppend = Notification.Name("PendingCaptureStoreDidAppend")
     private static let key = "pendingSiriCaptures"
+    private static let lock = NSLock()
 
     static func append(content: String, template: String) {
-        let defaults = UserDefaults.standard
-        var captures = defaults.array(forKey: key) as? [[String: String]] ?? []
-        captures.append(["content": content, "template": template])
-        defaults.set(captures, forKey: key)
+        lock.lock()
+        var captures = stored()
+        captures.append(["id": UUID().uuidString, "content": content, "template": template])
+        UserDefaults.standard.set(captures, forKey: key)
+        lock.unlock()
         NotificationCenter.default.post(name: didAppend, object: nil)
     }
 
-    static func drain() -> [[String: String]] {
-        let defaults = UserDefaults.standard
-        let captures = defaults.array(forKey: key) as? [[String: String]] ?? []
-        defaults.removeObject(forKey: key)
-        return captures
+    static func all() -> [[String: String]] {
+        lock.lock()
+        defer { lock.unlock() }
+        return stored()
+    }
+
+    static func remove(id: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        UserDefaults.standard.set(stored().filter { $0["id"] != id }, forKey: key)
+    }
+
+    private static func stored() -> [[String: String]] {
+        UserDefaults.standard.array(forKey: key) as? [[String: String]] ?? []
     }
 }
 
@@ -36,12 +49,12 @@ enum AddTodoError: Error, CustomLocalizedStringResourceConvertible {
 }
 
 struct AddTodoIntent: AppIntent {
-    static var title: LocalizedStringResource = "Add Todo"
-    static var description = IntentDescription("Captures a todo in organice with one of your capture templates.")
+    static let title: LocalizedStringResource = "Add Todo"
+    static let description: IntentDescription? = IntentDescription("Captures a todo in organice with one of your capture templates.")
 
     // The web view does the capture and the sync, so the app has to be in the foreground.
     // `supportedModes` replaces `openAppWhenRun` from iOS 26 on.
-    static var openAppWhenRun: Bool = true
+    static let openAppWhenRun = true
 
     @available(iOS 26.0, *)
     static var supportedModes: IntentModes { .foreground }
@@ -76,14 +89,16 @@ struct OrganiceShortcuts: AppShortcutsProvider {
     }
 }
 
-// Local plugin, registered in `OrganiceBridgeViewController`. JavaScript drains the store
-// on startup, on resume and when this plugin reports a new capture while the app is open.
+// Local plugin, registered in `OrganiceBridgeViewController`. JavaScript reads the store on
+// startup, on resume and when this plugin reports a new capture while the app is open, and
+// removes each capture once it has been inserted.
 @objc(PendingCapturePlugin)
 public class PendingCapturePlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "PendingCapturePlugin"
     public let jsName = "PendingCapture"
     public let pluginMethods: [CAPPluginMethod] = [
-        CAPPluginMethod(name: "drain", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "list", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "remove", returnType: CAPPluginReturnPromise),
     ]
 
     private var appendObserver: NSObjectProtocol?
@@ -100,7 +115,13 @@ public class PendingCapturePlugin: CAPPlugin, CAPBridgedPlugin {
         if let appendObserver { NotificationCenter.default.removeObserver(appendObserver) }
     }
 
-    @objc func drain(_ call: CAPPluginCall) {
-        call.resolve(["captures": PendingCaptureStore.drain()])
+    @objc func list(_ call: CAPPluginCall) {
+        call.resolve(["captures": PendingCaptureStore.all()])
+    }
+
+    @objc func remove(_ call: CAPPluginCall) {
+        guard let id = call.getString("id") else { return call.reject("Must provide id") }
+        PendingCaptureStore.remove(id: id)
+        call.resolve()
     }
 }
