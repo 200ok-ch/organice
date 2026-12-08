@@ -138,6 +138,64 @@ An issue is done when:
   - Extract methods or functions to separate responsibilities
   - Do one thing
 
+** Building the iOS app
+:PROPERTIES:
+:CUSTOM_ID: ios-app
+:END:
+
+~ios/~ holds a [[https://capacitorjs.com/][Capacitor]] shell around the web app. Bundle ID and URL
+scheme: =ch.200ok.organice.dev=. Native code paths are guarded by
+~Capacitor.isNativePlatform()~; the web build is unaffected.
+
+*** Setup
+
+- Xcode, Node from ~.nvmrc~, and a ~.env~ (see ~README.org~). The
+  ~.env~ values are compiled into the app.
+- Signing: put your team into the untracked
+  ~ios/App/App/Local.xcconfig~ (included by
+  ~ios/App/App/Signing.xcconfig~):
+  #+BEGIN_SRC conf
+  DEVELOPMENT_TEAM = <your team id>
+  #+END_SRC
+  If Xcode writes =DEVELOPMENT_TEAM= into
+  ~ios/App/App.xcodeproj/project.pbxproj~, move it to ~Local.xcconfig~
+  and don't commit it.
+- Dropbox and GitLab: register ~ch.200ok.organice.dev://oauth~ as an
+  additional redirect URI of the OAuth app. Login opens in an in-app
+  browser; the redirect reloads the app at ~/?code=...~, where the web
+  code exchange runs.
+- Forgejo needs no setup. Self-hosted instances must allow the app's
+  origin: ~ALLOW_DOMAIN = https://organice.200ok.ch,capacitor://localhost~
+  in the =[cors]= section of ~app.ini~.
+
+*** Build and run
+
+#+BEGIN_SRC shell
+yarn ios:sync   # build the web app and copy it into ios/
+yarn ios:open   # open the project in Xcode, then Run
+#+END_SRC
+
+Or from the command line (device ID from ~xcrun devicectl list devices~):
+
+#+BEGIN_SRC shell
+xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+  -destination 'id=<UDID>' -derivedDataPath ios/DerivedData \
+  -allowProvisioningUpdates build
+xcrun devicectl device install app --device <UDID> \
+  ios/DerivedData/Build/Products/Debug-iphoneos/App.app
+#+END_SRC
+
+*** Notes
+
+- ~ios/App/App/CapacitorView.swift~ keeps the web view inside the safe
+  area and colours the status bar to match organice's theme.
+- ~npx cap add ios~ rejects =ch.200ok.organice.dev= (segments must start
+  with a letter). To regenerate ~ios/~, run it with a placeholder
+  =appId=, then restore the real ID (~capacitor.config.json~, both
+  =PRODUCT_BUNDLE_IDENTIFIER= lines), =CFBundleURLTypes= in
+  ~Info.plist~, ~Signing.xcconfig~, ~CapacitorView.swift~, the app
+  icon and the launch images.
+
 Thanks!🙏🙇
 
 organice Team
