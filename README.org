@@ -1159,6 +1159,26 @@ Shortcut". Then open up the Shortcuts app and edit the template by
 following the directions in the comments. Then [[https://support.apple.com/en-us/HT209055][record a Siri trigger]]
 and you're good to go!
 
+** Siri in the iOS app
+
+The iOS app brings its own Siri action, no Shortcut needed: say "Hey
+Siri, capture in organice" and wait. Siri asks "What's the todo?", then
+organice opens and captures your answer with the capture template
+named "Inbox" and syncs.
+
+- Create a capture template named "Inbox" with a target file, and make
+  it available in that file (or in all files). Without a target file,
+  organice captures into the file that is open, which fails when none is.
+- Say only the phrase; the todo itself follows after Siri's question.
+  Phrases with "todo" or "remind" do not work: Siri sends those to
+  Reminders.
+- In the Shortcuts app, the action "Add Todo" also takes the name of
+  another capture template.
+- Siri asks to unlock the phone first, because organice opens.
+- A todo that cannot be captured (signed out, template missing, target
+  file not loadable) stays stored on the phone. organice shows what to
+  fix and tries again the next time it is opened.
+
 * Comparison
   :PROPERTIES:
   :CUSTOM_ID: comparison

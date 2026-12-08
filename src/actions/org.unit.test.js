@@ -5,13 +5,20 @@ import thunk from 'redux-thunk';
 import rootReducer from '../reducers';
 import { parseOrg } from '../lib/parse_org';
 import { readInitialState } from '../util/settings_persister';
+import { STATIC_FILE_PREFIX } from '../lib/org_utils';
+import { removeNativeCapture } from '../lib/native_captures';
 import {
+  captureFromNative,
   insertCaptureFromHeader,
   insertPendingCapture,
   selectHeaderWithRawTitle,
+  setPendingCapture,
   sync,
   updateHeaderTitle,
 } from './org';
+import { downloadFile } from './sync_backend';
+
+jest.mock('../lib/native_captures', () => ({ removeNativeCapture: jest.fn() }));
 
 // Sync first checks for an unsynced local copy (asynchronously) before
 // fetching the file.
@@ -174,6 +181,212 @@ describe('org actions', () => {
 
       expect(titlesInA).toEqual(['Main']);
       expect(titlesInB).toEqual(['Inbox', 'Captured in B']);
+    });
+  });
+
+  describe('captures from the iOS app', () => {
+    const inboxTemplate = (file, overrides = {}) =>
+      fromJS({
+        description: 'Inbox',
+        headerPaths: ['Inbox'],
+        iconName: 'inbox',
+        id: 'inbox',
+        isAvailableInAllOrgFiles: true,
+        letter: '',
+        file,
+        orgFilesWhereAvailable: [],
+        shouldPrepend: false,
+        template: '* TODO %?',
+        ...overrides,
+      });
+
+    const createStoreWith = ({
+      template,
+      isAuthenticated = true,
+      path = '/open.org',
+      files = Map(),
+      client = null,
+    }) => {
+      const state = readInitialState();
+      state.base = state.base.set('online', false);
+      state.syncBackend = state.syncBackend
+        .set('isAuthenticated', isAuthenticated)
+        .set('client', client);
+      state.org.present = state.org.present.set('path', path).set('files', files);
+      if (template) {
+        state.capture = state.capture.set(
+          'captureTemplates',
+          state.capture.get('captureTemplates').push(template)
+        );
+      }
+      return createStore(rootReducer, state, applyMiddleware(thunk));
+    };
+
+    const capture = { id: 'capture-1', content: 'Buy milk', template: 'Inbox' };
+    const pendingCapture = (store) => store.getState().org.present.get('pendingCapture');
+    const loadingMessage = (store) => store.getState().base.get('loadingMessage');
+    const titlesIn = (store, path) =>
+      store
+        .getState()
+        .org.present.getIn(['files', path, 'headers'])
+        .map((header) => header.getIn(['titleLine', 'rawTitle']))
+        .toJS();
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      removeNativeCapture.mockClear();
+    });
+    afterEach(() => jest.useRealTimers());
+
+    describe('captureFromNative', () => {
+      it('captures into the target file of the template', () => {
+        const store = createStoreWith({ template: inboxTemplate('/inbox.org') });
+
+        const failure = store.dispatch(captureFromNative({ ...capture, template: ' Inbox ' }));
+
+        expect(failure).toBeNull();
+        expect(pendingCapture(store).toJS()).toEqual({
+          capturePath: '/inbox.org',
+          captureTemplateName: ' Inbox ',
+          captureContent: 'Buy milk',
+          customCaptureVariables: {},
+          nativeCaptureId: 'capture-1',
+        });
+      });
+
+      it('captures into the open file when the template has no target file', () => {
+        const store = createStoreWith({ template: inboxTemplate('') });
+
+        store.dispatch(captureFromNative(capture));
+
+        expect(pendingCapture(store).get('capturePath')).toEqual('/open.org');
+      });
+
+      it.each([
+        ['no file is open', null],
+        ['the sample is open', `${STATIC_FILE_PREFIX}sample`],
+      ])('fails without a target file when %s', (_, path) => {
+        const store = createStoreWith({ template: inboxTemplate(''), path });
+
+        const failure = store.dispatch(captureFromNative(capture));
+
+        expect(pendingCapture(store)).toBeFalsy();
+        expect(failure).toEqual(
+          'Could not capture "Buy milk": the "Inbox" capture template has no target file. Set one in the template. organice tries again the next time it is opened.'
+        );
+      });
+
+      it('fails when the template is not available in its target file', () => {
+        const store = createStoreWith({
+          template: inboxTemplate('/inbox.org', {
+            isAvailableInAllOrgFiles: false,
+            orgFilesWhereAvailable: ['/other.org'],
+          }),
+        });
+
+        const failure = store.dispatch(captureFromNative(capture));
+
+        expect(pendingCapture(store)).toBeFalsy();
+        expect(failure).toContain('"Buy milk"');
+        expect(failure).toContain('not available in /inbox.org');
+      });
+
+      it('fails when the template does not exist', () => {
+        const store = createStoreWith({ template: inboxTemplate('/inbox.org') });
+
+        const failure = store.dispatch(captureFromNative({ ...capture, template: 'Groceries' }));
+
+        expect(pendingCapture(store)).toBeFalsy();
+        expect(failure).toContain('"Buy milk"');
+        expect(failure).toContain('no capture template named "Groceries"');
+      });
+
+      it('asks to sign in first', () => {
+        const store = createStoreWith({
+          template: inboxTemplate('/inbox.org'),
+          isAuthenticated: false,
+        });
+
+        const failure = store.dispatch(captureFromNative(capture));
+
+        expect(pendingCapture(store)).toBeFalsy();
+        expect(failure).toEqual(
+          'Could not capture "Buy milk": sign in first. organice tries again the next time it is opened.'
+        );
+      });
+    });
+
+    describe('insertPendingCapture', () => {
+      it('removes the stored capture once it is inserted', () => {
+        const store = createStoreWith({
+          template: inboxTemplate('/inbox.org'),
+          path: '/inbox.org',
+          files: Map({ '/inbox.org': parseOrg('* Inbox\n') }),
+        });
+        store.dispatch(captureFromNative(capture));
+
+        store.dispatch(insertPendingCapture());
+
+        expect(titlesIn(store, '/inbox.org')).toEqual(['Inbox', 'Buy milk']);
+        expect(removeNativeCapture).toHaveBeenCalledWith('capture-1');
+      });
+
+      it('keeps the stored capture when the header path does not exist', () => {
+        const store = createStoreWith({
+          template: inboxTemplate('/inbox.org'),
+          path: '/inbox.org',
+          files: Map({ '/inbox.org': parseOrg('* Other\n') }),
+        });
+        store.dispatch(captureFromNative(capture));
+
+        store.dispatch(insertPendingCapture());
+
+        expect(titlesIn(store, '/inbox.org')).toEqual(['Other']);
+        expect(removeNativeCapture).not.toHaveBeenCalled();
+        expect(loadingMessage(store)).toContain('"Buy milk"');
+        expect(loadingMessage(store)).toContain('header path');
+      });
+    });
+
+    describe('when the target file cannot be downloaded', () => {
+      const failingClient = () => ({
+        getFileContents: jest.fn(() => Promise.reject(new Error('Not found'))),
+      });
+
+      it('gives up the capture, which stays stored', async () => {
+        const store = createStoreWith({
+          template: inboxTemplate('/inbox.org'),
+          client: failingClient(),
+        });
+        store.dispatch(captureFromNative(capture));
+
+        store.dispatch(downloadFile('/inbox.org'));
+        await flushPromises();
+
+        expect(pendingCapture(store)).toBeNull();
+        expect(removeNativeCapture).not.toHaveBeenCalled();
+        expect(loadingMessage(store)).toContain('"Buy milk"');
+        expect(loadingMessage(store)).toContain('/inbox.org could not be loaded');
+      });
+
+      it('leaves URL captures alone', async () => {
+        const store = createStoreWith({
+          template: inboxTemplate('/inbox.org'),
+          client: failingClient(),
+        });
+        const urlCapture = Map({
+          capturePath: '/inbox.org',
+          captureTemplateName: 'Inbox',
+          captureContent: 'From a URL',
+          customCaptureVariables: Map(),
+        });
+        store.dispatch(setPendingCapture(urlCapture));
+
+        store.dispatch(downloadFile('/inbox.org'));
+        await flushPromises();
+
+        expect(pendingCapture(store)).toBe(urlCapture);
+      });
     });
   });
 

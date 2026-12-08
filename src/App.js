@@ -38,6 +38,7 @@ import {
   listenToNetworkConnectionEvents,
 } from './lib/initial_setup';
 import { scheduleNotificationsOnChanges } from './lib/notification_scheduler';
+import { listenForPendingCaptures } from './lib/native_app';
 
 import _ from 'lodash';
 import { Map } from 'immutable';
@@ -191,6 +192,7 @@ export default class App extends PureComponent {
     syncOnBecomingVisible(this.store);
     listenToNetworkConnectionEvents(this.store);
     scheduleNotificationsOnChanges(this.store);
+    listenForPendingCaptures(this.store);
 
     _.bindAll(this, ['handleDragEnd']);
   }

@@ -2,6 +2,9 @@ import { Capacitor } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
 
+import { setDisappearingLoadingMessage } from '../actions/base';
+import { captureFromNative } from '../actions/org';
+import { onNewNativeCapture, readNativeCaptures } from './native_captures';
 import parseQueryString from '../util/parse_query_string';
 import { getPersistedField, persistField } from '../util/settings_persister';
 
@@ -68,4 +71,75 @@ export const listenForOAuthRedirect = () => {
     const path = handleOAuthRedirect(url);
     if (path) window.location.replace(path);
   });
+};
+
+// Resolves once no capture is pending, outside of the dispatch that
+// cleared it: starting the next capture within the dispatch of the
+// previous insert would put it into that insert's undo history.
+const noPendingCapture = (store) =>
+  new Promise((resolve) => {
+    const hasPendingCapture = () => !!store.getState().org.present.get('pendingCapture');
+    if (!hasPendingCapture()) return resolve();
+    const unsubscribe = store.subscribe(() => {
+      if (hasPendingCapture()) return;
+      unsubscribe();
+      setTimeout(resolve, 0);
+    });
+  });
+
+// Captures from Siri and the Shortcuts app, stored natively until they
+// have been inserted (ios/App/App/SiriCapture.swift). Each pass (on
+// startup, on resume, when a capture arrives while the app is open and
+// when the templates or the sign-in change) tries every stored capture,
+// one at a time. A capture that fails stays stored for the next pass
+// without blocking the ones after it, and only the first failure of a
+// pass is shown.
+export const listenForPendingCaptures = (store) => {
+  if (!isNativeApp()) return;
+
+  let isRunning = false;
+  let isRerunRequested = false;
+  const runPass = async () => {
+    if (isRunning) {
+      isRerunRequested = true;
+      return;
+    }
+    isRunning = true;
+    try {
+      do {
+        isRerunRequested = false;
+        await noPendingCapture(store);
+        const captures = await readNativeCaptures();
+        let failure = null;
+        for (const capture of captures) {
+          await noPendingCapture(store);
+          const captureFailure = store.dispatch(captureFromNative(capture));
+          failure = failure || captureFailure;
+        }
+        // After the last insert, so that its messages do not hide the failure right away.
+        await noPendingCapture(store);
+        if (failure) store.dispatch(setDisappearingLoadingMessage(failure, 8000));
+      } while (isRerunRequested);
+    } catch (error) {
+      console.error('Capturing from Siri failed', error);
+    } finally {
+      isRunning = false;
+    }
+  };
+
+  const retryInputs = (state) => [
+    state.capture.get('captureTemplates'),
+    state.syncBackend.get('isAuthenticated'),
+  ];
+  let previousInputs = retryInputs(store.getState());
+  store.subscribe(() => {
+    const inputs = retryInputs(store.getState());
+    if (inputs.some((input, index) => input !== previousInputs[index])) {
+      previousInputs = inputs;
+      runPass();
+    }
+  });
+  onNewNativeCapture(runPass);
+  App.addListener('resume', runPass);
+  runPass();
 };

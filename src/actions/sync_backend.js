@@ -3,6 +3,7 @@ import { ActionCreators } from 'redux-undo';
 import { setLoadingMessage, hideLoadingMessage, clearModalStack, setIsLoading } from './base';
 import {
   parseFile,
+  releaseNativeCaptureForFile,
   reportFileError,
   restoreUnsyncedLocalCopy,
   setDirty,
@@ -239,6 +240,7 @@ const fetchFile = (path) => {
         dispatch(hideLoadingMessage());
         dispatch(setIsLoading(false, path));
         dispatch(reportFileError(path, 'load', error));
+        dispatch(releaseNativeCaptureForFile(path));
       });
   };
 };
