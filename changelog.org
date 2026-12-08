@@ -10,7 +10,7 @@ When there are updates to the changelog, you will be notified and see a 'gift' i
 * [2026-12-08 Tue]
 ** Added
 *** Add todos with Siri in the iOS app
-    - Say "Hey Siri, add a todo in organice". Siri asks for the todo, organice opens and captures it with your "Inbox" capture template.
+    - Say "Hey Siri, capture in organice". Siri asks for the todo, organice opens and captures it with your "Inbox" capture template.
     - The action "Add Todo" is also available in the Shortcuts app, where you can choose another capture template.
     - See "Siri integration" in the documentation.
 

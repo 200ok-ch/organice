@@ -78,10 +78,12 @@ struct OrganiceShortcuts: AppShortcutsProvider {
         AppShortcut(
             intent: AddTodoIntent(),
             phrases: [
-                "Add a todo in \(.applicationName)",
-                "Add a todo to \(.applicationName)",
-                "New todo in \(.applicationName)",
+                // No "todo", "task" or "remind": Siri routes those to Reminders
+                // instead of matching the phrase.
                 "Capture in \(.applicationName)",
+                "Capture to \(.applicationName)",
+                "\(.applicationName) capture",
+                "\(.applicationName) inbox",
             ],
             shortTitle: "Add Todo",
             systemImageName: "checklist"
