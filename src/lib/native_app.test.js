@@ -1,15 +1,31 @@
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
+import { fromJS } from 'immutable';
+import { applyMiddleware, createStore } from 'redux';
+import thunk from 'redux-thunk';
 
 import {
   dropboxRedirectUri,
   gitlabRedirectUri,
   handleOAuthRedirect,
+  listenForPendingCaptures,
   persistOAuthSignInStart,
   queryOfRedirect,
   NATIVE_OAUTH_REDIRECT_URI,
   PENDING_OAUTH_SERVICE_FIELD,
 } from './native_app';
-import { getPersistedField } from '../util/settings_persister';
+import { clearPendingCapture } from '../actions/org';
+import rootReducer from '../reducers';
+import { getPersistedField, readInitialState } from '../util/settings_persister';
+
+jest.mock('@capacitor/core', () => ({
+  ...jest.requireActual('@capacitor/core'),
+  registerPlugin: jest.fn(),
+}));
+jest.mock('@capacitor/app', () => ({ App: { addListener: jest.fn() } }));
+
+const flushPromises = async () => {
+  for (let i = 0; i < 10; i++) await Promise.resolve();
+};
 
 const mockNativeApp = () => jest.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true);
 
@@ -97,6 +113,95 @@ describe('native_app', () => {
 
     test('returns an empty string without a query', () => {
       expect(queryOfRedirect('ch.200ok.organice.dev://oauth')).toEqual('');
+    });
+  });
+  describe('listenForPendingCaptures', () => {
+    beforeEach(() => registerPlugin.mockReset());
+
+    const createSignedInStore = () => {
+      const state = readInitialState();
+      state.syncBackend = state.syncBackend.set('isAuthenticated', true);
+      state.capture = state.capture.set(
+        'captureTemplates',
+        fromJS([
+          {
+            description: 'Inbox',
+            headerPaths: [],
+            iconName: 'inbox',
+            id: 'inbox',
+            isAvailableInAllOrgFiles: true,
+            letter: '',
+            file: '/inbox.org',
+            orgFilesWhereAvailable: [],
+            shouldPrepend: false,
+            template: '* TODO %?',
+          },
+        ])
+      );
+      return createStore(rootReducer, state, applyMiddleware(thunk));
+    };
+
+    const pendingContent = (store) =>
+      store.getState().org.present.getIn(['pendingCapture', 'captureContent']);
+
+    test('captures one after the other', async () => {
+      mockNativeApp();
+      const plugin = {
+        drain: jest
+          .fn()
+          .mockResolvedValueOnce({
+            captures: [
+              { content: 'First', template: 'Inbox' },
+              { content: 'Second', template: 'Inbox' },
+            ],
+          })
+          .mockResolvedValue({ captures: [] }),
+        addListener: jest.fn(),
+      };
+      registerPlugin.mockReturnValue(plugin);
+      const store = createSignedInStore();
+
+      listenForPendingCaptures(store);
+      await flushPromises();
+
+      expect(registerPlugin).toHaveBeenCalledWith('PendingCapture');
+      expect(pendingContent(store)).toEqual('First');
+
+      // Inserting the first capture clears it.
+      store.dispatch(clearPendingCapture());
+      expect(pendingContent(store)).toEqual('Second');
+
+      store.dispatch(clearPendingCapture());
+      expect(store.getState().org.present.get('pendingCapture')).toBeNull();
+    });
+
+    test('drains again when the plugin reports a new capture', async () => {
+      mockNativeApp();
+      const plugin = {
+        drain: jest
+          .fn()
+          .mockResolvedValueOnce({ captures: [] })
+          .mockResolvedValueOnce({ captures: [{ content: 'Later', template: 'Inbox' }] }),
+        addListener: jest.fn(),
+      };
+      registerPlugin.mockReturnValue(plugin);
+      const store = createSignedInStore();
+
+      listenForPendingCaptures(store);
+      await flushPromises();
+      expect(store.getState().org.present.get('pendingCapture')).toBeFalsy();
+
+      const [eventName, onPendingCapture] = plugin.addListener.mock.calls[0];
+      expect(eventName).toEqual('pendingCapture');
+      onPendingCapture();
+      await flushPromises();
+      expect(pendingContent(store)).toEqual('Later');
+    });
+
+    test('does nothing in the browser', () => {
+      const store = createSignedInStore();
+      listenForPendingCaptures(store);
+      expect(registerPlugin).not.toHaveBeenCalled();
     });
   });
 });

@@ -1,7 +1,8 @@
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
 
+import { captureFromNative } from '../actions/org';
 import parseQueryString from '../util/parse_query_string';
 import { getPersistedField, persistField } from '../util/settings_persister';
 
@@ -68,4 +69,31 @@ export const listenForOAuthRedirect = () => {
     const path = handleOAuthRedirect(url);
     if (path) window.location.replace(path);
   });
+};
+
+// Captures from Siri and the Shortcuts app, stored natively until the
+// web view drains them (ios/App/App/SiriCapture.swift). One capture at a
+// time: the next one waits until the previous pending capture is
+// inserted, so that queued captures do not overwrite each other.
+export const listenForPendingCaptures = (store) => {
+  if (!isNativeApp()) return;
+
+  const PendingCapture = registerPlugin('PendingCapture');
+  const queue = [];
+  const dispatchNext = () => {
+    if (queue.length === 0 || store.getState().org.present.get('pendingCapture')) return;
+    store.dispatch(captureFromNative(queue.shift()));
+  };
+  const drain = () =>
+    PendingCapture.drain()
+      .then(({ captures }) => {
+        queue.push(...captures);
+        dispatchNext();
+      })
+      .catch((error) => console.error('Draining pending captures failed', error));
+
+  store.subscribe(dispatchNext);
+  PendingCapture.addListener('pendingCapture', drain);
+  App.addListener('resume', drain);
+  drain();
 };
