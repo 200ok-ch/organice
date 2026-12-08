@@ -14,6 +14,9 @@ import TabButtons from '../UI/TabButtons';
 import Switch from '../UI/Switch';
 import ExternalLink from '../UI/ExternalLink';
 import StorageDiagnostics from './StorageDiagnostics';
+import NotificationSettings from './NotificationSettings';
+
+import { isNativeApp } from '../../lib/native_app';
 
 const Settings = ({
   fontSize,
@@ -260,6 +263,8 @@ const Settings = ({
           onToggle={handleShouldStoreSettingsInSyncBackendChange}
         />
       </div>
+
+      {isNativeApp() && <NotificationSettings />}
 
       <div className="setting-container setting-container--vertical">
         <div className="setting-label">Default DEADLINE warning period</div>

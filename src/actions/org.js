@@ -285,6 +285,20 @@ export const selectHeaderAndOpenParents = (path, headerId) => (dispatch) => {
   setTimeout(() => dispatch(selectHeader(headerId)), 0);
 };
 
+// Header IDs change on every parse, so a header that is referenced from
+// outside of organice (e.g. a notification) is looked up by its title.
+// Opens only the file when the header is gone.
+export const selectHeaderWithRawTitle = (path, rawTitle) => (dispatch, getState) => {
+  const header = getState()
+    .org.present.getIn(['files', path, 'headers'])
+    ?.find((header) => header.getIn(['titleLine', 'rawTitle']) === rawTitle);
+  if (header) {
+    dispatch(selectHeaderAndOpenParents(path, header.get('id')));
+  } else {
+    dispatch(setPath(path));
+  }
+};
+
 /**
  * Action to advance the state, e.g. TODO -> DONE, of the header specified in headerId.
  *
