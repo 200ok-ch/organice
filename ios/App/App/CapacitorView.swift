@@ -16,7 +16,7 @@ public struct CapacitorView: UIViewControllerRepresentable {
 // the status bar text switches between light and dark to stay readable on it.
 // Native only: the web build is not affected.
 public class SafeAreaBridgeContainer: UIViewController {
-    private let bridgeViewController = CAPBridgeViewController()
+    private let bridgeViewController = OrganiceBridgeViewController()
     private var pageBackgroundObservation: NSKeyValueObservation?
 
     override public func viewDidLoad() {
@@ -52,4 +52,11 @@ public class SafeAreaBridgeContainer: UIViewController {
 
     override public var childForStatusBarStyle: UIViewController? { bridgeViewController }
     override public var childForStatusBarHidden: UIViewController? { bridgeViewController }
+}
+
+// Registers the plugins that live in this app target rather than in an npm package.
+class OrganiceBridgeViewController: CAPBridgeViewController {
+    override func capacitorDidLoad() {
+        bridge?.registerPluginInstance(PendingCapturePlugin())
+    }
 }
