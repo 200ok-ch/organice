@@ -7,6 +7,13 @@ All user visible changes to organice will be documented in this file.
 
 When there are updates to the changelog, you will be notified and see a 'gift' icon appear on the top right corner.
 
+* [2026-12-08 Tue]
+** Added
+*** Add todos with Siri in the iOS app
+    - Say "Hey Siri, add a todo in organice". Siri asks for the todo, organice opens and captures it with your "Inbox" capture template.
+    - The action "Add Todo" is also available in the Shortcuts app, where you can choose another capture template.
+    - See "Siri integration" in the documentation.
+
 * [2026-12-07 Mon]
 ** Added
 *** Notifications for SCHEDULED and DEADLINE items in the iOS app
