@@ -1,4 +1,5 @@
 import { ActionCreators, ActionTypes } from 'redux-undo';
+import { Map } from 'immutable';
 import { debounce } from 'lodash';
 import {
   setLoadingMessage,
@@ -599,6 +600,58 @@ export const insertCaptureFromHeader = (templateId, header, shouldPrepend) => (
 export const clearPendingCapture = () => ({
   type: 'CLEAR_PENDING_CAPTURE',
 });
+
+export const setPendingCapture = (pendingCapture) => ({
+  type: 'SET_PENDING_CAPTURE',
+  pendingCapture,
+});
+
+// Captures from Siri and the Shortcuts app in the iOS app name a
+// template but no file. They go through the same pending capture as
+// URL captures, which opens the target file and inserts once it is loaded.
+export const captureFromNative = ({ content, template: templateName }) => (dispatch, getState) => {
+  if (!getState().syncBackend.get('isAuthenticated')) {
+    dispatch(
+      setDisappearingLoadingMessage(
+        `You need to sign in before you can use capture templates`,
+        5000
+      )
+    );
+    return;
+  }
+
+  const template = getState()
+    .capture.get('captureTemplates')
+    .find((template) => template.get('description').trim() === templateName.trim());
+  if (!template) {
+    dispatch(
+      setDisappearingLoadingMessage(`Capture failed: "${templateName}" template not found`, 8000)
+    );
+    return;
+  }
+
+  const capturePath = template.get('file') || getState().org.present.get('path');
+  if (!capturePath) {
+    dispatch(
+      setDisappearingLoadingMessage(
+        `Capture failed: set a target file in the "${templateName}" template`,
+        8000
+      )
+    );
+    return;
+  }
+
+  dispatch(
+    setPendingCapture(
+      Map({
+        capturePath,
+        captureTemplateName: templateName,
+        captureContent: content,
+        customCaptureVariables: Map(),
+      })
+    )
+  );
+};
 
 export const insertPendingCapture = () => (dispatch, getState) => {
   const path = getState().org.present.get('path');

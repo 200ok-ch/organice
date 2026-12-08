@@ -6,6 +6,7 @@ import rootReducer from '../reducers';
 import { parseOrg } from '../lib/parse_org';
 import { readInitialState } from '../util/settings_persister';
 import {
+  captureFromNative,
   insertCaptureFromHeader,
   insertPendingCapture,
   selectHeaderWithRawTitle,
@@ -174,6 +175,96 @@ describe('org actions', () => {
 
       expect(titlesInA).toEqual(['Main']);
       expect(titlesInB).toEqual(['Inbox', 'Captured in B']);
+    });
+  });
+
+  describe('captureFromNative', () => {
+    const inboxTemplate = (file) =>
+      fromJS({
+        description: 'Inbox',
+        headerPaths: ['Inbox'],
+        iconName: 'inbox',
+        id: 'inbox',
+        isAvailableInAllOrgFiles: true,
+        letter: '',
+        file,
+        orgFilesWhereAvailable: [],
+        shouldPrepend: false,
+        template: '* TODO %?',
+      });
+
+    const createStoreWith = ({ template, isAuthenticated = true, path = '/open.org' }) => {
+      const state = readInitialState();
+      state.syncBackend = state.syncBackend.set('isAuthenticated', isAuthenticated);
+      state.org.present = state.org.present.set('path', path);
+      if (template) {
+        state.capture = state.capture.set(
+          'captureTemplates',
+          state.capture.get('captureTemplates').push(template)
+        );
+      }
+      return createStore(rootReducer, state, applyMiddleware(thunk));
+    };
+
+    const pendingCapture = (store) => store.getState().org.present.get('pendingCapture');
+    const loadingMessage = (store) => store.getState().base.get('loadingMessage');
+
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    it('captures into the target file of the template', () => {
+      const store = createStoreWith({ template: inboxTemplate('/inbox.org') });
+
+      store.dispatch(captureFromNative({ content: 'Buy milk', template: ' Inbox ' }));
+
+      expect(pendingCapture(store).toJS()).toEqual({
+        capturePath: '/inbox.org',
+        captureTemplateName: ' Inbox ',
+        captureContent: 'Buy milk',
+        customCaptureVariables: {},
+      });
+    });
+
+    it('captures into the open file when the template has no target file', () => {
+      const store = createStoreWith({ template: inboxTemplate('') });
+
+      store.dispatch(captureFromNative({ content: 'Buy milk', template: 'Inbox' }));
+
+      expect(pendingCapture(store).get('capturePath')).toEqual('/open.org');
+    });
+
+    it('fails without a target file and without an open file', () => {
+      const store = createStoreWith({ template: inboxTemplate(''), path: null });
+
+      store.dispatch(captureFromNative({ content: 'Buy milk', template: 'Inbox' }));
+
+      expect(pendingCapture(store)).toBeFalsy();
+      expect(loadingMessage(store)).toEqual(
+        'Capture failed: set a target file in the "Inbox" template'
+      );
+    });
+
+    it('fails when the template does not exist', () => {
+      const store = createStoreWith({ template: inboxTemplate('/inbox.org') });
+
+      store.dispatch(captureFromNative({ content: 'Buy milk', template: 'Groceries' }));
+
+      expect(pendingCapture(store)).toBeFalsy();
+      expect(loadingMessage(store)).toEqual('Capture failed: "Groceries" template not found');
+    });
+
+    it('asks to sign in first', () => {
+      const store = createStoreWith({
+        template: inboxTemplate('/inbox.org'),
+        isAuthenticated: false,
+      });
+
+      store.dispatch(captureFromNative({ content: 'Buy milk', template: 'Inbox' }));
+
+      expect(pendingCapture(store)).toBeFalsy();
+      expect(loadingMessage(store)).toEqual(
+        'You need to sign in before you can use capture templates'
+      );
     });
   });
 
