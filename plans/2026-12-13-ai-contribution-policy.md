@@ -35,7 +35,8 @@ There is no ratified standard. Practice has converged on:
 
 ## Approach
 
-1. `AI_POLICY.md` (new): the policy, based on the openresource.dev
+1. `AI_POLICY.org` (new, part of the documentation build via
+   `bin/compile_doc.sh` and `bin/ci_changes.sh`): the policy, based on the openresource.dev
    "Disclose" text. Rules: a person is in the loop (the tool may open
    pull requests and write comments for them), agree on the work first
    (issue assigned by a maintainer), run it yourself and show it, know
@@ -70,14 +71,15 @@ Not in this change:
 
 ## Files
 
-- `AI_POLICY.md` (new)
+- `AI_POLICY.org` (new)
 - `CONTRIBUTING.org`
+- `bin/compile_doc.sh`, `bin/ci_changes.sh`, `WIKI.org` (file lists)
 - `.github/pull_request_template.md` (new)
 - `AGENTS.md` (new)
 
 ## Verification
 
 - `bin/compile_doc.sh` builds the documentation; the section with the anchor
-  `#ai_policy` and its link to `AI_POLICY.md` appear in
+  `#ai_policy` and its link to the policy appear in
   `documentation.html`.
 - GitHub renders the template for a new pull request (check after push).
