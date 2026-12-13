@@ -145,6 +145,24 @@ By default, when you start organice, it will display your root file
 directory. If you prefer to display a specific Org file instead, you
 can select it in the [[https://organice.200ok.ch/settings][file settings]].
 
+** iOS app (beta)
+   :PROPERTIES:
+   :CUSTOM_ID: ios_app
+   :END:
+
+organice is not yet released on the App Store. The iOS app is
+available as a beta through Apple's TestFlight. It is the same
+organice with the same sync back-ends, plus what a web app cannot do
+on iOS:
+
+- [[#notifications][Notifications]] for =SCHEDULED= and =DEADLINE= items.
+- [[#siri_integration][Siri]]: say "Hey Siri, capture in organice" to add a todo.
+- A status bar that follows your organice theme.
+
+To try it, install [[https://apps.apple.com/app/testflight/id899247664][TestFlight]] on your iPhone or iPad and open
+[[https://testflight.apple.com/join/SbZGntqS][this invitation link]] on it. Feedback is welcome through TestFlight or
+as a [[https://github.com/200ok-ch/organice/issues][GitHub issue]].
+
 * Usage
   :PROPERTIES:
   :CUSTOM_ID: usage
@@ -312,7 +330,7 @@ organice stored in your browser.
    :CUSTOM_ID: notifications
    :END:
 
-The iOS app can remind you of =SCHEDULED= and =DEADLINE= items.
+The [[#ios_app][iOS app]] can remind you of =SCHEDULED= and =DEADLINE= items.
 Turn on "Notifications" in the settings.
 
 - Items with a time notify at that time and 10 minutes before
@@ -1149,6 +1167,8 @@ This is what using a bookmarklet to capture a website looks like in iOS:
   :END:
 
 ** In the iOS app
+
+This needs the [[#ios_app][iOS app]].
 
 Say "Hey Siri, capture in organice". Siri asks "What's the todo?", then
 organice opens and captures your answer.

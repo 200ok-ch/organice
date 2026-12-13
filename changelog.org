@@ -7,6 +7,13 @@ All user visible changes to organice will be documented in this file.
 
 When there are updates to the changelog, you will be notified and see a 'gift' icon appear on the top right corner.
 
+* [2026-12-13 Sun]
+** Added
+*** The iOS app is available as a beta on TestFlight
+    - organice is not yet on the App Store, but you can already install the iOS app through Apple's TestFlight: https://testflight.apple.com/join/SbZGntqS
+    - It adds notifications for SCHEDULED and DEADLINE items and capturing todos with Siri.
+    - See "iOS app (beta)" in the documentation.
+
 * [2026-12-08 Tue]
 ** Added
 *** Add todos with Siri in the iOS app
