@@ -1,3 +1,5 @@
+;;; init.el --- Export organice documentation.org to HTML  -*- lexical-binding: t; -*-
+
 (add-to-list 'load-path (file-name-directory load-file-name))
 (require 'htmlize)
 (load-library "tramp-gvfs")
@@ -34,30 +36,45 @@
 
 (defun organice-doc--add-custom-ids (&rest _)
   "Give every heading without a CUSTOM_ID one derived from its title.
-Existing CUSTOM_IDs are kept and reserved first. On a collision the
-parent heading's id is prefixed; if that still collides, a numeric
-suffix is appended."
-  (let ((taken (make-hash-table :test #'equal)))
+Existing CUSTOM_IDs are kept. A title slug that is unique (and not
+an existing CUSTOM_ID) is used as is. Every heading whose slug occurs
+more than once, or equals an existing CUSTOM_ID, gets its parent's id
+as prefix, so its anchor does not depend on other headings' order. A
+numeric suffix is appended only if that still collides."
+  (let ((taken (make-hash-table :test #'equal))
+        (counts (make-hash-table :test #'equal)))
+    ;; Pass 1: reserve existing CUSTOM_IDs and count title slugs.
     (org-map-entries
      (lambda ()
        (let ((id (org-entry-get nil "CUSTOM_ID")))
-         (when id (puthash id t taken)))))
+         (if id
+             (puthash id t taken)
+           (let ((slug (organice-doc--slugify
+                        (or (org-get-heading t t t t) ""))))
+             (puthash slug (1+ (gethash slug counts 0)) counts))))))
+    ;; Reserve the slugs that will be used as is.
+    (maphash (lambda (slug n)
+               (when (and (= n 1) (not (gethash slug taken)))
+                 (puthash slug 'unique taken)))
+             counts)
+    ;; Pass 2, in document order, so parents have their id already.
     (org-map-entries
      (lambda ()
        (unless (org-entry-get nil "CUSTOM_ID")
          (let* ((slug (organice-doc--slugify
                        (or (org-get-heading t t t t) "")))
-                (parent (save-excursion
-                          (and (org-up-heading-safe)
-                               (org-entry-get nil "CUSTOM_ID"))))
                 (id slug))
-           (when (and (gethash id taken) parent)
-             (setq id (concat parent "-" slug)))
-           (when (gethash id taken)
-             (let ((base id) (n 2))
-               (while (gethash (setq id (format "%s-%d" base n)) taken)
-                 (setq n (1+ n)))))
-           (puthash id t taken)
+           (unless (eq (gethash slug taken) 'unique)
+             (let ((parent (save-excursion
+                             (and (org-up-heading-safe)
+                                  (org-entry-get nil "CUSTOM_ID")))))
+               (when parent
+                 (setq id (concat parent "-" slug)))
+               (when (gethash id taken)
+                 (let ((base id) (n 2))
+                   (while (gethash (setq id (format "%s-%d" base n)) taken)
+                     (setq n (1+ n)))))
+               (puthash id t taken)))
            (org-entry-put nil "CUSTOM_ID" id)))))))
 
 (defun organice-doc--seed-random (&rest _)

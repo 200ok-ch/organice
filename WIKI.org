@@ -424,6 +424,10 @@ access to files on your Android device. You can find the detailed
 setup instructions here: [[https://github.com/200ok-ch/organice/tree/master/contrib/organice-on-android-with-webdav-server][organice-on-android-with-webdav-server]]
 
 * Development
+  :PROPERTIES:
+  :CUSTOM_ID: development-architecture
+  :END:
+
 ** Architecture Decision Records
 :PROPERTIES:
 :CUSTOM_ID: architecture-decision-records
