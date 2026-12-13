@@ -750,16 +750,21 @@ like [[https://inkscape.org/][Inkscape]].
 Since organice is a front-end only application, it can easily be
 deployed to any server capable of serving a static application.
 
-Please note: If you want the hosted application to connect to Dropbox,
-GitLab, Forgejo or WebDAV, please read the section on [[https://organice.200ok.ch/documentation.html#synchronization_back_ends][Synchronization
+#+html: <div class="note">
+If you want the hosted application to connect to Dropbox, GitLab,
+Forgejo or WebDAV, please read the section on [[https://organice.200ok.ch/documentation.html#synchronization_back_ends][Synchronization
 back-ends]].
+#+html: </div>
 
 ** FTP
 
 First create the production build locally: =yarn run build=
-Note: Creating a build will actually make your =REACT_APP_*= variables
-from the =.env= file available under =process.env= even though it'll
-be a front-end application.
+
+#+html: <div class="note">
+Creating a build will actually make your =REACT_APP_*= variables from
+the =.env= file available under =process.env= even though it'll be a
+front-end application.
+#+html: </div>
 
 And then upload to your web-server. Here's a sample script for your
 convenience:

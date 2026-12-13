@@ -130,7 +130,7 @@
  simply get around CORS by hosting organice on the same domain as your
  service.
 
- #+begin_note
+ #+html: <div class="note">
  When your back-end does not set the correct CORS headers, organice
  cannot show you a really semantic error message on that. The reason
  is that browsers [[https://www.w3.org/TR/cors/#handling-a-response-to-a-cross-origin-request][hide this information]] from JavaScript. You will
@@ -140,7 +140,7 @@
  screencast showing you how to do it:
 
  [[https://github.com/200ok-ch/organice/wiki/videos/demo-webdav-failing-cors.gif]]
- #+end_note
+ #+html: </div>
 
 **** Gotchas with WebDAV
      :PROPERTIES:
@@ -518,9 +518,9 @@ setup instructions here: [[https://github.com/200ok-ch/organice/tree/master/cont
 
   Accepted
 
-  #+begin_note
+  #+html: <div class="note">
   This ADR was written when Create React App (CRA) and its =react-scripts= were the project's build system. The project has since migrated to Parcel (see [[#adr-004-using-parcel][ADR-004]]). The considerations around "ejecting" were specific to CRA. While the core decision of this ADR may still apply, the alternatives and their downsides would be evaluated differently with the current Parcel-based build system.
-  #+end_note
+  #+html: </div>
 
 ***** Consequences
 
@@ -709,15 +709,20 @@ When writing documentation, keep in mind:
 
 - Every heading gets a stable anchor. Headings with a =CUSTOM_ID=
   property keep it; all others get one derived from their title
-  (=* Getting started= becomes =#getting-started=), prefixed with the
-  parent's anchor if the title occurs more than once. Renaming a
-  heading changes its derived anchor, so give a heading a =CUSTOM_ID=
-  if other pages link to it.
-- In =WIKI.org=, notes, warnings and tips can be written as
-  =#+begin_note= (or =warning=, =tip=, =important=, ...) blocks; the
-  theme renders them as titled boxes. Do not use them in =README.org=
-  or =CONTRIBUTING.org=, which GitHub displays: its Org renderer drops
-  such blocks including their content.
+  (=** Running the tests= becomes =#running-the-tests=). If several
+  headings have the same title, or the title matches an existing
+  =CUSTOM_ID=, each of them gets its parent's anchor as prefix (the
+  =Status= section of ADR-001 becomes
+  =#architecture-decision-record-use-adrs-status=); a number is
+  appended only if that is still not unique. Renaming a heading
+  changes its derived anchor, so give a heading a =CUSTOM_ID= if
+  other pages link to it.
+- To show a paragraph as a "Note" box, put a line
+  =#+html: <div class="note">= before it and =#+html: </div>= after
+  it (=warning=, =tip=, =important= and the other admonition classes
+  of the theme work the same way). Do not use =#+begin_note= blocks:
+  GitHub, which displays =README.org=, =WIKI.org= and
+  =CONTRIBUTING.org=, drops them including their content.
 
 Building the documentation and uploading it to
 https://organice.200ok.ch/documentation.html is part of the [[https://github.com/200ok-ch/organice/blob/master/.github/workflows/ci.yml][CI/CD
