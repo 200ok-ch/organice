@@ -10,8 +10,8 @@ if ! which pandoc >/dev/null 2>&1; then
     exit 1
 fi
 
-# The SETUPFILE is a verbatim copy of:
-# https://raw.githubusercontent.com/fniessen/org-html-themes/master/org/theme-readtheorg.setup
+# The SETUPFILE is based on:
+# https://raw.githubusercontent.com/fniessen/org-html-themes/master/org/setup/html-theme-readtheorg.setup (pinned, see doc/setupfile).
 # It normally wouldn't be necessary to download it into this
 # repository, however, CircleCI at some point refused to download the
 # file for months. Therefore, now it's included in the repository.
