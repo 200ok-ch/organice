@@ -186,34 +186,6 @@ xcrun devicectl device install app --device <UDID> \
   ios/DerivedData/Build/Products/Debug-iphoneos/App.app
 #+END_SRC
 
-*** TestFlight
-
-~devicectl~ only reaches a phone over USB or on the local network.
-TestFlight delivers builds anywhere. It needs a paid Apple Developer
-Program membership.
-
-One-time setup:
-
-- Set =DEVELOPMENT_TEAM= in ~Local.xcconfig~ to the paid team.
-- In App Store Connect, create the app record for the bundle ID and a
-  team API key with the Admin role (Users and Access → Integrations).
-- Add yourself to an internal TestFlight group. Internal builds need
-  no beta review.
-
-Then:
-
-#+BEGIN_SRC shell
-export ASC_KEY_ID=<key id>
-export ASC_ISSUER_ID=<issuer id>
-export ASC_KEY_PATH=<path to AuthKey_<key id>.p8>
-yarn ios:testflight
-#+END_SRC
-
-This builds the web app, archives a Release build with the UTC
-timestamp as build number, and uploads it. ~ARCHIVE_ONLY=1 yarn
-ios:testflight~ stops after an unsigned archive, as a build check, and
-needs no API key.
-
 *** Notes
 
 - ~ios/App/App/CapacitorView.swift~ keeps the web view inside the safe
