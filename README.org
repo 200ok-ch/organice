@@ -145,6 +145,56 @@ By default, when you start organice, it will display your root file
 directory. If you prefer to display a specific Org file instead, you
 can select it in the [[https://organice.200ok.ch/settings][file settings]].
 
+On iOS, there is also a native [[#ios_app][iOS app]] in beta.
+
+* iOS app
+  :PROPERTIES:
+  :CUSTOM_ID: ios_app
+  :END:
+
+organice is not yet released on the App Store. The iOS app is
+available as a beta through Apple's TestFlight. It is the same
+organice with the same sync back-ends, plus what a web app cannot do
+on iOS: [[#notifications][notifications]] and [[#ios_siri][Siri]].
+
+** Installation (beta)
+
+Install [[https://apps.apple.com/app/testflight/id899247664][TestFlight]] on your iPhone or iPad and open [[https://testflight.apple.com/join/SbZGntqS][this invitation link]]
+on it. Feedback is welcome through TestFlight or as a [[https://github.com/200ok-ch/organice/issues][GitHub issue]].
+
+** Notifications
+   :PROPERTIES:
+   :CUSTOM_ID: notifications
+   :END:
+
+The iOS app can remind you of =SCHEDULED= and =DEADLINE= items.
+Turn on "Notifications" in the settings.
+
+- Items with a time notify at that time and 10 minutes before
+  (configurable). Tapping the notification opens the heading.
+- Items without a time are summarised once a day at 08:00
+  (configurable), together with overdue TODOs.
+- Done items and files excluded from the agenda are left out.
+
+Notifications are planned while organice is open, from the files
+loaded on the device. A task changed elsewhere keeps its old
+notification until you open organice again.
+
+** Siri
+   :PROPERTIES:
+   :CUSTOM_ID: ios_siri
+   :END:
+
+Say "Hey Siri, capture in organice". Siri asks "What's the todo?", then
+organice opens and captures your answer.
+
+For this to work, create a capture template named "Inbox" with a target
+file.
+
+- Phrases with "todo" or "remind" go to Reminders instead.
+- A todo that cannot be captured is kept and retried the next time
+  organice opens.
+
 * Usage
   :PROPERTIES:
   :CUSTOM_ID: usage
@@ -306,24 +356,6 @@ The settings show an overview of the storage organice uses (section
 "Storage"), including the largest localStorage entries and any writes
 that failed since organice was started. Signing out deletes everything
 organice stored in your browser.
-
-** Notifications in the iOS app
-   :PROPERTIES:
-   :CUSTOM_ID: notifications
-   :END:
-
-The iOS app can remind you of =SCHEDULED= and =DEADLINE= items.
-Turn on "Notifications" in the settings.
-
-- Items with a time notify at that time and 10 minutes before
-  (configurable). Tapping the notification opens the heading.
-- Items without a time are summarised once a day at 08:00
-  (configurable), together with overdue TODOs.
-- Done items and files excluded from the agenda are left out.
-
-Notifications are planned while organice is open, from the files
-loaded on the device. A task changed elsewhere keeps its old
-notification until you open organice again.
 
 ** Multi file support
    :PROPERTIES:
@@ -1148,19 +1180,8 @@ This is what using a bookmarklet to capture a website looks like in iOS:
   :CUSTOM_ID: siri_integration
   :END:
 
-** In the iOS app
-
-Say "Hey Siri, capture in organice". Siri asks "What's the todo?", then
-organice opens and captures your answer.
-
-For this to work, create a capture template named "Inbox" with a target
-file.
-
-- Phrases with "todo" or "remind" go to Reminders instead.
-- A todo that cannot be captured is kept and retried the next time
-  organice opens.
-
-** In the browser
+The [[#ios_app][iOS app]] works with Siri [[#ios_siri][out of the box]]. In the browser, use
+Siri Shortcuts:
 
 The organice capture mechanism integrates very nicely with the
 [[https://support.apple.com/guide/shortcuts/welcome/ios][Siri
