@@ -17,13 +17,17 @@ fi
 # file for months. Therefore, now it's included in the repository.
 echo "#+SETUPFILE: doc/setupfile" > documentation.org
 
-# Replace absolute links with anchors with only the anchor part (#787).
+# Drop the README's own centred <h1> (the page already has the
+# #+title as its title) and the link to this page, replace absolute
+# links with anchors with only the anchor part (#787), and fill in the
+# repository link. No `sed -i`, so this works with BSD and GNU sed.
 cat README.org | \
     grep -v "^Documentation: https://organice.200ok.ch/documentation.html" | \
-    sed 's/https:\/\/organice.200ok.ch\/documentation.html#/#/g' \
+    grep -v '^#+html: <h1 align="center">' | \
+    sed -e 's/https:\/\/organice.200ok.ch\/documentation.html#/#/g' \
+        -e 's/# REPO_PLACEHOLDER/Code repository: https:\/\/github.com\/200ok-ch\/organice/' \
     >> documentation.org
 
-sed -i 's/# REPO_PLACEHOLDER/Code repository: https:\/\/github.com\/200ok-ch\/organice/' documentation.org
 cat WIKI.org >> documentation.org
 sed 's/https:\/\/organice.200ok.ch\/documentation.html#/#/g' CONTRIBUTING.org \
     >> documentation.org
