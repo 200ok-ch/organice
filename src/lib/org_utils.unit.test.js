@@ -23,6 +23,7 @@ import {
   computeAllPropertyNames,
   computeAllPropertyValuesFor,
   headerWithPath,
+  headerWithCustomId,
   getTable,
   getSelectedTable,
   getTableCell,
@@ -55,6 +56,21 @@ describe('Extracting and computing property names and values', () => {
       const result = computeAllPropertyValuesFor(allProperties, 'nonexisting');
       expect(result.isEmpty()).toBe(true);
     });
+  });
+});
+
+describe('Find the header with a CUSTOM_ID', () => {
+  const testOrgFile =
+    '* First\n* Target\n  :PROPERTIES:\n  :CUSTOM_ID: demo_link\n  :END:\n* Unrelated\nThis links to the [[#demo_link][change request]].\n';
+  const headers = parseOrg(testOrgFile).get('headers');
+
+  test('Finds the header with the matching CUSTOM_ID', () => {
+    const header = headerWithCustomId(headers, 'demo_link');
+    expect(header.getIn(['titleLine', 'rawTitle'])).toEqual('Target');
+  });
+
+  test('Returns undefined if no header has the CUSTOM_ID', () => {
+    expect(headerWithCustomId(headers, 'nonexisting')).toBeUndefined();
   });
 });
 

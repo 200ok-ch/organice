@@ -26,6 +26,24 @@ const AttributedString = ({ org, parts, subPartDataAndHandlers }) => {
     const uri = part.getIn(['contents', 'uri']);
     const title = part.getIn(['contents', 'title']) || uri;
     let target = uri;
+    if (uri.startsWith('#')) {
+      // Internal link to a header with a CUSTOM_ID property.
+      const customId = uri.substr(1);
+      return (
+        <span
+          key={id}
+          style={{ textDecoration: 'underline' }}
+          data-target={uri}
+          onClick={(event) => {
+            // Don't let the click select the header containing the link.
+            event.stopPropagation();
+            org.selectHeaderWithCustomId(customId);
+          }}
+        >
+          {title}
+        </span>
+      );
+    }
     if (uri.startsWith('file:')) {
       target = uri.substr(5);
       const isRelativeFileLink = !target.startsWith('/') && !target.startsWith('~');
