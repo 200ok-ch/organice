@@ -73,7 +73,8 @@
     "lint": "eslint src",
     "postinstall": "if [ \"$ON_HEROKU\" ]; then npm install -g serve; fi",
     "ios:sync": "rm -rf dist && yarn build && cap sync ios",
-    "ios:open": "cap open ios"
+    "ios:open": "cap open ios",
+    "ios:testflight": "./bin/ios_testflight.sh"
   },
   "devDependencies": {
     "@babel/core": "^7.16.0",

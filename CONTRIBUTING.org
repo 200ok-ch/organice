@@ -143,8 +143,9 @@ An issue is done when:
 :CUSTOM_ID: ios-app
 :END:
 
-~ios/~ holds a [[https://capacitorjs.com/][Capacitor]] shell around the web app. Bundle ID and URL
-scheme: =ch.200ok.organice.dev=. Native code paths are guarded by
+~ios/~ holds a [[https://capacitorjs.com/][Capacitor]] shell around the web app. Bundle ID:
+=ch.200ok.organice=. URL scheme (OAuth redirects):
+=ch.200ok.organice.dev=. Native code paths are guarded by
 ~Capacitor.isNativePlatform()~; the web build is unaffected.
 
 *** Setup
@@ -194,7 +195,7 @@ xcrun devicectl device install app --device <UDID> \
   ~CapacitorView.swift~. The action stores the capture; the web view
   reads it (~listenForPendingCaptures~ in ~src/lib/native_app.js~) and
   removes it by id once it is inserted.
-- ~npx cap add ios~ rejects =ch.200ok.organice.dev= (segments must start
+- ~npx cap add ios~ rejects =ch.200ok.organice= (segments must start
   with a letter). To regenerate ~ios/~, run it with a placeholder
   =appId=, then restore the real ID (~capacitor.config.json~, both
   =PRODUCT_BUNDLE_IDENTIFIER= lines), =CFBundleURLTypes= in
