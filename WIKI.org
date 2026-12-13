@@ -717,11 +717,18 @@ When writing documentation, keep in mind:
   appended only if that is still not unique. Renaming a heading
   changes its derived anchor, so give a heading a =CUSTOM_ID= if
   other pages link to it.
-- To show a paragraph as a "Note" box, put a line
-  =#+html: <div class="note">= before it and =#+html: </div>= after
-  it (=warning=, =tip=, =important= and the other admonition classes
-  of the theme work the same way). Do not use =#+begin_note= blocks:
-  GitHub, which displays =README.org=, =WIKI.org= and
+- To show a paragraph as a "Note" box, wrap it in two =#+html:=
+  lines:
+
+  #+begin_example
+  #+html: <div class="note">
+  The text of the note.
+  #+html: </div>
+  #+end_example
+
+  The other admonition classes of the theme (=warning=, =tip=,
+  =important=, ...) work the same way. Do not use =#+begin_note=
+  blocks: GitHub, which displays =README.org=, =WIKI.org= and
   =CONTRIBUTING.org=, drops them including their content.
 
 Building the documentation and uploading it to
