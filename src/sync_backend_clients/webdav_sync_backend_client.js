@@ -1,5 +1,6 @@
 import { fromJS } from 'immutable';
-import { createClient } from 'webdav';
+// Parcel does not resolve the browser export from the package root.
+import { createClient } from 'webdav/dist/web/index.js';
 import { isEmpty } from 'lodash';
 
 /**
@@ -96,7 +97,19 @@ export default (url, login, password) => {
 
   // A missing file rejects without an error; callers report that as "not
   // found". Other errors (e.g. no network) are passed on.
-  const isNotFound = (error) => !!error && !!error.response && error.response.status === 404;
+  const fileReadError = (error) => {
+    if (error && error.response && error.response.status === 404) return undefined;
+    // Fetch reports network failures with a browser-specific TypeError.
+    if (
+      error instanceof TypeError &&
+      /^(Failed to fetch|Load failed|NetworkError when attempting to fetch resource\.?)$/.test(
+        error.message
+      )
+    ) {
+      return new Error('Network Error');
+    }
+    return error;
+  };
 
   const getFileContentsAndMetadata = (path) =>
     new Promise((resolve, reject) =>
@@ -113,14 +126,14 @@ export default (url, login, password) => {
             })
             .catch((error) => {
               console.error(path, ': get file failed', error);
-              reject(isNotFound(error) ? undefined : error);
+              reject(fileReadError(error));
             });
         })
         .catch((error) => {
           if (error && error.response && [401, 403].indexOf(error.response.status) !== -1)
             alert(login + '@' + url + ': ' + error.response.statusText);
           console.error(path, ': get stat failed', error);
-          reject(isNotFound(error) ? undefined : error);
+          reject(fileReadError(error));
         })
     );
 
