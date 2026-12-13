@@ -97,13 +97,14 @@ something you ran into yourself.
 We have good quality assurance and an established workflow. This is it:
 
 1. Open a new GitHub pull request for an issue that describes the
-   problem; if there is none, open one first. Fill in the pull request
+   problem; if there is none, open one first (a fix to the
+   documentation doesn't need an issue). Fill in the pull request
    template, including the section on how you tested the change (see
    the [[https://organice.200ok.ch/documentation.html#ai_policy][AI policy]])
 2. In the form of a User Story (As =<persona>=, [When I =<state>= ], I
    want =<something>=, so that =<measurable achievement>=
 3. Ensure the PR description clearly describes the problem and
-   solution. Include the relevant issue number if applicable.
+   solution. Include the issue number.
 4. New Branch in Git
 5. Naming: =(feature|fix|chore)/issue-id/short-description=
 6. If your PR includes a substantial change to the overall
