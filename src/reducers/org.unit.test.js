@@ -1858,6 +1858,22 @@ describe('org reducer', () => {
     });
   });
 
+  describe('SET_PENDING_CAPTURE', () => {
+    it('should handle SET_PENDING_CAPTURE', () => {
+      const pendingCapture = Map({
+        capturePath: '/inbox.org',
+        captureTemplateName: 'Inbox',
+        captureContent: 'Buy milk',
+        customCaptureVariables: Map(),
+      });
+      const newState = reducer(
+        readInitialState().org.present,
+        types.setPendingCapture(pendingCapture)
+      );
+      expect(newState.get('pendingCapture')).toBe(pendingCapture);
+    });
+  });
+
   describe('table', () => {
     let state;
     let store;
