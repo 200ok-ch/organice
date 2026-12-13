@@ -130,15 +130,17 @@
  simply get around CORS by hosting organice on the same domain as your
  service.
 
- Please note, that when your back-end does not set the correct CORS
- headers, organice cannot show you a really semantic error message on
- that. The reason is that browsers [[https://www.w3.org/TR/cors/#handling-a-response-to-a-cross-origin-request][hide this information]] from
- JavaScript. You will simply get a network error. However, you can
- easily debug it yourself by looking into the JavaScript console. No
- worries, you don't have to be a (JavaScript) developer to find out
- about that - here's a screencast showing you how to do it:
+ #+html: <div class="note">
+ When your back-end does not set the correct CORS headers, organice
+ cannot show you a really semantic error message on that. The reason
+ is that browsers [[https://www.w3.org/TR/cors/#handling-a-response-to-a-cross-origin-request][hide this information]] from JavaScript. You will
+ simply get a network error. However, you can easily debug it yourself
+ by looking into the JavaScript console. No worries, you don't have to
+ be a (JavaScript) developer to find out about that - here's a
+ screencast showing you how to do it:
 
  [[https://github.com/200ok-ch/organice/wiki/videos/demo-webdav-failing-cors.gif]]
+ #+html: </div>
 
 **** Gotchas with WebDAV
      :PROPERTIES:
@@ -422,6 +424,10 @@ access to files on your Android device. You can find the detailed
 setup instructions here: [[https://github.com/200ok-ch/organice/tree/master/contrib/organice-on-android-with-webdav-server][organice-on-android-with-webdav-server]]
 
 * Development
+  :PROPERTIES:
+  :CUSTOM_ID: development-architecture
+  :END:
+
 ** Architecture Decision Records
 :PROPERTIES:
 :CUSTOM_ID: architecture-decision-records
@@ -512,7 +518,9 @@ setup instructions here: [[https://github.com/200ok-ch/organice/tree/master/cont
 
   Accepted
 
-  (Note: This ADR was written when Create React App (CRA) and its =react-scripts= were the project's build system. The project has since migrated to Parcel (see ADR-004). The considerations around "ejecting" were specific to CRA. While the core decision of this ADR may still apply, the alternatives and their downsides would be evaluated differently with the current Parcel-based build system.)
+  #+html: <div class="note">
+  This ADR was written when Create React App (CRA) and its =react-scripts= were the project's build system. The project has since migrated to Parcel (see [[#adr-004-using-parcel][ADR-004]]). The considerations around "ejecting" were specific to CRA. While the core decision of this ADR may still apply, the alternatives and their downsides would be evaluated differently with the current Parcel-based build system.
+  #+html: </div>
 
 ***** Consequences
 
@@ -694,7 +702,34 @@ which all reside in the [[https://github.com/200ok-ch/organice][organice code re
 =WIKI.org=, =CONTRIBUTING.org=, =AI_POLICY.org=, and
 =CODE_OF_CONDUCT.md=).
 
-To build the documentation locally, run =make docs=.
+To build the documentation locally, run =make docs= (needs Emacs and
+=pandoc=).
+
+When writing documentation, keep in mind:
+
+- Every heading gets a stable anchor. Headings with a =CUSTOM_ID=
+  property keep it; all others get one derived from their title
+  (=** Running the tests= becomes =#running-the-tests=). If several
+  headings have the same title, or the title matches an existing
+  =CUSTOM_ID=, each of them gets its parent's anchor as prefix (the
+  =Status= section of ADR-001 becomes
+  =#architecture-decision-record-use-adrs-status=); a number is
+  appended only if that is still not unique. Renaming a heading
+  changes its derived anchor, so give a heading a =CUSTOM_ID= if
+  other pages link to it.
+- To show a paragraph as a "Note" box, wrap it in two =#+html:=
+  lines:
+
+  #+begin_example
+  #+html: <div class="note">
+  The text of the note.
+  #+html: </div>
+  #+end_example
+
+  The other admonition classes of the theme (=warning=, =tip=,
+  =important=, ...) work the same way. Do not use =#+begin_note=
+  blocks: GitHub, which displays =README.org=, =WIKI.org= and
+  =CONTRIBUTING.org=, drops them including their content.
 
 Building the documentation and uploading it to
 https://organice.200ok.ch/documentation.html is part of the [[https://github.com/200ok-ch/organice/blob/master/.github/workflows/ci.yml][CI/CD

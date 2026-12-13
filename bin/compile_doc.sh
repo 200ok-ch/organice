@@ -17,20 +17,20 @@ fi
 # file for months. Therefore, now it's included in the repository.
 echo "#+SETUPFILE: doc/setupfile" > documentation.org
 
-# Replace absolute links with anchors with only the anchor part (#787).
-cat README.org | \
-    grep -v "^Documentation: https://organice.200ok.ch/documentation.html" | \
-    sed 's/https:\/\/organice.200ok.ch\/documentation.html#/#/g' \
+# Concatenate the sources. README.org: drop its own centred <h1> (the
+# page has the #+title as its title) and fill in the repository link.
+# In all files, replace absolute links to this page with only the
+# anchor part (#787). No `sed -i`, so this works with BSD and GNU sed.
+{
+    grep -v '^#+html: <h1 align="center">' README.org | \
+        sed -e 's/# REPO_PLACEHOLDER/Code repository: https:\/\/github.com\/200ok-ch\/organice/'
+    cat WIKI.org CONTRIBUTING.org AI_POLICY.org
+    pandoc -f markdown -t org CODE_OF_CONDUCT.md
+} | sed -e 's/https:\/\/organice.200ok.ch\/documentation.html#/#/g' \
     >> documentation.org
 
-sed -i 's/# REPO_PLACEHOLDER/Code repository: https:\/\/github.com\/200ok-ch\/organice/' documentation.org
-cat WIKI.org >> documentation.org
-sed 's/https:\/\/organice.200ok.ch\/documentation.html#/#/g' CONTRIBUTING.org \
-    >> documentation.org
-cat AI_POLICY.org >> documentation.org
-pandoc CODE_OF_CONDUCT.md -o CODE_OF_CONDUCT.org
-cat CODE_OF_CONDUCT.org >> documentation.org
-rm CODE_OF_CONDUCT.org
+# Remove a previous result, so a failed export cannot pass as success.
+rm -f documentation.html
 emacs documentation.org -l ./doc/org2html/init.el --batch  --funcall org-html-export-to-html --kill
 
 html="`pwd`/documentation.html"

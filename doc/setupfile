@@ -6,16 +6,21 @@
 # (src/readtheorg_theme/ became src/readtheorg/ in 2026, which left this page
 # unstyled), so do not point at the unpinned GitHub Pages URLs again.
 
-#+OPTIONS: html-style:nil
+#+OPTIONS: html-style:nil toc:2
 
 #+HTML_HEAD: <link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/gh/fniessen/org-html-themes@fce5ef68847aa01e8aa23a435931a776a3f11c28/src/readtheorg/css/htmlize.css"/>
 #+HTML_HEAD: <link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/gh/fniessen/org-html-themes@fce5ef68847aa01e8aa23a435931a776a3f11c28/src/readtheorg/css/readtheorg.css"/>
 #+HTML_HEAD: <link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/gh/fniessen/org-html-themes@fce5ef68847aa01e8aa23a435931a776a3f11c28/src/readtheorg/css/code-copy.css"/>
 #+HTML_HEAD: <link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/gh/fniessen/org-html-themes@fce5ef68847aa01e8aa23a435931a776a3f11c28/src/readtheorg/css/search.css"/>
 
-#+HTML_HEAD: <script src="https://code.jquery.com/jquery-2.2.4.min.js"></script>
-#+HTML_HEAD: <script src="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.4/js/bootstrap.min.js"></script>
-#+HTML_HEAD: <script type="text/javascript" src="https://cdn.jsdelivr.net/gh/fniessen/org-html-themes@fce5ef68847aa01e8aa23a435931a776a3f11c28/src/vendor/stickytableheaders/jquery.stickytableheaders.min.js"></script>
+# readtheorg.css loads Font Awesome 4.1.0 (the admonition icons) from
+# ../fonts/, which the pinned commit does not contain (404). Redefine the
+# font face with the same version from jsDelivr; the later rule wins.
+#+HTML_HEAD: <style>@font-face { font-family: "FontAwesome"; src: url("https://cdn.jsdelivr.net/npm/font-awesome@4.1.0/fonts/fontawesome-webfont.woff") format("woff"), url("https://cdn.jsdelivr.net/npm/font-awesome@4.1.0/fonts/fontawesome-webfont.ttf") format("truetype"); font-weight: normal; font-style: normal; }</style>
+
+# jQuery and Bootstrap are the copies vendored at the same pinned commit.
+#+HTML_HEAD: <script type="text/javascript" src="https://cdn.jsdelivr.net/gh/fniessen/org-html-themes@fce5ef68847aa01e8aa23a435931a776a3f11c28/src/vendor/jquery/jquery.min.js"></script>
+#+HTML_HEAD: <script type="text/javascript" src="https://cdn.jsdelivr.net/gh/fniessen/org-html-themes@fce5ef68847aa01e8aa23a435931a776a3f11c28/src/vendor/bootstrap/bootstrap.min.js"></script>
 #+HTML_HEAD: <script type="text/javascript" src="https://cdn.jsdelivr.net/gh/fniessen/org-html-themes@fce5ef68847aa01e8aa23a435931a776a3f11c28/src/readtheorg/js/search.js"></script>
 #+HTML_HEAD: <script type="text/javascript" src="https://cdn.jsdelivr.net/gh/fniessen/org-html-themes@fce5ef68847aa01e8aa23a435931a776a3f11c28/src/readtheorg/js/readtheorg.js"></script>
 #+HTML_HEAD: <script type="text/javascript" src="https://cdn.jsdelivr.net/gh/fniessen/org-html-themes@fce5ef68847aa01e8aa23a435931a776a3f11c28/src/readtheorg/js/code-copy.js"></script>
