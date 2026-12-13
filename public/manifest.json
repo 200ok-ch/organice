@@ -1,25 +1,36 @@
 {
   "short_name": "organice",
   "name": "organice",
+  "description": "organice is the best way get stuff done",
+  "id": "/index.html",
+  "scope": "/",
   "icons": [
     {
       "src": "./organice-512x512.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./organice-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     },
     {
       "src": "./organice-192x192.png",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
       "src": "./favicon.ico",
-      "sizes": "64x64 32x32 24x24 16x16",
+      "sizes": "256x256",
       "type": "image/x-icon"
     }
   ],
   "start_url": "/index.html",
   "display": "standalone",
-  "theme_color": "#000000",
+  "theme_color": "#fdf6e3",
   "background_color": "#ffffff"
 }
