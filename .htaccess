@@ -6,7 +6,7 @@ RewriteRule ^ - [L]
 RewriteRule ^ /index.html [L]
 
 # Prevent caching of service worker file
-<FilesMatch "sw\.js$">
+<FilesMatch "(service-worker|sw)\.js$">
   <IfModule mod_headers.c>
     Header set Cache-Control "no-store, no-cache, must-revalidate, max-age=0"
     Header set Pragma "no-cache"
