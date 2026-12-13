@@ -691,7 +691,8 @@ sass logic: 26fc36d0
 
 This comprehensive documentation is an aggregation of multiple files
 which all reside in the [[https://github.com/200ok-ch/organice][organice code repository]] (=README.org=,
-=WIKI.org=, =CONTRIBUTING.org=, and =CODE_OF_CONDUCT.md=).
+=WIKI.org=, =CONTRIBUTING.org=, =AI_POLICY.org=, and
+=CODE_OF_CONDUCT.md=).
 
 To build the documentation locally, run =make docs=.
 

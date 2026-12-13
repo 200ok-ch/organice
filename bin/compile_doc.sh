@@ -26,6 +26,7 @@ cat README.org | \
 sed -i 's/# REPO_PLACEHOLDER/Code repository: https:\/\/github.com\/200ok-ch\/organice/' documentation.org
 cat WIKI.org >> documentation.org
 cat CONTRIBUTING.org >> documentation.org
+cat AI_POLICY.org >> documentation.org
 pandoc CODE_OF_CONDUCT.md -o CODE_OF_CONDUCT.org
 cat CODE_OF_CONDUCT.org >> documentation.org
 rm CODE_OF_CONDUCT.org
