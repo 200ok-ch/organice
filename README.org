@@ -1148,6 +1148,20 @@ This is what using a bookmarklet to capture a website looks like in iOS:
   :CUSTOM_ID: siri_integration
   :END:
 
+** In the iOS app
+
+Say "Hey Siri, capture in organice". Siri asks "What's the todo?", then
+organice opens and captures your answer.
+
+For this to work, create a capture template named "Inbox" with a target
+file.
+
+- Phrases with "todo" or "remind" go to Reminders instead.
+- A todo that cannot be captured is kept and retried the next time
+  organice opens.
+
+** In the browser
+
 The organice capture mechanism integrates very nicely with the
 [[https://support.apple.com/guide/shortcuts/welcome/ios][Siri
 Shortcuts]] feature in iOS, allowing you to use Siri to execute
@@ -1158,17 +1172,6 @@ in iOS 12 or newer. Open the link on your iOS device and click "Get
 Shortcut". Then open up the Shortcuts app and edit the template by
 following the directions in the comments. Then [[https://support.apple.com/en-us/HT209055][record a Siri trigger]]
 and you're good to go!
-
-** Siri in the iOS app
-
-The iOS app has its own Siri action, no Shortcut needed. Say "Hey
-Siri, capture in organice"; Siri asks "What's the todo?", then organice
-opens and captures your answer with the capture template named "Inbox".
-
-- The "Inbox" template needs a target file and must be available in it.
-- Phrases with "todo" or "remind" go to Reminders instead.
-- A todo that cannot be captured is kept and retried the next time
-  organice opens.
 
 * Comparison
   :PROPERTIES:
