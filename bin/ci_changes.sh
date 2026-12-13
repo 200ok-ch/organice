@@ -19,7 +19,8 @@ while IFS= read -r path || [ -n "$path" ]; do
     case $path in
         '')
             ;;
-        README.org | WIKI.org | CONTRIBUTING.org | CODE_OF_CONDUCT.md | \
+        README.org | WIKI.org | CONTRIBUTING.org | AI_POLICY.org | \
+            CODE_OF_CONDUCT.md | \
             doc/setupfile | doc/org2html/* | \
             bin/compile_doc.sh | bin/compile_doc_and_upload.sh)
             docs=true

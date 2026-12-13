@@ -1,0 +1,74 @@
+# Instructions for AI coding agents
+
+## Workflow
+
+Always work in a pull request: commit on a branch, push it, and open a
+pull request against `master`.
+
+## Where things are documented
+
+Read the part that covers your task before you change code.
+
+- `README.org`: what organice does and how it is used ("Usage",
+  "Customization", "iOS app", "Capture templates"); how to set it up,
+  run it, test it on desktop and smartphone, and debug tests
+  ("Development"); how to deploy it and configure the sync back-ends
+  ("Deployment").
+- `CONTRIBUTING.org`: how issues are handled, the development workflow,
+  the definition of done, the clean code guidelines, what CI runs for
+  which files, and how to build the iOS app.
+- `WIKI.org`: FAQ on the sync back-ends (Dropbox, WebDAV with its CORS
+  gotchas, Nextcloud), habits and local files; the architecture
+  decision records with their template.
+- `e2e/README.org`: how to run and write the Playwright tests, the
+  `sample` fixture and the helpers, and the WebDAV mock for
+  authenticated tests.
+- `sample.org`: the interactive tutorial that users open at `/sample`.
+  It shows the features with examples to try.
+- `changelog.org`: all changes that are visible to users, by date.
+- `contrib/*/README.*`: setups from the community (Caddy, nginx,
+  Traefik, Kubernetes, Nextcloud, Android, PinePhone).
+- `.env.sample`: the environment variables of the build.
+- `plans/`: the design log, one plan per larger change.
+
+`bin/compile_doc.sh` joins `README.org`, `WIKI.org`, `CONTRIBUTING.org`,
+`AI_POLICY.org` and `CODE_OF_CONDUCT.md` into the documentation published at
+<https://organice.200ok.ch/documentation.html>. Links between these
+files therefore use `CUSTOM_ID` anchors; keep existing anchors stable.
+
+Where organice implements a feature of Emacs Org mode, the
+[Org manual](https://orgmode.org/manual/) defines the expected
+behaviour.
+
+## Documenting a new feature
+
+A feature that users can see is documented in the same pull request, in
+these places:
+
+1. `sample.org`: add the feature where related features are shown, as a
+   working example that users can try, with a short explanation of what
+   to do. Don't hard-wrap the text; organice doesn't reflow it.
+2. An e2e test in `e2e/tests/` for what you added to `sample.org`. The
+   tests cover what the tutorial documents.
+3. `README.org`: describe the feature in the section it belongs to and
+   give a new section a `CUSTOM_ID`. Settings, in-buffer options and
+   themes go under "Customization".
+4. `changelog.org`: add an entry under a heading for today's date
+   (`* [2026-12-13 Sun]`), in the group `** Added`, `** Changed` or
+   `** Fixed`, written for users, with a link to the pull request.
+   Users see a gift icon in the app for new entries. No hard wraps
+   here either.
+
+Also, where it applies:
+
+- `WIKI.org` for a question users will ask, or a gotcha of a sync
+  back-end.
+- An architecture decision record in `WIKI.org` for a substantial
+  change to the architecture.
+- `.env.sample` and "Deployment" in `README.org` for a new environment
+  variable.
+- `CONTRIBUTING.org` and `bin/ci_changes.sh` together, when a new kind
+  of file should not trigger the tests or a deploy.
+
+A bug fix needs the `changelog.org` entry and a test, usually nothing
+more.
