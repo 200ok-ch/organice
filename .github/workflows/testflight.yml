@@ -8,9 +8,6 @@ name: TestFlight
 # only after one of its required reviewers approved the run.
 on:
   workflow_dispatch:
-  # Temporary, to test before the workflow is on master. Remove before merging.
-  push:
-    branches: [ci/testflight]
 
 permissions:
   contents: read
