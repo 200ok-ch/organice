@@ -17,10 +17,16 @@ concurrency:
 
 jobs:
   upload:
-    runs-on: macos-26
+    runs-on: xcode-27
     environment: testflight
     timeout-minutes: 45
     steps:
+      - name: Verify iOS SDK for App Store Connect
+        run: |
+          xcodebuild -version
+          sdk="$(xcrun --sdk iphoneos --show-sdk-version)"
+          echo "iOS SDK $sdk"
+          test "${sdk%%.*}" -ge 27
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
