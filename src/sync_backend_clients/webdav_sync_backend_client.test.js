@@ -1,7 +1,7 @@
-import { createClient } from 'webdav';
+import { createClient } from 'webdav/dist/web/index.js';
 import createWebDAVSyncBackendClient from './webdav_sync_backend_client';
 
-jest.mock('webdav', () => ({ createClient: jest.fn() }));
+jest.mock('webdav/dist/web/index.js', () => ({ createClient: jest.fn() }));
 
 describe('isSignedIn', () => {
   const clientFailingWith = (error) => {

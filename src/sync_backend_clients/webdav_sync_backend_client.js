@@ -1,5 +1,5 @@
 import { fromJS } from 'immutable';
-import { createClient } from 'webdav';
+import { createClient } from 'webdav/dist/web/index.js';
 import { isEmpty } from 'lodash';
 
 /**
