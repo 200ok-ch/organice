@@ -38,8 +38,8 @@ There is no ratified standard. Practice has converged on:
 1. `AI_POLICY.org` (new, part of the documentation build via
    `bin/compile_doc.sh` and `bin/ci_changes.sh`): the policy, based on the openresource.dev
    "Disclose" text. Rules: a person is in the loop (the tool may open
-   pull requests and write comments for them), agree on the work first
-   (issue assigned by a maintainer), run it yourself and show it, know
+   pull requests and write comments for them), start from a real problem
+   (an issue describes it; no waiting for assignment), run it yourself and show it, know
    your change, disclose harness, model and version, and reasoning or
    effort setting, keep it small. No AI-written changes for
    `good first issue` (15 open); those are for people who want to learn
@@ -59,6 +59,8 @@ Decided against:
 
 - "Explain every line": too off-putting for people who honestly try.
 - An `Assisted-by:` commit trailer.
+- Requiring that the issue is assigned before a pull request: it
+  discourages someone who is motivated to fix their own problem now.
 - Restrictions on what an agent may do (open pull requests, comment).
   What matters is that a person is behind it.
 
