@@ -157,7 +157,6 @@ on iOS:
 
 - [[#notifications][Notifications]] for =SCHEDULED= and =DEADLINE= items.
 - [[#siri_integration][Siri]]: say "Hey Siri, capture in organice" to add a todo.
-- A status bar that follows your organice theme.
 
 To try it, install [[https://apps.apple.com/app/testflight/id899247664][TestFlight]] on your iPhone or iPad and open
 [[https://testflight.apple.com/join/SbZGntqS][this invitation link]] on it. Feedback is welcome through TestFlight or
