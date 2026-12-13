@@ -6,7 +6,7 @@ empty.
 
 As a `<persona>`, [when I `<state>`,] I want `<something>`, so that `<measurable achievement>`.
 
-Fixes # <!-- not needed for a fix to the documentation -->
+Fixes #
 
 How I ran into this: <!-- how you use organice and where this got in your way -->
 
@@ -14,8 +14,7 @@ How I ran into this: <!-- how you use organice and where this got in your way --
 
 <!--
 Required. What you did yourself in a running organice, not what the
-automated tests cover. For a change to the documentation only, say how
-you checked it and delete the lines that don't apply.
+automated tests cover.
 -->
 
 - Browser and device:
@@ -24,7 +23,7 @@ you checked it and delete the lines that don't apply.
 
 ## Checklist
 
-- [ ] I ran organice with this change and used the feature myself (not needed for a change to the documentation only).
+- [ ] I ran organice with this change and used the feature myself.
 - [ ] `yarn test` and `yarn lint` pass.
 
 ## AI tools

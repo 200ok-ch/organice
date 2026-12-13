@@ -25,8 +25,7 @@ tool wrote it.
   say in the pull request how you ran into it. The pull request
   belongs to an issue that describes the problem. If there is none,
   open one and send your pull request right away; you don't have to
-  wait for an answer. A fix to the documentation doesn't need an
-  issue. For a larger feature or a change to the user
+  wait for an answer. For a larger feature or a change to the user
   interface, it saves you work to describe your idea in the issue
   first, because we may see it differently.
 - *Run it.* Start organice with your change (=yarn start=) and use the
@@ -34,8 +33,7 @@ tool wrote it.
   not enough, and neither is "the tool says it works". Describe in the
   pull request what you tried, with which browser and device, and add
   a screenshot or a screen recording for every change that is visible
-  in the app. For a change to the documentation only, say how you
-  checked it instead, for example that you built the documentation.
+  in the app.
 - *Know your change.* You should be able to say in your own words what
   the change does and why, and answer review questions yourself. You
   don't have to know every detail. If you are unsure about a part, say
