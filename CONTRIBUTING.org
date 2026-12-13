@@ -138,6 +138,52 @@ An issue is done when:
   - Extract methods or functions to separate responsibilities
   - Do one thing
 
+** Continuous integration
+:PROPERTIES:
+:CUSTOM_ID: continuous-integration
+:END:
+
+The CI workflow (=.github/workflows/ci.yml=) runs only what the
+changed files need. Its first job, =changes=, sorts the changed files
+with =bin/ci_changes.sh=:
+
+- Documentation build and deploy: =README.org=, =WIKI.org=,
+  =CONTRIBUTING.org=, =CODE_OF_CONDUCT.md=, =doc/setupfile=,
+  =doc/org2html/=, =bin/compile_doc.sh=, =bin/compile_doc_and_upload.sh=
+- Nothing: =ios/=, =.github/workflows/testflight.yml=,
+  =bin/ios_testflight.sh=
+- Everything: =.github/workflows/ci.yml= and the =bin/ci_*.sh= scripts
+- Tests and app deploy: anything else
+
+A file that matches no rule counts as an app file, so a new kind of
+file is tested and deployed until someone adds it to
+=bin/ci_changes.sh=.
+
+- In a pull request, the changed files are those of the pull request.
+  Jobs that are not needed report as skipped; the =e2e= jobs start and
+  finish in seconds. Both count as passed checks.
+- On =master=, the changed files are those since the last successful
+  deploy. Two files on the production host record the deployed commit:
+  [[https://organice.200ok.ch/deployed-app.sha][deployed-app.sha]] and [[https://organice.200ok.ch/deployed-docs.sha][deployed-docs.sha]]. A deploy job writes its
+  file only after its upload succeeded, so a cancelled or failed run
+  never loses a deploy: the next run deploys those changes, too. When a
+  file is missing, unreadable or names a commit that is not an ancestor
+  of =master=, everything runs.
+- On =develop=, everything runs and is deployed to staging without
+  waiting for the tests.
+
+Whenever the =changes= job cannot decide, everything runs. Its step
+summary lists the deployed commits, the changed files and the result.
+To see what a push to =master= would run, use
+
+#+begin_src shell
+  GITHUB_EVENT_NAME=push GITHUB_REF=refs/heads/master bin/ci_select_jobs.sh
+#+end_src
+
+A manual deploy with =bin/compile_and_upload.sh= or
+=bin/compile_doc_and_upload.sh= does not update these files; the next
+CI run on =master= simply deploys again.
+
 ** Building the iOS app
 :PROPERTIES:
 :CUSTOM_ID: ios-app

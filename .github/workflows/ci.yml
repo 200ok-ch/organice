@@ -14,7 +14,29 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Decides which of the jobs below this run needs, see bin/ci_select_jobs.sh
+  # and the "Continuous integration" section in CONTRIBUTING.org.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      app: ${{ steps.select.outputs.app }}
+      docs: ${{ steps.select.outputs.docs }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Diffing against the deployed commit needs the history.
+          fetch-depth: 0
+      - name: Select jobs
+        id: select
+        run: ./bin/ci_select_jobs.sh >> "$GITHUB_OUTPUT"
+
+  # The gates below test for != 'false' and use !cancelled(): when `changes`
+  # fails, its outputs are empty and every job runs. A skipped job passes as a
+  # required check, so a failing `changes` must never skip the tests.
   build:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.app != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -46,6 +68,11 @@ jobs:
     # ubuntu-latest resolves to now. Unpin once Playwright is upgraded.
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    needs: changes
+    # The matrix must always expand: a matrix job skipped at job level reports a
+    # single `e2e` check, and the required `e2e (<project>)` checks would never
+    # report. So the jobs always start and every step checks the gate instead.
+    if: ${{ !cancelled() }}
     strategy:
       fail-fast: false
       matrix:
@@ -58,20 +85,26 @@ jobs:
           - { project: chromium-authenticated, browser: chromium }
     steps:
       - uses: actions/checkout@v7
+        if: needs.changes.outputs.app != 'false'
       - uses: actions/setup-node@v7
+        if: needs.changes.outputs.app != 'false'
         with:
           node-version-file: .nvmrc
           cache: yarn
       - name: Install Javascript Dependencies
+        if: needs.changes.outputs.app != 'false'
         run: yarn install --frozen-lockfile
       - name: Cache Playwright Browsers
+        if: needs.changes.outputs.app != 'false'
         uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ matrix.browser }}-${{ hashFiles('yarn.lock') }}
       - name: Install Playwright Browser
+        if: needs.changes.outputs.app != 'false'
         run: npx playwright install --with-deps ${{ matrix.browser }}
       - name: Run E2E Tests
+        if: needs.changes.outputs.app != 'false'
         env:
           PROJECT: ${{ matrix.project }}
         run: yarn test:e2e --project="$PROJECT"
@@ -84,6 +117,8 @@ jobs:
             playwright-report
 
   docs:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -93,12 +128,15 @@ jobs:
       - name: Compile documentation
         run: ./bin/compile_doc.sh
 
-  deploy-prod:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-    needs: [build, e2e, docs]
+  # The deploys run only for an explicit 'true' and only when every job they
+  # need succeeded. Each records the deployed commit in a marker file on the
+  # production host, but only after its upload succeeded.
+  deploy-prod-app:
+    if: needs.changes.outputs.app == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/master'
+    needs: [changes, build, e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    concurrency: deploy-prod
+    concurrency: deploy-prod-app
     env:
       FTP_HOST: ${{ secrets.FTP_HOST }}
       FTP_USER: ${{ secrets.FTP_USER }}
@@ -113,11 +151,30 @@ jobs:
           node-version-file: .nvmrc
           cache: yarn
       - name: Install dependencies
-        run: sudo apt-get update -yq && sudo apt-get install -yq lftp pandoc gvfs emacs
+        run: sudo apt-get update -yq && sudo apt-get install -yq lftp
       - name: Deploy to https://organice.200ok.ch
         run: ./bin/compile_and_upload.sh
+      - name: Record deployed commit in deployed-app.sha
+        run: ./bin/ci_upload_marker.sh deployed-app.sha
+
+  deploy-prod-docs:
+    if: needs.changes.outputs.docs == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/master'
+    needs: [changes, docs]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency: deploy-prod-docs
+    env:
+      FTP_HOST: ${{ secrets.FTP_HOST }}
+      FTP_USER: ${{ secrets.FTP_USER }}
+      FTP_PASSWD: ${{ secrets.FTP_PASSWD }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install dependencies
+        run: sudo apt-get update -yq && sudo apt-get install -yq lftp pandoc emacs
       - name: Deploy documentation to https://organice.200ok.ch/documentation.html
         run: ./bin/compile_doc_and_upload.sh
+      - name: Record deployed commit in deployed-docs.sha
+        run: ./bin/ci_upload_marker.sh deployed-docs.sha
 
   deploy-stage:
     # Staging deployments are free of linting and test checks, so that we can

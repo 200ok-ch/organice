@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+#
+# Classifies changed files for CI. Reads one path per line on stdin and
+# prints which parts of CI they need:
+#
+#   app=true|false    tests and app deploy
+#   docs=true|false   documentation build and deploy
+#
+# Files that match no rule count as app files, so a new kind of file is
+# tested and deployed until someone classifies it here. Keep this list in
+# sync with the "Continuous integration" section in CONTRIBUTING.org.
+
+set -euo pipefail
+
+app=false
+docs=false
+
+while IFS= read -r path || [ -n "$path" ]; do
+    case $path in
+        '')
+            ;;
+        README.org | WIKI.org | CONTRIBUTING.org | CODE_OF_CONDUCT.md | \
+            doc/setupfile | doc/org2html/* | \
+            bin/compile_doc.sh | bin/compile_doc_and_upload.sh)
+            docs=true
+            ;;
+        ios/* | .github/workflows/testflight.yml | bin/ios_testflight.sh)
+            ;;
+        .github/workflows/ci.yml | bin/ci_changes.sh | bin/ci_select_jobs.sh | \
+            bin/ci_upload_marker.sh)
+            app=true
+            docs=true
+            ;;
+        *)
+            app=true
+            ;;
+    esac
+done
+
+printf 'app=%s\ndocs=%s\n' "$app" "$docs"
