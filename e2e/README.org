@@ -6,8 +6,11 @@ This directory contains end-to-end tests for organice using [[https://playwright
 ** Running Tests
 
 #+BEGIN_SRC shell
-# Run all E2E tests (Chromium, Firefox, WebKIT, Mobile)
+# Run the E2E tests in Chromium (the local default)
 yarn test:e2e
+
+# Run all browsers (Chromium, Firefox, WebKit, Mobile), as CI does
+E2E_ALL=1 yarn test:e2e
 
 # Run specific browser
 yarn test:e2e --project=chromium
@@ -27,6 +30,28 @@ yarn test:e2e:report
 # Run Jest + Playwright
 yarn test:all
 #+END_SRC
+
+Locally, =yarn test:e2e= runs only the =chromium= and
+=chromium-authenticated= projects, with 2 workers, and stops after 5
+minutes. In CI (=CI= is set) or with =E2E_ALL=1=, all six projects are
+available. Running =firefox=, =webkit=, =Mobile Chrome= or =Mobile
+Safari= locally therefore needs =E2E_ALL=1=, for example
+=E2E_ALL=1 yarn test:e2e --project=webkit=.
+
+Each checkout starts its own development server (=yarn start=) on its
+own port between 3100 and 3999, derived from the absolute path of the
+checkout. =E2E_PORT= overrides it, for example when two checkouts get
+the same port. A run never reuses a server that is already running, so
+it always tests the code of its own checkout. A second run in the same
+checkout while the first is still running is refused:
+
+#+BEGIN_EXAMPLE
+Error: http://localhost:3299 is already used, make sure that nothing is running on the port/url or set reuseExistingServer:true in config.webServer.
+#+END_EXAMPLE
+
+Wait until the first run has finished and start the second one then.
+Don't kill the process that holds the port, and don't set
+=reuseExistingServer=.
 
 ** Writing New Tests
 
@@ -93,7 +118,9 @@ yarn test:e2e:auth
 #+END_SRC
 
 The browser projects (=chromium=, =firefox=, ...) skip the authenticated
-tests, so run =yarn test:e2e:auth= as well after changing them.
+tests. The local default =yarn test:e2e= includes them; when you run a
+single browser project with =--project=, run =yarn test:e2e:auth= as
+well after changing them.
 
 *** Mock-Based Testing Approach
 
