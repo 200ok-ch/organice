@@ -60,11 +60,18 @@ const planningItemsOfHeader = (header, path, todoKeywordSets) => {
     });
 };
 
+// Like Emacs, archive files are not part of the agenda, unless their
+// file setting includes them.
+const isExcludedArchiveFile = (path, fileSettings) =>
+  /\.org_archive$/.test(path) &&
+  !fileSettings.some((setting) => setting.get('path') === path && setting.get('includeInAgenda'));
+
 // The SCHEDULED and DEADLINE items of all open headers in the files
 // that are part of the agenda, regardless of the file being viewed.
 export const collectPlanningItems = (files, fileSettings) =>
   determineIncludedFiles(files, fileSettings, null, 'includeInAgenda', true)
     .entrySeq()
+    .filter(([path]) => !isExcludedArchiveFile(path, fileSettings))
     .flatMap(([path, file]) =>
       file
         .get('headers')
