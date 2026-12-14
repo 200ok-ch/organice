@@ -7,6 +7,14 @@ All user visible changes to organice will be documented in this file.
 
 When there are updates to the changelog, you will be notified and see a 'gift' icon appear on the top right corner.
 
+* [2026-12-14 Mon]
+** Added
+*** Open links to emails in Apple Mail
+    - On iPhone, iPad and Mac, links that Emacs mail clients store to an email, such as =mu4e:msgid:...=, open the email in Apple Mail. organice understands the links of mu4e, notmuch, Gnus, Wanderlust, MH-E, Rmail, Mew and VM, as well as =mid:= and ThunderLink links.
+    - Apple Mail has to have the email on that device. On other devices, the links stay as they are.
+    - See "Links to emails" in the documentation.
+    - PR: https://github.com/200ok-ch/organice/pull/1162
+
 * [2026-12-13 Sun]
 ** Added
 *** The iOS app is available as a beta on TestFlight

@@ -368,6 +368,41 @@ these on a file per file basis by creating "file settings" in the
 settings menu. Multi file support works well with the offline
 capabilities documented in [[#progressive_web_app][progressive web app]] and [[#offline_support][offline support]].
 
+** Links to emails
+   :PROPERTIES:
+   :CUSTOM_ID: mail_links
+   :END:
+
+Emacs mail clients store Org links that point to one email, for example
+=[[mu4e:msgid:87abc@example.com][Re: Offer]]=. On iPhone, iPad and
+Mac, organice opens such a link in Apple Mail. It reads the Message-ID
+from these links:
+
+| Link                                        | Written by            |
+|---------------------------------------------+-----------------------|
+| =mu4e:msgid:ID=                             | mu4e                  |
+| =notmuch:id:ID=                             | notmuch               |
+| =gnus:GROUP#ID=                             | Gnus                  |
+| =wl:FOLDER#ID=                              | Wanderlust            |
+| =mhe:FOLDER#ID=                             | MH-E                  |
+| =rmail:FOLDER#ID=                           | Rmail                 |
+| =mew:FOLDER#ID=                             | Mew                   |
+| =vm:FOLDER#ID=, =vm-imap:ACCOUNT:FOLDER#ID= | VM                    |
+| =message://%3CID%3E=, =message://ID=        | Apple Mail            |
+| =mid:ID=                                    | Thunderbird, RFC 2392 |
+| ~thunderlink://messageid=ID~                | ThunderLink           |
+
+- organice turns the link into =message://%3CID%3E=, which Apple Mail
+  handles. Apple Mail has to have the email on that device: the
+  account is set up and the email is synced. Other mail apps don't
+  handle these links, even when one is your default mail app.
+- On other devices (Android, Linux, Windows), the links stay as they
+  are.
+- Links without a Message-ID stay as they are, because only Emacs can
+  resolve them: queries (=mu4e:query:...=, =notmuch-search:...=),
+  threads (=notmuch:thread:...=), folders (=gnus:GROUP=) and Gnus
+  article numbers (=gnus:GROUP#1234=).
+
 * Customization
   :PROPERTIES:
   :CUSTOM_ID: customization
