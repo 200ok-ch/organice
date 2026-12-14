@@ -37,7 +37,6 @@ export const parseFile = (path, contents) => (dispatch, getState) => {
     path,
     contents,
   });
-  dispatch(applyOpennessState(path));
 };
 
 export const setLastSyncAt = (lastSyncAt, path) => ({
@@ -460,11 +459,6 @@ export const setOpennessState = (path, opennessState) => ({
   type: 'SET_OPENNESS_STATE',
   path,
   opennessState,
-});
-
-export const applyOpennessState = (path) => ({
-  type: 'APPLY_OPENNESS_STATE',
-  path,
 });
 
 // Normally, local copies are loaded before the app starts. If that

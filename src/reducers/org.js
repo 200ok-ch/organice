@@ -703,7 +703,7 @@ const narrowHeader = (state, action) => {
 
 const widenHeader = (state) => state.set('narrowedHeaderId', null);
 
-const applyOpennessState = (state, action) => {
+export const applyOpennessState = (state, action) => {
   const { path } = action;
   const opennessState = state.get('opennessState');
   if (!opennessState) {
@@ -1855,7 +1855,7 @@ const reducer = (state, action) => {
 
   switch (action.type) {
     case 'PARSE_FILE':
-      return parseFile(state, action);
+      return applyOpennessState(parseFile(state, action), action);
     case 'CLEAR_SEARCH':
       return clearSearch(state, action);
     case 'TOGGLE_HEADER_OPENED':
@@ -1912,8 +1912,6 @@ const reducer = (state, action) => {
       return refileSubtree(state, action);
     case 'HEADER_ADD_NOTE':
       return inFile(addNote);
-    case 'APPLY_OPENNESS_STATE':
-      return applyOpennessState(state, action);
     case 'SET_OPENNESS_STATE':
       return setOpennessState(state, action);
     case 'SET_DIRTY':
