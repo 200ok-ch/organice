@@ -660,17 +660,24 @@ describe('org actions', () => {
       expect(titlesIn(store, archivePath)).toEqual([]);
     });
 
-    it('does not archive in a static file', async () => {
+    it('archives a static file into an archive file in memory', async () => {
       const samplePath = STATIC_FILE_PREFIX + 'sample';
-      const store = createStoreWith({ files: { [samplePath]: '* A\n' }, openPath: samplePath });
+      const client = { getFileContents: jest.fn(), createFile: jest.fn() };
+      const store = createStoreWith({
+        client,
+        files: { [samplePath]: '* A\n* B\n' },
+        openPath: samplePath,
+      });
 
       const archived = await store.dispatch(
         archiveHeader(samplePath, headerId(store, 'A', samplePath))
       );
 
-      expect(archived).toBe(false);
-      expect(titlesIn(store, samplePath)).toEqual(['A']);
-      expect(store.getState().org.present.get('files').size).toEqual(1);
+      expect(archived).toBe(true);
+      expect(titlesIn(store, samplePath)).toEqual(['B']);
+      expect(titlesIn(store, samplePath + '_archive')).toEqual(['A']);
+      expect(client.getFileContents).not.toHaveBeenCalled();
+      expect(client.createFile).not.toHaveBeenCalled();
     });
   });
 });

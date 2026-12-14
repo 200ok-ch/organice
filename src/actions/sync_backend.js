@@ -295,9 +295,16 @@ const archiveFilesBeingLoaded = {};
 // sync back-end only when the back-end says that it does not exist (it
 // rejects without an error), so an existing archive file is never
 // overwritten. Rejects with a message for the user otherwise.
+//
+// The archive file of a static file such as the sample only lives in
+// memory, like the static file itself.
 const loadArchiveFile = (sourcePath, archivePath) => (dispatch, getState) => {
   const isLoaded = () => getState().org.present.hasIn(['files', archivePath, 'headers']);
   if (isLoaded()) {
+    return Promise.resolve();
+  }
+  if (sourcePath.startsWith(STATIC_FILE_PREFIX)) {
+    dispatch(addNewFile(archivePath, archiveFilePreamble(sourcePath)));
     return Promise.resolve();
   }
   if (archiveFilesBeingLoaded[archivePath]) {
@@ -345,13 +352,6 @@ const loadArchiveFile = (sourcePath, archivePath) => (dispatch, getState) => {
 // `<path>_archive`. If that file can be neither loaded nor created, the
 // header stays where it is. Resolves with whether it was archived.
 export const archiveHeader = (path, headerId) => (dispatch, getState) => {
-  if (!path || path.startsWith(STATIC_FILE_PREFIX)) {
-    dispatch(
-      setDisappearingLoadingMessage('Sign in to archive: this file has no archive file.', 5000)
-    );
-    return Promise.resolve(false);
-  }
-
   const archivePath = archivePathFor(path);
   dispatch(setLoadingMessage(`Archiving to ${archivePath} ...`));
   return loadArchiveFile(path, archivePath)(dispatch, getState).then(
@@ -367,7 +367,10 @@ export const archiveHeader = (path, headerId) => (dispatch, getState) => {
       // Undo syncs only the opened file, and the history before the
       // archive file was loaded doesn't have it. Undo is not offered.
       dispatch(ActionCreators.clearHistory());
-      dispatch(setDisappearingLoadingMessage(`Archived to ${archivePath}`, 2000));
+      const isStatic = path.startsWith(STATIC_FILE_PREFIX);
+      dispatch(
+        setDisappearingLoadingMessage(isStatic ? 'Archived' : `Archived to ${archivePath}`, 2000)
+      );
       return true;
     },
     (message) => {
