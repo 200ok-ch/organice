@@ -82,16 +82,22 @@ A thunk `archiveSubtree(path, headerId)` in `src/actions/org.js`:
    pushed first, and only if the remote file did not change since its
    last sync. When the back-end says the file does not exist, add it as a
    new file and create it on the back-end (all four clients have
-   `createFile`). Then dispatch `ARCHIVE_SUBTREE`.
+   `createFile`). A "not found" must be told apart from other errors for
+   each back-end; when in doubt, do not archive. Never overwrite an
+   existing archive file with a new one.
 5. If the archive file can be neither refreshed nor created (an error
    other than "not found", or a conflict that needs a decision), show
    "Not archived. <reason>" and leave the header where it is.
-6. Push the archive file, then, only after that succeeded, the source
-   file. Live sync does not sync `ARCHIVE_SUBTREE`, so the order holds.
-   If the archive push fails, say so; both files stay dirty and are
-   pushed on the next sync (startup, return to the app, manual sync). A "not found" must be told apart from other errors for each
-   back-end; when in doubt, do not archive. Never overwrite an existing
-   archive file with a new one.
+6. Compute the archive file after the move without changing the store:
+   run the org reducer on the current state with `ARCHIVE_SUBTREE` and
+   export the archive file of the result.
+7. Push that text, only if the remote archive file did not change since
+   its last sync. If the push fails: "Not archived. <reason>", nothing
+   changes locally.
+8. Only after the push succeeded, dispatch `ARCHIVE_SUBTREE` with the same
+   `archiveTime`, mark the archive file clean with a new `lastSyncAt` and
+   store its local copy. The source file is dirty and goes through live
+   sync like after any edit.
 
 Things to verify while implementing, not assumed here:
 
@@ -210,15 +216,47 @@ Decisions:
   silently and now fail. Any other error aborts the archiving. The
   archive file is created only after a "not found"; if creating fails,
   the header stays.
-- **Sync (changed after review):** both files become dirty, but live
-  sync skips `ARCHIVE_SUBTREE` (it still stores the local copies).
-  `archiveHeader` pushes the archive file, then the source file, each
-  only when its remote copy did not change since the last sync. So the
-  header is never missing from both files on the server. Startup and
-  returning to the app now sync every loaded dirty file, so a file whose
-  push failed is retried even when it is not open.
+- **Sync (changed in the second review):** first, live sync skipped
+  `ARCHIVE_SUBTREE` and `archiveHeader` pushed the archive file, then the
+  source file. That order did not hold: live sync of a later edit, a
+  queued debounced sync, and the syncs on startup, return, with the sync
+  button and when online again push the dirty source file on their own;
+  with a failed archive push and a pull of the archive file, the header
+  was gone from both remote files. Now the archive file with the header
+  is pushed before anything changes in the store (steps 6 to 8), and
+  live sync handles `ARCHIVE_SUBTREE` like any edit. The worst case is a
+  duplicate: the header is in the remote archive file and still in the
+  remote source file when the source push fails or organice is closed
+  first. Never a loss.
+- **Changes during the archive push:** the move is dispatched on the
+  state at the end of the push. If the header is still there and the
+  archive file then equals what was pushed, it is clean. If not (the
+  header, its parents or the archive file changed meanwhile), the
+  archive file stays dirty, with the new `lastSyncAt`, and live sync
+  pushes it again, so store and server agree afterwards. If the header
+  is gone from the source (deleted, refiled, or the file reloaded), the
+  store takes the pushed archive file, unless the archive file itself
+  changed locally meanwhile (then it stays dirty), and the user is told
+  that the header was archived as it was.
+- **Serialization:** archivings into the same file run one after the
+  other; one that throws does not stop those queued behind it.
+- **Syncing dirty files that are not open (7240a110), kept:** after the
+  change, archiving leaves only the source file dirty, like any edit, so
+  syncing it on startup and return is no longer needed for the order,
+  but it is harmless (each file is synced on its own, and an archive
+  file is never left dirty by a failed archiving) and it shortens the
+  time a header is in both remote files when the source push failed.
 - **`doSync` while loading:** the deferred push now passes the path, so
   only the file that was loading is forced, not the opened one.
+- **Long-press with a finger:** after a touch long-press, the browser
+  emulated mousedown, mouseup and click; mousedown reset the long-press,
+  so the click also ran the tap action, or selected the next header
+  once the archived one was gone. `HeaderActionDrawer` now cancels the
+  `touchend` of a long-press through a listener on the touched element
+  itself (it still gets the event when the element was removed; React
+  16 no longer does), ignores mouse events within 1s of a touch, and
+  cancels the long-press when the finger moves more than 10px or
+  anything scrolls. This applies to all long-press icons (plus, refile).
 - **Tutorial:** the unauthenticated sample has no loading indicator, so
   a message would not be seen. The sample archives into an archive file
   that lives in memory only (static files are never synced or stored),
@@ -236,3 +274,11 @@ Known limitations:
   for `ARCHIVE_CATEGORY`.
 - Between the "not found" and the creation of the archive file, another
   client could create it; Dropbox and WebDAV would overwrite it then.
+- "Did the remote file change since the last sync" compares the remote
+  modification time with `lastSyncAt`, which is set to 5 seconds after a
+  push or pull, as `doSync` does. A change by another client within
+  those 5 seconds goes unnoticed. On GitLab and Forgejo, the
+  modification time is the date of the last commit of the file, with
+  the same semantics as in `doSync`.
+- Between the check and the write of the archive file, another client
+  can still change it (no conditional write on any back-end).
