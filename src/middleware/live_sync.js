@@ -36,8 +36,7 @@ export default (store) => (next) => (action) => {
     const onFailure = (path) => warnAboutFailedLocalSave(store, path);
     editedFiles.forEach((path) => saveEditedFileDebounced(store.getState, path, onFailure));
 
-    // Archiving pushes the archive file before the source file itself.
-    if (store.getState().base.get('shouldLiveSync') && action.type !== 'ARCHIVE_SUBTREE') {
+    if (store.getState().base.get('shouldLiveSync')) {
       editedFiles.forEach((path) => store.dispatch(sync({ shouldSuppressMessages: true, path })));
     }
   }, 0);

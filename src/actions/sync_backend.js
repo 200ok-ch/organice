@@ -38,6 +38,7 @@ import {
 import { addSeconds, isAfter, parseISO } from 'date-fns';
 import { exportOrg } from '../lib/export_org';
 import { saveSyncedFile } from '../util/file_persister';
+import orgReducer from '../reducers/org';
 
 import _ from 'lodash';
 
@@ -294,44 +295,61 @@ export const createFile = (path, content) => {
 // Archiving into the same file runs one after the other.
 const archivingInProgress = {};
 
-const exportFile = (state, path) =>
+const exportOrgFile = (orgState, path, dontIndent) =>
   exportOrg({
-    headers: state.org.present.getIn(['files', path, 'headers']),
-    linesBeforeHeadings: state.org.present.getIn(['files', path, 'linesBeforeHeadings']),
-    dontIndent: state.base.get('shouldNotIndentOnExport'),
+    headers: orgState.getIn(['files', path, 'headers']),
+    linesBeforeHeadings: orgState.getIn(['files', path, 'linesBeforeHeadings']),
+    dontIndent,
   });
 
-// Pushes the unsynced changes of the loaded file `path`, unless the
-// remote file changed since the last sync: that needs a decision of the
-// user, who has to open and sync it. Rejects with a message for the user.
-const pushFile = (path) => (dispatch, getState) => {
+const exportFile = (state, path) =>
+  exportOrgFile(state.org.present, path, state.base.get('shouldNotIndentOnExport'));
+
+const hasHeader = (state, path, headerId) => {
+  const headers = state.org.present.getIn(['files', path, 'headers']);
+  return !!headers && indexOfHeaderWithId(headers, headerId) !== -1;
+};
+
+// Writes `contents` to `path` on the sync back-end, unless the remote file
+// changed since the last sync of the loaded file: that needs a decision
+// of the user. Changes nothing in the store. Rejects with a message for
+// the user.
+const pushContents = (path, contents) => (dispatch, getState) => {
   const client = getState().syncBackend.get('client');
-  const syncFirst = `Open ${path} and sync it.`;
   return client.getFileContentsAndMetadata(path).then(
     ({ lastModifiedAt }) => {
       const lastSyncAt = getState().org.present.getIn(['files', path, 'lastSyncAt']);
       if (!lastSyncAt || !isAfter(lastSyncAt, parseISO(lastModifiedAt))) {
-        return Promise.reject(
-          `${path} has unsynced changes and was changed elsewhere. ${syncFirst}`
-        );
+        return Promise.reject(`${path} was changed elsewhere.`);
       }
-      const contents = exportFile(getState(), path);
-      return client.updateFile(path, contents).then(
-        () => {
-          dispatch(setLastSyncAt(addSeconds(new Date(), 5), path));
-          if (exportFile(getState(), path) === contents) {
-            dispatch(setDirty(false, path));
-          }
-          saveSyncedFile(getState(), path);
-        },
-        (error) => Promise.reject(`Could not push ${path}: ${error}. ${syncFirst}`)
-      );
+      return client
+        .updateFile(path, contents)
+        .catch((error) => Promise.reject(`Could not save ${path}: ${error}.`));
     },
     (error) =>
       Promise.reject(
         error === undefined
-          ? `${path} has unsynced changes and is gone from the server. ${syncFirst}`
+          ? `${path} is gone from the server.`
           : fileErrorMessage('load', path, error)
+      )
+  );
+};
+
+// Pushes the unsynced changes of the loaded file `path`. Rejects with a
+// message for the user, who has to open and sync the file to decide.
+const pushFile = (path) => (dispatch, getState) => {
+  const contents = exportFile(getState(), path);
+  return dispatch(pushContents(path, contents)).then(
+    () => {
+      dispatch(setLastSyncAt(addSeconds(new Date(), 5), path));
+      if (exportFile(getState(), path) === contents) {
+        dispatch(setDirty(false, path));
+      }
+      saveSyncedFile(getState(), path);
+    },
+    (message) =>
+      Promise.reject(
+        `Unsynced changes of ${path} could not be pushed: ${message} Open ${path} and sync it.`
       )
   );
 };
@@ -381,90 +399,120 @@ const refreshArchiveFile = (sourcePath, archivePath) => (dispatch, getState) => 
   );
 };
 
-// Pushes the archive file, and the source file only once the archive
-// file is on the server: the header must not leave the remote source
-// file before it is in the remote archive file. A file that could not be
-// pushed stays unsynced; it is pushed with the next sync (when organice
-// becomes visible or online again, or with the sync button).
-const pushArchivedFiles = (path, archivePath) => (dispatch) =>
-  dispatch(pushFile(archivePath)).then(
-    () =>
-      dispatch(pushFile(path)).then(
-        () => dispatch(setDisappearingLoadingMessage(`Archived to ${archivePath}`, 2000)),
-        (message) =>
-          dispatch(setDisappearingLoadingMessage(`Archived to ${archivePath}. ${message}`, 8000))
-      ),
-    (message) =>
-      dispatch(
-        setDisappearingLoadingMessage(
-          `Archived here, but not yet on the server: ${message} ` +
-            `Until then, ${path} keeps the header on the server.`,
-          8000
-        )
-      )
-  );
+// Moves the header into the archive file in the store once the archive
+// file with the header is on the server. The store then has what was
+// pushed; whatever changed meanwhile stays unsynced and is pushed by the
+// next sync, so store and server never differ unnoticed.
+const applyArchive = (action, pushedContents, archiveBefore) => (dispatch, getState) => {
+  const { sourcePath, sourceHeaderId, targetPath: archivePath } = action;
+  const state = getState();
+  // The server has the pushed version now.
+  dispatch(setLastSyncAt(addSeconds(new Date(), 5), archivePath));
 
-const archive = (path, headerId, archivePath) => (dispatch, getState) => {
-  const headers = getState().org.present.getIn(['files', path, 'headers']);
-  if (!headers || indexOfHeaderWithId(headers, headerId) === -1) {
-    dispatch(
-      setDisappearingLoadingMessage('Not archived: the header changed in the meantime.', 5000)
-    );
-    return false;
+  if (hasHeader(state, sourcePath, sourceHeaderId)) {
+    // Live sync pushes the source file like after any edit.
+    dispatch(action);
+    // Undo syncs only the opened file, and the history before the
+    // archive file was loaded doesn't have it. Undo is not offered.
+    dispatch(ActionCreators.clearHistory());
+    // Unless the header or the archive file changed during the push, the
+    // store has exactly what was pushed.
+    if (exportFile(getState(), archivePath) === pushedContents) {
+      dispatch(setDirty(false, archivePath));
+    }
+    saveSyncedFile(getState(), archivePath);
+    dispatch(setDisappearingLoadingMessage(`Archived to ${archivePath}`, 2000));
+    return;
   }
-  dispatch(archiveSubtree(path, headerId, archivePath, new Date()));
-  // Undo syncs only the opened file, and the history before the
-  // archive file was loaded doesn't have it. Undo is not offered.
-  dispatch(ActionCreators.clearHistory());
-  return true;
+
+  // The header left the source file during the push (deleted, refiled,
+  // or the file was reloaded). The server has it archived as it was.
+  if (exportFile(state, archivePath) === archiveBefore) {
+    dispatch(parseFile(archivePath, pushedContents));
+    dispatch(setDirty(false, archivePath));
+  }
+  saveSyncedFile(getState(), archivePath);
+  dispatch(
+    setDisappearingLoadingMessage(
+      `Archived to ${archivePath} as it was: the header changed in ${sourcePath} meanwhile.`,
+      8000
+    )
+  );
 };
 
 // Like Emacs `org-archive-subtree-default` with the default archive
 // location: moves the subtree of `headerId` to the end of
-// `<path>_archive`, then pushes both files. Only while online, and only
-// into the current version of the archive file on the sync back-end;
-// otherwise the header stays where it is. Resolves with whether it was
-// archived.
+// `<path>_archive`. Only while online, and only into the current version
+// of the archive file on the sync back-end. The archive file with the
+// header is pushed first, and only then is the header moved in organice;
+// the source file is then synced like after any edit. So the header is
+// never missing from both remote files: at worst, it is in both until the
+// source file is pushed. Otherwise the header stays where it is. Resolves
+// with whether it was archived.
 //
 // The archive file of a static file such as the sample only lives in
 // memory, like the static file itself.
 export const archiveHeader = (path, headerId) => (dispatch, getState) => {
   const archivePath = archivePathFor(path);
+  const notArchived = (message) => {
+    dispatch(setDisappearingLoadingMessage(`Not archived. ${message}`, 5000));
+    return false;
+  };
+  const headerGone = 'The header changed in the meantime.';
 
   if (path.startsWith(STATIC_FILE_PREFIX)) {
+    if (!hasHeader(getState(), path, headerId)) {
+      return Promise.resolve(notArchived(headerGone));
+    }
     if (!getState().org.present.hasIn(['files', archivePath, 'headers'])) {
       dispatch(addNewFile(archivePath, archiveFilePreamble(path)));
     }
-    const archived = dispatch(archive(path, headerId, archivePath));
-    if (archived) {
-      dispatch(setDisappearingLoadingMessage('Archived', 2000));
-    }
-    return Promise.resolve(archived);
+    dispatch(archiveSubtree(path, headerId, archivePath, new Date()));
+    dispatch(ActionCreators.clearHistory());
+    dispatch(setDisappearingLoadingMessage('Archived', 2000));
+    return Promise.resolve(true);
   }
 
-  const run = () => {
-    if (!getState().base.get('online')) {
-      dispatch(setDisappearingLoadingMessage('Not archived. Archiving needs a connection.', 5000));
-      return Promise.resolve(false);
+  const pushArchive = () => {
+    const state = getState();
+    if (!hasHeader(state, path, headerId)) {
+      return Promise.reject(headerGone);
     }
-    dispatch(setLoadingMessage(`Archiving to ${archivePath} ...`));
-    return dispatch(refreshArchiveFile(path, archivePath)).then(
-      () => {
-        if (!dispatch(archive(path, headerId, archivePath))) {
-          return false;
-        }
-        return dispatch(pushArchivedFiles(path, archivePath)).then(() => true);
-      },
-      (message) => {
-        console.error(`Archiving to ${archivePath} failed: ${message}`);
-        dispatch(setDisappearingLoadingMessage(`Not archived. ${message}`, 5000));
-        return false;
-      }
+    // The archive file after the move, computed without changing the store
+    const action = archiveSubtree(path, headerId, archivePath, new Date());
+    const pushedContents = exportOrgFile(
+      orgReducer(state.org.present, action),
+      archivePath,
+      state.base.get('shouldNotIndentOnExport')
+    );
+    const archiveBefore = exportFile(state, archivePath);
+    return dispatch(pushContents(archivePath, pushedContents)).then(() =>
+      dispatch(applyArchive(action, pushedContents, archiveBefore))
     );
   };
 
-  const previous = archivingInProgress[archivePath] || Promise.resolve();
-  const archiving = previous.then(run);
+  const run = () => {
+    if (!getState().base.get('online')) {
+      return notArchived('Archiving needs a connection.');
+    }
+    dispatch(setLoadingMessage(`Archiving to ${archivePath} ...`));
+    return dispatch(refreshArchiveFile(path, archivePath))
+      .then(pushArchive)
+      .then(
+        () => true,
+        (message) => {
+          console.error(`Archiving to ${archivePath} failed: ${message}`);
+          return notArchived(message);
+        }
+      );
+  };
+
+  // A failed archiving must not stop those queued behind it.
+  const previous = (archivingInProgress[archivePath] || Promise.resolve()).catch(() => {});
+  const archiving = previous.then(run).catch((error) => {
+    console.error(`Archiving to ${archivePath} failed`, error);
+    return notArchived(String(error));
+  });
   archivingInProgress[archivePath] = archiving;
   archiving.finally(() => {
     if (archivingInProgress[archivePath] === archiving) {

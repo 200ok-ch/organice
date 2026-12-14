@@ -17,6 +17,10 @@ import {
   updateHeaderTitle,
 } from './org';
 import { archiveHeader, downloadFile } from './sync_backend';
+import * as orgActions from './org';
+import { removeHeader } from './org';
+import liveSync from '../middleware/live_sync';
+import { exportOrg } from '../lib/export_org';
 
 jest.mock('../lib/native_captures', () => ({ removeNativeCapture: jest.fn() }));
 
@@ -528,11 +532,18 @@ describe('org actions', () => {
     const afterLastSync = '2026-07-01T00:00:00.000Z';
 
     // An in-memory sync back-end. `modifiedAt` is the time of the last
-    // remote change of each file.
-    const createBackend = (remote, { modifiedAt = {}, failUpdateOf = null } = {}) => {
+    // remote change of each file. `holdUpdateOf` keeps the first push of a
+    // file pending until `release()` is called.
+    const createBackend = (
+      remote,
+      { modifiedAt = {}, failUpdateOf = null, holdUpdateOf = null } = {}
+    ) => {
       const missing = (filePath) => !(filePath in remote);
-      return {
+      const backend = {
         remote,
+        // Contents of both remote files after every push
+        snapshots: [],
+        release: () => {},
         getFileContents: jest.fn((filePath) =>
           missing(filePath) ? Promise.reject(undefined) : Promise.resolve(remote[filePath])
         ),
@@ -548,7 +559,21 @@ describe('org actions', () => {
           if (filePath === failUpdateOf) {
             return Promise.reject(new Error('Insufficient Storage'));
           }
-          remote[filePath] = contents;
+          const write = () => {
+            remote[filePath] = contents;
+            backend.snapshots.push({ [path]: remote[path], [archivePath]: remote[archivePath] });
+          };
+          // Only the first push is held
+          if (filePath === holdUpdateOf && !backend.held) {
+            backend.held = true;
+            return new Promise((resolve) => {
+              backend.release = () => {
+                write();
+                resolve();
+              };
+            });
+          }
+          write();
           return Promise.resolve();
         }),
         createFile: jest.fn((filePath, contents) => {
@@ -556,12 +581,18 @@ describe('org actions', () => {
           return Promise.resolve();
         }),
       };
+      return backend;
     };
 
     // `files` are the loaded files: their contents, or `{ contents, isDirty }`.
-    const createStoreWith = ({ client = createBackend({}), files = {}, online = true }) => {
+    const createStoreWith = ({
+      client = createBackend({}),
+      files = {},
+      online = true,
+      withLiveSync = false,
+    }) => {
       const state = readInitialState();
-      state.base = state.base.set('online', online);
+      state.base = state.base.set('online', online).set('shouldLiveSync', withLiveSync);
       state.syncBackend = state.syncBackend.set('isAuthenticated', true).set('client', client);
       state.org.present = state.org.present.set('path', path).set(
         'files',
@@ -576,7 +607,8 @@ describe('org actions', () => {
           })
         )
       );
-      return createStore(rootReducer, state, applyMiddleware(thunk));
+      const middleware = withLiveSync ? [thunk, liveSync] : [thunk];
+      return createStore(rootReducer, state, applyMiddleware(...middleware));
     };
 
     const titlesIn = (store, filePath) =>
@@ -595,6 +627,9 @@ describe('org actions', () => {
       store.getState().org.present.getIn(['files', filePath, 'isDirty']);
     const loadingMessage = (store) => store.getState().base.get('loadingMessage');
     const pushedPaths = (client) => client.updateFile.mock.calls.map(([filePath]) => filePath);
+    // Whether a remote file has the header with `title`
+    const hasRemoteHeader = (contents, title) =>
+      new RegExp(`^\\*+ ${title}$`, 'm').test(contents || '');
 
     beforeEach(() => jest.spyOn(console, 'error').mockImplementation(() => {}));
     afterEach(() => jest.restoreAllMocks());
@@ -614,19 +649,31 @@ describe('org actions', () => {
       expect(archived).toBe(true);
       expect(titlesIn(store, archivePath)).toEqual(['Old', 'Archived in Emacs', 'A']);
       expect(client.remote[archivePath]).toMatch(/^\* Old\n\* Archived in Emacs\n\n\* A\n/);
-      expect(client.remote[path]).toEqual('* B\n');
       expect(loadingMessage(store)).toEqual(`Archived to ${archivePath}`);
     });
 
-    it('pushes the archive file before the source file', async () => {
+    it('pushes the archive file, then moves the header and leaves the source to sync', async () => {
       const client = createBackend({ [path]: '* A\n* B\n', [archivePath]: '* Old\n' });
       const store = createStoreWith({ client, files: { [path]: '* A\n* B\n' } });
 
-      await store.dispatch(archiveHeader(path, headerId(store, 'A')));
+      const archived = await store.dispatch(archiveHeader(path, headerId(store, 'A')));
 
-      expect(pushedPaths(client)).toEqual([archivePath, path]);
-      expect(isDirty(store, path)).toBe(false);
+      expect(archived).toBe(true);
+      expect(pushedPaths(client)).toEqual([archivePath]);
+      expect(titlesIn(store, path)).toEqual(['B']);
+      expect(titlesIn(store, archivePath)).toEqual(['Old', 'A']);
+      // The store has exactly what was pushed
+      expect(
+        exportOrg({
+          headers: store.getState().org.present.getIn(['files', archivePath, 'headers']),
+          linesBeforeHeadings: store
+            .getState()
+            .org.present.getIn(['files', archivePath, 'linesBeforeHeadings']),
+          dontIndent: store.getState().base.get('shouldNotIndentOnExport'),
+        })
+      ).toEqual(client.remote[archivePath]);
       expect(isDirty(store, archivePath)).toBe(false);
+      expect(isDirty(store, path)).toBe(true);
     });
 
     it('pushes the unsynced changes of the archive file first', async () => {
@@ -639,7 +686,7 @@ describe('org actions', () => {
       const archived = await store.dispatch(archiveHeader(path, headerId(store, 'A')));
 
       expect(archived).toBe(true);
-      expect(pushedPaths(client)).toEqual([archivePath, archivePath, path]);
+      expect(pushedPaths(client)).toEqual([archivePath, archivePath]);
       expect(client.updateFile.mock.calls[0][1]).toEqual('* Edited\n');
       expect(client.remote[archivePath]).toMatch(/^\* Edited\n\n\* A\n/);
     });
@@ -661,8 +708,8 @@ describe('org actions', () => {
       expect(titlesIn(store, path)).toEqual(['A', 'B']);
       expect(titlesIn(store, archivePath)).toEqual(['Edited']);
       expect(loadingMessage(store)).toEqual(
-        `Not archived. ${archivePath} has unsynced changes and was changed elsewhere. ` +
-          `Open ${archivePath} and sync it.`
+        `Not archived. Unsynced changes of ${archivePath} could not be pushed: ` +
+          `${archivePath} was changed elsewhere. Open ${archivePath} and sync it.`
       );
     });
 
@@ -684,7 +731,7 @@ describe('org actions', () => {
       expect(loadingMessage(store)).toEqual('Not archived. Archiving needs a connection.');
     });
 
-    it('keeps the source file on the server when the archive file cannot be pushed', async () => {
+    it('moves nothing when the archive file cannot be pushed', async () => {
       const client = createBackend(
         { [path]: '* A\n* B\n', [archivePath]: '* Old\n' },
         { failUpdateOf: archivePath }
@@ -693,17 +740,14 @@ describe('org actions', () => {
 
       const archived = await store.dispatch(archiveHeader(path, headerId(store, 'A')));
 
-      expect(archived).toBe(true);
-      expect(pushedPaths(client)).toEqual([archivePath]);
-      expect(client.remote[path]).toEqual('* A\n* B\n');
-      expect(titlesIn(store, path)).toEqual(['B']);
-      expect(titlesIn(store, archivePath)).toEqual(['Old', 'A']);
-      expect(isDirty(store, path)).toBe(true);
-      expect(isDirty(store, archivePath)).toBe(true);
+      expect(archived).toBe(false);
+      expect(client.remote[archivePath]).toEqual('* Old\n');
+      expect(titlesIn(store, path)).toEqual(['A', 'B']);
+      expect(titlesIn(store, archivePath)).toEqual(['Old']);
+      expect(isDirty(store, path)).toBe(false);
+      expect(isDirty(store, archivePath)).toBe(false);
       expect(loadingMessage(store)).toEqual(
-        `Archived here, but not yet on the server: Could not push ${archivePath}: ` +
-          `Error: Insufficient Storage. Open ${archivePath} and sync it. ` +
-          `Until then, ${path} keeps the header on the server.`
+        `Not archived. Could not save ${archivePath}: Error: Insufficient Storage.`
       );
     });
 
@@ -792,8 +836,22 @@ describe('org actions', () => {
       expect(await Promise.all([first, second])).toEqual([true, true]);
       expect(titlesIn(store, path)).toEqual(['C']);
       expect(titlesIn(store, archivePath)).toEqual(['Old', 'A', 'B']);
-      expect(client.remote[path]).toEqual('* C\n');
       expect(client.remote[archivePath]).toMatch(/^\* Old\n\n\* A\n[^]*\n\n\* B\n/);
+    });
+
+    it('still archives when the archiving before it failed unexpectedly', async () => {
+      const client = createBackend({ [path]: '* A\n* B\n* C\n', [archivePath]: '* Old\n' });
+      const store = createStoreWith({ client, files: { [path]: '* A\n* B\n* C\n' } });
+      jest.spyOn(orgActions, 'restoreUnsyncedLocalCopy').mockImplementationOnce(() => {
+        throw new Error('Unexpected');
+      });
+
+      const first = store.dispatch(archiveHeader(path, headerId(store, 'A')));
+      const second = store.dispatch(archiveHeader(path, headerId(store, 'B')));
+
+      expect(await Promise.all([first, second])).toEqual([false, true]);
+      expect(titlesIn(store, path)).toEqual(['A', 'C']);
+      expect(titlesIn(store, archivePath)).toEqual(['Old', 'B']);
     });
 
     it('does nothing when the header is gone once the archive file is loaded', async () => {
@@ -805,6 +863,7 @@ describe('org actions', () => {
       expect(archived).toBe(false);
       expect(titlesIn(store, path)).toEqual(['A']);
       expect(client.updateFile).not.toHaveBeenCalled();
+      expect(loadingMessage(store)).toEqual('Not archived. The header changed in the meantime.');
     });
 
     it('archives a static file into an archive file in memory', async () => {
@@ -821,6 +880,206 @@ describe('org actions', () => {
       expect(titlesIn(store, samplePath + '_archive')).toEqual(['A']);
       expect(client.getFileContents).not.toHaveBeenCalled();
       expect(client.createFile).not.toHaveBeenCalled();
+    });
+
+    // With live sync, other syncs run while the archive file is pushed.
+    // The header must never be missing from both remote files.
+    describe('with live sync', () => {
+      beforeEach(() => jest.useFakeTimers());
+      afterEach(() => {
+        // Let the debounced syncs of this test expire
+        jest.advanceTimersByTime(60000);
+        jest.useRealTimers();
+      });
+
+      // Runs promises and timers (debounced syncs) for `seconds`
+      const runFor = async (seconds) => {
+        for (let i = 0; i < seconds * 4; i++) {
+          await flushPromises();
+          jest.advanceTimersByTime(250);
+        }
+        await flushPromises();
+      };
+      const archivePushStarted = async (client) => {
+        for (let i = 0; i < 40 && !pushedPaths(client).includes(archivePath); i++) {
+          await runFor(0.25);
+        }
+        expect(pushedPaths(client)).toContain(archivePath);
+      };
+      const neverLost = (client, title) =>
+        client.snapshots.every(
+          (remote) =>
+            hasRemoteHeader(remote[path], title) || hasRemoteHeader(remote[archivePath], title)
+        );
+      const fileText = (store, filePath) =>
+        exportOrg({
+          headers: store.getState().org.present.getIn(['files', filePath, 'headers']),
+          linesBeforeHeadings: store
+            .getState()
+            .org.present.getIn(['files', filePath, 'linesBeforeHeadings']),
+          dontIndent: store.getState().base.get('shouldNotIndentOnExport'),
+        });
+
+      it('syncs the source file only after the archive file is pushed', async () => {
+        const client = createBackend({ [path]: '* A\n* B\n', [archivePath]: '* Old\n' });
+        const store = createStoreWith({
+          client,
+          withLiveSync: true,
+          files: { [path]: '* A\n* B\n' },
+        });
+
+        const archiving = store.dispatch(archiveHeader(path, headerId(store, 'A')));
+        await runFor(10);
+
+        expect(await archiving).toBe(true);
+        expect(pushedPaths(client)).toEqual([archivePath, path]);
+        expect(client.remote[path]).toEqual('* B\n');
+        expect(isDirty(store, path)).toBe(false);
+        expect(isDirty(store, archivePath)).toBe(false);
+      });
+
+      it('keeps the header on the server when the source is edited during the archive push', async () => {
+        const client = createBackend(
+          { [path]: '* A\n* B\n', [archivePath]: '* Old\n' },
+          { holdUpdateOf: archivePath }
+        );
+        const store = createStoreWith({
+          client,
+          withLiveSync: true,
+          files: { [path]: '* A\n* B\n' },
+        });
+
+        const archiving = store.dispatch(archiveHeader(path, headerId(store, 'A')));
+        await archivePushStarted(client);
+        store.dispatch(updateHeaderTitle(headerId(store, 'B'), 'B2'));
+        await runFor(5);
+        // Live sync pushed the edit, with the header still in it
+        expect(client.remote[path]).toEqual('* A\n* B2\n');
+        client.release();
+        await runFor(10);
+
+        expect(await archiving).toBe(true);
+        expect(neverLost(client, 'A')).toBe(true);
+        expect(client.remote[path]).toEqual('* B2\n');
+        expect(hasRemoteHeader(client.remote[archivePath], 'A')).toBe(true);
+        expect(isDirty(store, path)).toBe(false);
+        expect(isDirty(store, archivePath)).toBe(false);
+      });
+
+      it('keeps the header on the server when a queued sync fires during the archive push', async () => {
+        const client = createBackend(
+          { [path]: '* A\n* B\n', [archivePath]: '* Old\n' },
+          { holdUpdateOf: archivePath }
+        );
+        const store = createStoreWith({
+          client,
+          withLiveSync: true,
+          files: { [path]: '* A\n* B\n' },
+        });
+        // The first edit is pushed at once; the second one queues a
+        // debounced sync, which fires during the archive push.
+        store.dispatch(updateHeaderTitle(headerId(store, 'B'), 'B1'));
+        await runFor(0.5);
+        expect(client.remote[path]).toEqual('* A\n* B1\n');
+        store.dispatch(updateHeaderTitle(headerId(store, 'B1'), 'B2'));
+
+        const archiving = store.dispatch(archiveHeader(path, headerId(store, 'A')));
+        await archivePushStarted(client);
+        await runFor(5);
+        expect(pushedPaths(client)).toEqual([path, archivePath, path]);
+        expect(client.remote[path]).toEqual('* A\n* B2\n');
+        client.release();
+        await runFor(10);
+
+        expect(await archiving).toBe(true);
+        expect(neverLost(client, 'A')).toBe(true);
+        expect(client.remote[path]).toEqual('* B2\n');
+        expect(hasRemoteHeader(client.remote[archivePath], 'A')).toBe(true);
+      });
+
+      it('pushes the archive file again when the header is edited during the archive push', async () => {
+        const client = createBackend(
+          { [path]: '* A\n* B\n', [archivePath]: '* Old\n' },
+          { holdUpdateOf: archivePath }
+        );
+        const store = createStoreWith({
+          client,
+          withLiveSync: true,
+          files: { [path]: '* A\n* B\n' },
+        });
+
+        const archiving = store.dispatch(archiveHeader(path, headerId(store, 'A')));
+        await archivePushStarted(client);
+        store.dispatch(updateHeaderTitle(headerId(store, 'A'), 'A2'));
+        client.release();
+        await runFor(10);
+
+        expect(await archiving).toBe(true);
+        expect(neverLost(client, 'A2?')).toBe(true);
+        expect(titlesIn(store, archivePath)).toEqual(['Old', 'A2']);
+        expect(client.remote[archivePath]).toEqual(fileText(store, archivePath));
+        expect(client.remote[path]).toEqual('* B\n');
+        expect(isDirty(store, archivePath)).toBe(false);
+      });
+
+      it('keeps the pushed archive file when the header is removed during the archive push', async () => {
+        const client = createBackend(
+          { [path]: '* A\n* B\n', [archivePath]: '* Old\n' },
+          { holdUpdateOf: archivePath }
+        );
+        const store = createStoreWith({
+          client,
+          withLiveSync: true,
+          files: { [path]: '* A\n* B\n' },
+        });
+
+        const archiving = store.dispatch(archiveHeader(path, headerId(store, 'A')));
+        await archivePushStarted(client);
+        const shownMessages = [];
+        store.subscribe(() => shownMessages.push(loadingMessage(store)));
+        store.dispatch(removeHeader(headerId(store, 'A')));
+        client.release();
+        await runFor(10);
+
+        expect(await archiving).toBe(true);
+        expect(titlesIn(store, path)).toEqual(['B']);
+        expect(titlesIn(store, archivePath)).toEqual(['Old', 'A']);
+        expect(client.remote[archivePath]).toEqual(fileText(store, archivePath));
+        expect(isDirty(store, archivePath)).toBe(false);
+        expect(shownMessages).toContain(
+          `Archived to ${archivePath} as it was: the header changed in ${path} meanwhile.`
+        );
+      });
+
+      it('never pushes the source without the header when the archive push fails, also after a restart', async () => {
+        const modifiedAt = {};
+        const client = createBackend(
+          { [path]: '* A\n* B\n', [archivePath]: '* Old\n' },
+          { failUpdateOf: archivePath, modifiedAt }
+        );
+        const store = createStoreWith({
+          client,
+          withLiveSync: true,
+          files: { [path]: '* A\n* B\n' },
+        });
+
+        const archiving = store.dispatch(archiveHeader(path, headerId(store, 'A')));
+        await runFor(10);
+        expect(await archiving).toBe(false);
+
+        // Another client changes the archive file, then organice syncs
+        // all files, as on startup or with the sync button.
+        client.remote[archivePath] = '* Old\n* Archived elsewhere\n';
+        modifiedAt[archivePath] = new Date(Date.now() + 60000).toISOString();
+        store.dispatch(sync({ forceAction: 'manual' }));
+        await runFor(10);
+
+        expect(pushedPaths(client)).not.toContain(path);
+        expect(client.remote[path]).toEqual('* A\n* B\n');
+        expect(titlesIn(store, path)).toEqual(['A', 'B']);
+        expect(titlesIn(store, archivePath)).toEqual(['Old', 'Archived elsewhere']);
+        expect(store.getState().base.get('activePopup')).toBeFalsy();
+      });
     });
   });
 });
