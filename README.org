@@ -1230,9 +1230,8 @@ fork. organice differs from org-web in that:
 
 - organice has the commitment of a Swiss company (200ok llc: https://200ok.ch/)
   behind it to continually work on it.
-  - 200ok has a strong track record in fostering Free and Open Source
-    Software (https://200ok.ch/floss.html) and has co-organized
-    [[https://200ok.ch/tags/emacsconf.html][EmacsConf 2019]].
+  - 200ok has a long history of supporting [[https://200ok.ch/floss.html][Free and Open Source Software]]
+    and has co-organized several editions of [[https://200ok.ch/tags/emacsconf.html][EmacsConf]].
   - That's also why organice is Free Software (with the strong
     [[https://github.com/200ok-ch/organice/blob/master/LICENSE][AGPL-3.0]] license) whereas org-web is Open Source (with [[https://github.com/DanielDe/org-web/blob/master/LICENSE][The
     Unlicense]]).
