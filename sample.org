@@ -314,7 +314,7 @@ Emacs mail clients store links that point to one email. On iPhone, iPad and Mac,
  - notmuch: [[notmuch:id:tutorial@organice.200ok.ch][An email linked from notmuch]]
  - Gnus: [[gnus:nnimap+work:INBOX#tutorial@organice.200ok.ch][An email linked from Gnus]]
 
-The links of Wanderlust, MH-E, Rmail, Mew, VM and Thunderbird (=mid:=, ThunderLink) work as well.
+The links of Wanderlust, MH-E, Rmail, Mew, VM and ThunderLink, and =mid:= links, work as well.
 
 * Property lists
 organice has native support for viewing and editing [[https://orgmode.org/guide/Properties.html][property lists]]. To bring up an editor, expand the ~PROPERTIES~ drawer below and tap on any of the properties.

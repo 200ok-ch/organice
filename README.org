@@ -389,7 +389,7 @@ from these links:
 | =mew:FOLDER#ID=                             | Mew                   |
 | =vm:FOLDER#ID=, =vm-imap:ACCOUNT:FOLDER#ID= | VM                    |
 | =message://%3CID%3E=, =message://ID=        | Apple Mail            |
-| =mid:ID=                                    | Thunderbird, RFC 2392 |
+| =mid:ID=                                    | RFC 2392              |
 | ~thunderlink://messageid=ID~                | ThunderLink           |
 
 - organice turns the link into =message://%3CID%3E=, which Apple Mail
