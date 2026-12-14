@@ -70,6 +70,104 @@ test.describe('Header actions', () => {
     await expect(page.locator('.agenda__title', { hasText: 'Refile' })).toHaveCount(0);
   });
 
+  // Touch screens: the browser follows a touch with mouse events and a
+  // click, which must not also run the tap action after a long-press.
+  // Chromium only: touches that are held need the DevTools protocol.
+  test.describe('long-press with a finger', () => {
+    test.skip(({ browserName }) => browserName !== 'chromium', 'Needs the DevTools protocol');
+
+    const fingerOn = async (page) => {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+      const touch = (type, x, y) =>
+        cdp.send('Input.dispatchTouchEvent', {
+          type,
+          touchPoints: type === 'touchEnd' ? [] : [{ x, y }],
+        });
+      return {
+        down: (x, y) => touch('touchStart', x, y),
+        move: (x, y) => touch('touchMove', x, y),
+        up: () => touch('touchEnd'),
+      };
+    };
+
+    // Selects `title` and returns the middle of the icon `testId` once the
+    // drawer has stopped moving
+    const iconCenter = async (page, sample, title, testId) => {
+      await sample.select(title);
+      const drawer = page.getByTestId('header-action-drawer');
+      await expect(drawer).toHaveCount(1);
+      await expect(drawer).toHaveAttribute('data-at-rest', 'true');
+      const icon = page.getByTestId(testId);
+      await icon.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+      const box = await icon.boundingBox();
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
+
+    const refileDialog = (page) => page.locator('.agenda__title', { hasText: 'Refile' });
+
+    test('archives without opening the refile dialog or selecting another header', async ({
+      page,
+      sample,
+    }) => {
+      const finger = await fingerOn(page);
+      const { x, y } = await iconCenter(page, sample, 'Tables', 'org-refile');
+
+      await finger.down(x, y);
+      await expect(sample.header('Tables')).toHaveCount(0);
+      await finger.up();
+
+      // Give the click that follows the touch time to arrive
+      await page.waitForTimeout(500);
+      await expect(refileDialog(page)).toHaveCount(0);
+      await expect(sample.actionDrawer).toHaveCount(0);
+    });
+
+    test('duplicates without also adding a new header', async ({ page, sample }) => {
+      const finger = await fingerOn(page);
+      const { x, y } = await iconCenter(page, sample, 'Tables', 'header-action-plus');
+      const count = async () => (await sample.titles()).filter((t) => t === 'Tables').length;
+
+      await finger.down(x, y);
+      await expect.poll(count).toBe(2);
+      await finger.up();
+
+      await page.waitForTimeout(500);
+      expect(await count()).toBe(2);
+      await expect(page.getByTestId('titleLineInput')).toHaveCount(0);
+    });
+
+    test('does not archive when the finger moves away', async ({ page, sample }) => {
+      const finger = await fingerOn(page);
+      const { x, y } = await iconCenter(page, sample, 'Tables', 'org-refile');
+
+      await finger.down(x, y);
+      for (let step = 1; step <= 5; step++) {
+        await finger.move(x + step * 30, y);
+      }
+      await page.waitForTimeout(1000);
+      await finger.up();
+
+      await expect(sample.header('Tables')).toHaveCount(1);
+    });
+
+    test('does not archive when the finger scrolls the page', async ({ page, sample }) => {
+      const finger = await fingerOn(page);
+      const { x, y } = await iconCenter(page, sample, 'Tables', 'org-refile');
+
+      await finger.down(x, y);
+      // A slow drag, as when scrolling
+      for (let step = 1; step <= 12; step++) {
+        await finger.move(x, y - step * 10);
+        await page.waitForTimeout(50);
+      }
+      await page.waitForTimeout(600);
+      await finger.up();
+
+      await expect(sample.header('Tables')).toHaveCount(1);
+    });
+  });
+
   test('tapping refile opens the refile dialog', async ({ page, sample }) => {
     await sample.select('Tables');
 
