@@ -37,13 +37,13 @@ Recognised link formats (the Message-ID is what all of them share):
 | `mew:FOLDER#ID`                        | Mew                            |
 | `vm:FOLDER#ID`, `vm-imap:ACCOUNT:FOLDER#ID` | VM                        |
 | `message://%3CID%3E`, `message://ID`   | Apple Mail, org-mac-link       |
-| `mid:ID`                               | RFC 2392, Thunderbird          |
+| `mid:ID`                               | RFC 2392                       |
 | `thunderlink://messageid=ID`           | ThunderLink                    |
 
 Rules:
 
-- Angle brackets and quotes around the ID are removed; percent-encoding is
-  decoded.
+- Angle brackets and quotes around the ID are removed. Percent-encoding is
+  decoded for `mid:` and ThunderLink only (see "Changes after review").
 - The formats were checked against the sources (2026-12-14): `ol-gnus.el`,
   `ol-mhe.el`, `ol-rmail.el` (Org 9.8), `ol-wl.el`, `ol-vm.el`,
   `ol-mew.el` (org-contrib), `ol-notmuch.el`, `mu4e-org.el` (mu 1.14),
@@ -61,6 +61,20 @@ Rules:
 
 Limits, to be documented: `message:` opens Apple Mail only, and Mail finds
 only mails it has synced on that device.
+
+## Changes after review (2026-12-14)
+
+- The ID is no longer fully percent-encoded in the `message:` link. The form
+  that is known to work (org-mac-link's opener) keeps the ID as it is, and
+  Gmail IDs contain `+` and `=`. Only `% # ? " < > \` are escaped.
+- An existing `message://%3CID%3E` link stays as written; `message://ID`
+  (org-mac-link) only gets the angle brackets.
+- Percent-decoding applies to `mid:` and ThunderLink only. The Emacs mail
+  clients store the ID unescaped, so a literal `%41` in an ID must survive.
+- An ID with whitespace is a query (`notmuch:id:a@x and tag:inbox`) and is
+  left alone.
+- `mid:` is cut at the first `/` only when the part before it contains `@`,
+  so an unescaped ID such as `org/repo/pull/1@github.com` is kept whole.
 
 ## Files to change
 
