@@ -1380,6 +1380,47 @@ describe('org actions', () => {
         expect(client.createFile).not.toHaveBeenCalled();
       });
 
+      it('archives into the pushed archive file when an edit is undone during the push', async () => {
+        const client = createBackend(
+          { [path]: '* A\n* B\n', [archivePath]: '* Old\n' },
+          { holdUpdateOf: archivePath }
+        );
+        const store = createStoreWith({
+          client,
+          withLiveSync: true,
+          files: { [path]: '* A\n* B\n' },
+        });
+
+        const archiving = store.dispatch(archiveHeader(path, headerId(store, 'A')));
+        await archivePushStarted(client);
+        store.dispatch(updateHeaderTitle(headerId(store, 'B'), 'B2'));
+        await runFor(1);
+        // Goes back to the state right after the archive file was loaded
+        undo(store);
+        await runFor(5);
+        const shownMessages = [];
+        store.subscribe(() => shownMessages.push(loadingMessage(store)));
+        client.release();
+        await runFor(10);
+
+        expect(await archiving).toBe(true);
+        expect(shownMessages).toContain(`Archived to ${archivePath}`);
+        expect(neverLost(client, 'A')).toBe(true);
+        expect(titlesIn(store, path)).toEqual(['B']);
+        expect(titlesIn(store, archivePath)).toEqual(['Old', 'A']);
+        expect(client.remote[path]).toEqual('* B\n');
+        expect(client.remote[archivePath]).toEqual(fileText(store, archivePath));
+        expect(isDirty(store, path)).toBe(false);
+        expect(isDirty(store, archivePath)).toBe(false);
+        expect(activePopup(store)).toBeFalsy();
+
+        // And archiving is the step that undo reverts
+        undo(store);
+        await runFor(10);
+        expect(client.remote[path]).toEqual('* A\n* B\n');
+        expect(client.remote[archivePath]).toEqual('* Old\n');
+      });
+
       it('marks both files as unsynced on undo and redo with live sync off', async () => {
         const client = createBackend({ [path]: '* A\n* B\n', [archivePath]: '* Old\n' });
         const store = createStoreWith({ client, files: { [path]: '* A\n* B\n' } });

@@ -403,17 +403,23 @@ const refreshArchiveFile = (sourcePath, archivePath) => (dispatch, getState) => 
 // pushed by the next sync, so store and server never differ unnoticed.
 //
 // `archiveFileBefore` is the archive file in the store that the pushed
-// contents were computed from. When the store has another one by now
-// (a sync pulled the file, it was edited, or undo went back to an older
-// copy), moving the header into it would not give what was pushed:
-// the header stays in the source file, and the archive file keeps its
-// `lastSyncAt`, so that its next sync sees the pushed version as a
-// change on the server instead of overwriting it.
+// contents were computed from. When the store has other contents of it
+// by now (a sync pulled the file, it was edited, or undo went back to
+// an older copy), moving the header into it would not give what was
+// pushed: the header stays in the source file, and the archive file
+// keeps its `lastSyncAt`, so that its next sync sees the pushed version
+// as a change on the server instead of overwriting it. Only the
+// contents count: undo of another edit restores the same contents with
+// the current sync bookkeeping.
 const applyArchive = (action, pushedContents, archiveFileBefore) => (dispatch, getState) => {
   const { sourcePath, sourceHeaderId, targetPath: archivePath } = action;
   const state = getState();
+  const archiveFile = state.org.present.getIn(['files', archivePath]);
+  const hasContentsOfBefore = ['headers', 'linesBeforeHeadings'].every(
+    (field) => archiveFile && archiveFile.get(field) === archiveFileBefore.get(field)
+  );
 
-  if (state.org.present.getIn(['files', archivePath]) !== archiveFileBefore) {
+  if (!hasContentsOfBefore) {
     dispatch(
       setDisappearingLoadingMessage(
         `Archived to ${archivePath} on the server, but ${archivePath} changed here meanwhile: the header is also still in ${sourcePath}.`,
