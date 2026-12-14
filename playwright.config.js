@@ -14,7 +14,7 @@ const baseURL = `http://localhost:${port}`;
 
 // Locally only Chromium runs; the full browser matrix runs in CI, or locally
 // on request with E2E_ALL=1.
-const allBrowsers = !!(process.env.CI || process.env.E2E_ALL);
+const allBrowsers = !!process.env.CI || process.env.E2E_ALL === '1';
 const LOCAL_PROJECTS = ['chromium', 'chromium-authenticated'];
 
 export default defineConfig({
@@ -37,10 +37,10 @@ export default defineConfig({
   // Per-test timeout (60 seconds for WebDAV sync and file loading)
   timeout: 60 * 1000,
 
-  // Locally, end the whole run after 5 minutes (about three times a normal
-  // run) so that a runaway run can't load the machine for hours. CI has its
-  // own job timeout.
-  globalTimeout: process.env.CI ? 0 : 5 * 60 * 1000,
+  // Locally, end the whole run after about three times its normal duration
+  // (5 minutes for the default run, 30 minutes for all browsers) so that a
+  // runaway run can't load the machine for hours. CI has its own job timeout.
+  globalTimeout: process.env.CI ? 0 : (allBrowsers ? 30 : 5) * 60 * 1000,
 
   // Reporter to use (HTML for local, JUnit for CI)
   reporter: process.env.CI

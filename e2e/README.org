@@ -32,8 +32,8 @@ yarn test:all
 #+END_SRC
 
 Locally, =yarn test:e2e= runs only the =chromium= and
-=chromium-authenticated= projects, with 2 workers, and stops after 5
-minutes. In CI (=CI= is set) or with =E2E_ALL=1=, all six projects are
+=chromium-authenticated= projects, with 2 workers, and is stopped after 5
+minutes (30 minutes with =E2E_ALL=1=). In CI (=CI= is set) or with =E2E_ALL=1=, all six projects are
 available. Running =firefox=, =webkit=, =Mobile Chrome= or =Mobile
 Safari= locally therefore needs =E2E_ALL=1=, for example
 =E2E_ALL=1 yarn test:e2e --project=webkit=.
@@ -51,7 +51,14 @@ Error: http://localhost:3299 is already used, make sure that nothing is running 
 
 Wait until the first run has finished and start the second one then.
 Don't kill the process that holds the port, and don't set
-=reuseExistingServer=.
+=reuseExistingServer=. The refused run still clears =test-results/=
+of the active run, so check with =pgrep -fl playwright= before you
+start a run.
+
+If the port stays taken although no Playwright run is active, a
+development server was left behind by a run that was killed, or
+another program uses the port. Stop that server if it is yours, or use
+another port with =E2E_PORT=.
 
 ** Writing New Tests
 

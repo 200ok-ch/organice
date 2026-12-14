@@ -11,12 +11,17 @@ The test configuration limits the load on the machine: Jest and
 Playwright use 2 workers, and `yarn test:e2e` runs only Chromium on a
 port of its own checkout. Keep it that way:
 
-- Run one e2e run at a time per checkout. When a run is refused
-  because the port is already used, another run is active: wait and
-  retry. Never kill the process that holds the port.
+- Run one e2e run at a time per checkout, and check with
+  `pgrep -fl playwright` before you start one: a refused run still
+  clears `test-results/` of the active run. When a run is refused
+  because the port is already used, wait and retry. Never kill the
+  process that holds the port. If the port stays taken although no
+  Playwright run is active, set `E2E_PORT` to another port and tell
+  the user.
 - The full browser matrix (`E2E_ALL=1`, `firefox`, `webkit`,
   `Mobile Chrome`, `Mobile Safari`) belongs to CI.
-- Locally, use `--repeat-each` with at most 3.
+- Locally, use `--repeat-each` with at most 3, and only for single
+  spec files.
 - Subagents don't run e2e tests in parallel with each other or with
   you.
 
