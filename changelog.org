@@ -14,6 +14,18 @@ When there are updates to the changelog, you will be notified and see a 'gift' i
     - Apple Mail has to have the email on that device. On other devices, the links stay as they are.
     - See "Links to emails" in the documentation.
     - PR: https://github.com/200ok-ch/organice/pull/1162
+** Changed
+*** Undo and redo are synced like any other edit
+    - With live sync on, undo and redo sync the files they change right away. With live sync off, these files are marked as having unsynced changes until you sync, like after any other edit. Before, undo and redo always pushed, even with live sync off.
+    - If a file was changed elsewhere since your last sync, undo and redo no longer overwrite it: organice asks whether to pull or push, as after any other edit.
+    - The undo history starts again when a file is loaded or created, for example when a newer version is pulled from the server or a file that is loaded on startup arrives.
+    - PR: PR_LINK_PLACEHOLDER
+** Fixed
+*** Undo reaches every file it changes
+    - Undoing or redoing a refile to another file, or a capture into another file, now stores and syncs both files. Before, only the opened file was pushed, and the server kept the change in the other file.
+    - Undo no longer pushes other files with unsynced changes over changes that were made to them elsewhere.
+    - Undo after a pull no longer brings back the content from before the pull and pushes it over the pulled changes.
+    - PR: PR_LINK_PLACEHOLDER
 
 * [2026-12-13 Sun]
 ** Added
