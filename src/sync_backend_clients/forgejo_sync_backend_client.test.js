@@ -145,6 +145,19 @@ describe('Forgejo client', () => {
     );
   });
 
+  // The directory listing signs out on an error with status 400 or 401.
+  test.each([400, 401])(
+    'getDirectoryListing rejects without a status when Forgejo answers %i',
+    async (status) => {
+      globalThis.fetch.mockResolvedValue(response(status));
+      const error = await createForgejoSyncBackendClient()
+        .getDirectoryListing('/')
+        .catch((error) => error);
+      expect(error).toBeInstanceOf(Error);
+      expect(error.status).toBeUndefined();
+    }
+  );
+
   describe('getFileContents', () => {
     test('rejects without an error when the file does not exist', async () => {
       globalThis.fetch.mockResolvedValue(response(404));

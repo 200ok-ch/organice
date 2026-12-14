@@ -181,7 +181,9 @@ export default () => {
       const error = new Error(
         `Unexpected response from contents API. Status code: ${response.status}`
       );
-      error.status = response.status;
+      // Not `status`: `getDirectoryListing` signs out on an error with
+      // status 400 or 401, which deletes unsynced local copies.
+      error.httpStatus = response.status;
       throw error;
     }
     const data = await response.json();
@@ -208,7 +210,7 @@ export default () => {
     } catch (error) {
       // A missing file rejects without an error; callers report that as
       // "not found".
-      return Promise.reject(error.status === 404 ? undefined : error);
+      return Promise.reject(error.httpStatus === 404 ? undefined : error);
     }
     return {
       contents: base64ToUnicode(file.content),
