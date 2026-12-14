@@ -14,6 +14,11 @@ When there are updates to the changelog, you will be notified and see a 'gift' i
     - Apple Mail has to have the email on that device. On other devices, the links stay as they are.
     - See "Links to emails" in the documentation.
     - PR: https://github.com/200ok-ch/organice/pull/1162
+*** Archive a header with a long-press on the refile icon
+    - Long-press the refile icon in the header action drawer to move the header and its subheaders to the archive file, like =org-archive-subtree-default= (=C-c C-x C-a=) in Emacs: =todo.org= archives to =todo.org_archive=, with the =ARCHIVE_*= properties Emacs adds.
+    - A short tap still opens the refile dialog.
+    - See "Archiving" in the documentation.
+    - PR: PR_LINK_PLACEHOLDER
 ** Changed
 *** Undo and redo are synced like any other edit
     - With live sync on, undo and redo sync the files they change right away. With live sync off, these files are marked as having unsynced changes until you sync, like after any other edit. Before, undo and redo always pushed, even with live sync off.
