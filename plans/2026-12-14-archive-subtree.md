@@ -84,6 +84,13 @@ plain action creator `archiveSubtree`):
 
 1. `archivePath = path + '_archive'`. Archivings into the same archive
    file run one after the other; one that fails does not stop the next.
+   An archive action is a sync of the archive file: it starts once no
+   sync of the archive file runs (`base.isLoading` has no `archivePath`)
+   and marks `archivePath` as loading until it ends, also on failures
+   and thrown errors, so that `doSync` defers other syncs of the archive
+   file meanwhile, as it does while one of its own syncs runs. The
+   deferred sync runs afterwards and finds the file clean, or pushes its
+   unsynced changes with the normal conflict check.
 2. Refuse while offline, also with a local copy of the archive file:
    "Not archived. Archiving needs a connection."
 3. Bring the archive file up to date with the back-end, without changing
@@ -103,12 +110,21 @@ plain action creator `archiveSubtree`):
    any edit.
 6. The header is only moved into the archive file that the pushed text
    was computed from (the same `headers` and `linesBeforeHeadings`
-   objects in the store). If the store has other contents by then (a
-   sync pulled it, it was edited, or undo went back to an older
-   version), the header
-   stays in the source file, the archive file keeps its `lastSyncAt`, so
-   that its next sync sees the pushed version as a change on the server,
-   and a message says that the header is in both files.
+   objects in the store). With step 1, no other sync of the archive file
+   runs meanwhile, except one the user starts with the sync button
+   (`forceAction: 'manual'` is never deferred). The store can still have
+   other contents by then: the archive file was edited, such a sync
+   pulled it, or undo went back to a version from before its unsynced
+   changes were pushed in step 3. Then the header stays in the source
+   file and a message says that the header is in both files. The server
+   has a version that the store does not, so `lastSyncAt` of the archive
+   file is set to 5 seconds before the push started (the clock
+   tolerance of `doSync`): its next sync sees the pushed version as a
+   change on the server and pulls it, or shows the conflict dialog when
+   the archive file has unsynced changes. Keeping the `lastSyncAt` of the
+   refresh, which lies 5 seconds ahead, would let a push that finished
+   within those 5 seconds go unnoticed, and the next sync of the edited
+   archive file would overwrite it.
 7. Any failure before step 5: "Not archived. <reason>", nothing changes.
 
 Result: the header is never missing from both remote files because of
@@ -185,6 +201,24 @@ Results (unit tests under `archiveHeader` › `undo and redo` in
 - Undo on the sample has no button without signing in; the e2e test
   and the tutorial use the keyboard shortcut (`Ctrl+/`, with a header
   selected).
+- **Review: archiving right after undoing an archive could lose a
+  header.** Undo pushes the archive file through live sync; the archive
+  action uploaded it without looking at that sync, and syncs did not
+  know about the archive action. With the undo's upload slow, the
+  archive file with the new header went through first and was then
+  overwritten by the undo's upload: the header was on neither server
+  file. Reproduced in a unit test with uploads answered out of order.
+  When the undo's upload had arrived but was not answered yet, the
+  archive action refused with "…was changed elsewhere". Fixed by
+  step 1: the archive action waits for the running sync and is itself
+  a sync of the archive file.
+- **Review: step 6 kept `lastSyncAt` of the refresh.** See step 6; the
+  test edits the archive file during the upload and expects the
+  conflict dialog, without setting `lastSyncAt` by hand.
+- **Review: the archive tests depended on their order.** Debounced
+  syncs and saves and the queue of archive actions are kept per path
+  for the whole test file, so every test uses paths of its own, and the
+  store starts with a history of its own state (`newHistory`).
 - The in-memory back-end of the archive tests now sets the modification
   time on every write, like the one of the undo tests.
 
@@ -308,8 +342,23 @@ Decided by test (`emacs --batch -Q`, Emacs 31.1, Org of Emacs 31.1;
   the same semantics as in `doSync`.
 - Between the check and the write of the archive file, another client
   can still change it (no conditional write on any back-end).
-- Only the last archive action can be undone: refreshing the archive
-  file for the next one resets the history.
+- Archiving in a file on a back-end starts the undo history again (the
+  archive file is loaded or created): only the last archive action can
+  be undone, and no edit before it. Not when the archive file had
+  unsynced changes, which are pushed instead of loading it. In the
+  sample, the archive file is created once, so every archive action
+  there can be undone.
+- When the header leaves its file during the upload (deleted or
+  refiled), the pushed archive file is loaded, which resets the
+  history. After a refile, the header is then in the refile target and
+  in the archive file.
+- A sync started with the sync button (`forceAction: 'manual'`) is not
+  deferred by `doSync`, also not during an archive action, and it marks
+  the archive file as no longer loading when it ends; step 6 covers what
+  it pulls.
+- The archive action waits for a running sync of the archive file by
+  checking every 250 ms, as `doSync` re-queues itself through its
+  debounced sync.
 - Undo and redo of an archive push the two files in parallel. If the
   push of one file fails or runs into a conflict while the other goes
   through, the header can be missing from both remote files until the
