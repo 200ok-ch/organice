@@ -41,6 +41,52 @@ test.describe('Header actions', () => {
     await expect(page.getByTestId('titleLineInput')).toHaveCount(0);
   });
 
+  // The sample keeps its archive file in memory. Archiving into a real
+  // archive file is tested in e2e/tests/authenticated/archive.spec.js.
+  test('long-pressing refile archives the header and its subtree', async ({ page, sample }) => {
+    // Open the header first, so that only the drawer moves when selecting it
+    await sample.expand('Tap on any header to open it');
+    await sample.select('Tap on any header to open it');
+    await expect(sample.header('This is a subheader too!')).toBeVisible();
+
+    // The click catcher overlays the icon, so press that
+    const refile = page
+      .locator('.header-action-drawer__ff-click-catcher-container', {
+        has: page.getByTestId('org-refile'),
+      })
+      .locator('.header-action-drawer__ff-click-catcher');
+    // hover() waits until the icon stops moving: if it moved away from under
+    // the pointer, mouseleave would cancel the long-press
+    // Wait until the drawer has opened: hover() only waits for two frames
+    // without movement, which the drawer's spring animation can pause for
+    let box = null;
+    await expect
+      .poll(async () => {
+        const previous = box;
+        box = JSON.stringify(await refile.boundingBox());
+        return box === previous;
+      })
+      .toBe(true);
+    await refile.hover();
+    await page.mouse.down();
+    // The header is archived after 600ms while the icon is still held
+    await expect(sample.header('Tap on any header to open it')).toHaveCount(0);
+    await page.mouse.up();
+
+    await expect(sample.header('This is a subheader')).toHaveCount(0);
+    await expect(sample.header('Actions')).toBeVisible();
+    await expect(page.locator('.agenda__title', { hasText: 'Refile' })).toHaveCount(0);
+  });
+
+  test('tapping refile opens the refile dialog', async ({ page, sample }) => {
+    await sample.select('Tables');
+
+    await sample.action('org-refile');
+
+    await expect(page.locator('.agenda__title', { hasText: 'Refile' })).toBeVisible();
+    await expect(sample.header('Tables')).toBeVisible();
+  });
+
   test('add a note adds a time-stamped note to the header', async ({ page, sample }) => {
     const header = await sample.select('Tables');
     await sample.actionByTitle('Add a note');
