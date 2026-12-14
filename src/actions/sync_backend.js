@@ -35,7 +35,9 @@ import {
   STATIC_FILE_PREFIX,
 } from '../lib/org_utils';
 
-import { addSeconds } from 'date-fns';
+import { addSeconds, isAfter, parseISO } from 'date-fns';
+import { exportOrg } from '../lib/export_org';
+import { saveSyncedFile } from '../util/file_persister';
 
 import _ from 'lodash';
 
@@ -288,32 +290,64 @@ export const createFile = (path, content) => {
   };
 };
 
-// Archive files being loaded or created, by path, so that archiving
-// twice in a row loads the archive file once.
-const archiveFilesBeingLoaded = {};
+// The archiving into each archive file that is in progress, by path.
+// Archiving into the same file runs one after the other.
+const archivingInProgress = {};
 
-// Loads the archive file `archivePath` of `sourcePath` without opening
-// it: the unsynced local copy, else the remote file. Creates it on the
-// sync back-end only when the back-end says that it does not exist (it
-// rejects without an error), so an existing archive file is never
-// overwritten. Rejects with a message for the user otherwise.
-//
-// The archive file of a static file such as the sample only lives in
-// memory, like the static file itself.
-const loadArchiveFile = (sourcePath, archivePath) => (dispatch, getState) => {
-  const isLoaded = () => getState().org.present.hasIn(['files', archivePath, 'headers']);
-  if (isLoaded()) {
-    return Promise.resolve();
-  }
-  if (sourcePath.startsWith(STATIC_FILE_PREFIX)) {
-    dispatch(addNewFile(archivePath, archiveFilePreamble(sourcePath)));
-    return Promise.resolve();
-  }
-  if (archiveFilesBeingLoaded[archivePath]) {
-    return archiveFilesBeingLoaded[archivePath];
-  }
+const exportFile = (state, path) =>
+  exportOrg({
+    headers: state.org.present.getIn(['files', path, 'headers']),
+    linesBeforeHeadings: state.org.present.getIn(['files', path, 'linesBeforeHeadings']),
+    dontIndent: state.base.get('shouldNotIndentOnExport'),
+  });
 
+// Pushes the unsynced changes of the loaded file `path`, unless the
+// remote file changed since the last sync: that needs a decision of the
+// user, who has to open and sync it. Rejects with a message for the user.
+const pushFile = (path) => (dispatch, getState) => {
   const client = getState().syncBackend.get('client');
+  const syncFirst = `Open ${path} and sync it.`;
+  return client.getFileContentsAndMetadata(path).then(
+    ({ lastModifiedAt }) => {
+      const lastSyncAt = getState().org.present.getIn(['files', path, 'lastSyncAt']);
+      if (!lastSyncAt || !isAfter(lastSyncAt, parseISO(lastModifiedAt))) {
+        return Promise.reject(
+          `${path} has unsynced changes and was changed elsewhere. ${syncFirst}`
+        );
+      }
+      const contents = exportFile(getState(), path);
+      return client.updateFile(path, contents).then(
+        () => {
+          dispatch(setLastSyncAt(addSeconds(new Date(), 5), path));
+          if (exportFile(getState(), path) === contents) {
+            dispatch(setDirty(false, path));
+          }
+          saveSyncedFile(getState(), path);
+        },
+        (error) => Promise.reject(`Could not push ${path}: ${error}. ${syncFirst}`)
+      );
+    },
+    (error) =>
+      Promise.reject(
+        error === undefined
+          ? `${path} has unsynced changes and is gone from the server. ${syncFirst}`
+          : fileErrorMessage('load', path, error)
+      )
+  );
+};
+
+// Brings the archive file `archivePath` of `sourcePath` up to date with
+// the sync back-end without opening it, so that archiving never works on
+// an outdated copy: unsynced changes are pushed first, else the remote
+// file is loaded. The file is created on the back-end only when the
+// back-end says that it does not exist (it rejects without an error),
+// so an existing archive file is never overwritten. Rejects with a
+// message for the user otherwise.
+const refreshArchiveFile = (sourcePath, archivePath) => (dispatch, getState) => {
+  const client = getState().syncBackend.get('client');
+  const isLoaded = () => getState().org.present.hasIn(['files', archivePath, 'headers']);
+  const isDirty = () => !!getState().org.present.getIn(['files', archivePath, 'isDirty']);
+
   const createArchiveFile = () => {
     const contents = archiveFilePreamble(sourcePath);
     return client.createFile(archivePath, contents).then(
@@ -325,12 +359,11 @@ const loadArchiveFile = (sourcePath, archivePath) => (dispatch, getState) => {
     );
   };
 
-  const loading = restoreUnsyncedLocalCopy(archivePath)(dispatch, getState)
-    .then(() => (isLoaded() ? null : client.getFileContents(archivePath)))
-    .then(
+  const loadRemoteArchiveFile = () =>
+    client.getFileContents(archivePath).then(
       (contents) => {
-        if (contents === null || isLoaded()) {
-          return;
+        if (isDirty()) {
+          return Promise.reject(`${archivePath} was changed meanwhile. Try again.`);
         }
         dispatch(pushBackup(archivePath, contents));
         dispatch(parseFile(archivePath, contents));
@@ -341,44 +374,102 @@ const loadArchiveFile = (sourcePath, archivePath) => (dispatch, getState) => {
         error === undefined
           ? createArchiveFile()
           : Promise.reject(fileErrorMessage('load', archivePath, error))
-    )
-    .finally(() => {
-      delete archiveFilesBeingLoaded[archivePath];
-    });
-  archiveFilesBeingLoaded[archivePath] = loading;
-  return loading;
+    );
+
+  return restoreUnsyncedLocalCopy(archivePath)(dispatch, getState).then(() =>
+    isLoaded() && isDirty() ? dispatch(pushFile(archivePath)) : loadRemoteArchiveFile()
+  );
+};
+
+// Pushes the archive file, and the source file only once the archive
+// file is on the server: the header must not leave the remote source
+// file before it is in the remote archive file. A file that could not be
+// pushed stays unsynced; it is pushed with the next sync (when organice
+// becomes visible or online again, or with the sync button).
+const pushArchivedFiles = (path, archivePath) => (dispatch) =>
+  dispatch(pushFile(archivePath)).then(
+    () =>
+      dispatch(pushFile(path)).then(
+        () => dispatch(setDisappearingLoadingMessage(`Archived to ${archivePath}`, 2000)),
+        (message) =>
+          dispatch(setDisappearingLoadingMessage(`Archived to ${archivePath}. ${message}`, 8000))
+      ),
+    (message) =>
+      dispatch(
+        setDisappearingLoadingMessage(
+          `Archived here, but not yet on the server: ${message} ` +
+            `Until then, ${path} keeps the header on the server.`,
+          8000
+        )
+      )
+  );
+
+const archive = (path, headerId, archivePath) => (dispatch, getState) => {
+  const headers = getState().org.present.getIn(['files', path, 'headers']);
+  if (!headers || indexOfHeaderWithId(headers, headerId) === -1) {
+    dispatch(
+      setDisappearingLoadingMessage('Not archived: the header changed in the meantime.', 5000)
+    );
+    return false;
+  }
+  dispatch(archiveSubtree(path, headerId, archivePath, new Date()));
+  // Undo syncs only the opened file, and the history before the
+  // archive file was loaded doesn't have it. Undo is not offered.
+  dispatch(ActionCreators.clearHistory());
+  return true;
 };
 
 // Like Emacs `org-archive-subtree-default` with the default archive
 // location: moves the subtree of `headerId` to the end of
-// `<path>_archive`. If that file can be neither loaded nor created, the
-// header stays where it is. Resolves with whether it was archived.
+// `<path>_archive`, then pushes both files. Only while online, and only
+// into the current version of the archive file on the sync back-end;
+// otherwise the header stays where it is. Resolves with whether it was
+// archived.
+//
+// The archive file of a static file such as the sample only lives in
+// memory, like the static file itself.
 export const archiveHeader = (path, headerId) => (dispatch, getState) => {
   const archivePath = archivePathFor(path);
-  dispatch(setLoadingMessage(`Archiving to ${archivePath} ...`));
-  return loadArchiveFile(path, archivePath)(dispatch, getState).then(
-    () => {
-      const headers = getState().org.present.getIn(['files', path, 'headers']);
-      if (!headers || indexOfHeaderWithId(headers, headerId) === -1) {
-        dispatch(
-          setDisappearingLoadingMessage('Not archived: the header changed in the meantime.', 5000)
-        );
+
+  if (path.startsWith(STATIC_FILE_PREFIX)) {
+    if (!getState().org.present.hasIn(['files', archivePath, 'headers'])) {
+      dispatch(addNewFile(archivePath, archiveFilePreamble(path)));
+    }
+    const archived = dispatch(archive(path, headerId, archivePath));
+    if (archived) {
+      dispatch(setDisappearingLoadingMessage('Archived', 2000));
+    }
+    return Promise.resolve(archived);
+  }
+
+  const run = () => {
+    if (!getState().base.get('online')) {
+      dispatch(setDisappearingLoadingMessage('Not archived. Archiving needs a connection.', 5000));
+      return Promise.resolve(false);
+    }
+    dispatch(setLoadingMessage(`Archiving to ${archivePath} ...`));
+    return dispatch(refreshArchiveFile(path, archivePath)).then(
+      () => {
+        if (!dispatch(archive(path, headerId, archivePath))) {
+          return false;
+        }
+        return dispatch(pushArchivedFiles(path, archivePath)).then(() => true);
+      },
+      (message) => {
+        console.error(`Archiving to ${archivePath} failed: ${message}`);
+        dispatch(setDisappearingLoadingMessage(`Not archived. ${message}`, 5000));
         return false;
       }
-      dispatch(archiveSubtree(path, headerId, archivePath, new Date()));
-      // Undo syncs only the opened file, and the history before the
-      // archive file was loaded doesn't have it. Undo is not offered.
-      dispatch(ActionCreators.clearHistory());
-      const isStatic = path.startsWith(STATIC_FILE_PREFIX);
-      dispatch(
-        setDisappearingLoadingMessage(isStatic ? 'Archived' : `Archived to ${archivePath}`, 2000)
-      );
-      return true;
-    },
-    (message) => {
-      console.error(`Archiving to ${archivePath} failed: ${message}`);
-      dispatch(setDisappearingLoadingMessage(`Not archived. ${message}`, 5000));
-      return false;
+    );
+  };
+
+  const previous = archivingInProgress[archivePath] || Promise.resolve();
+  const archiving = previous.then(run);
+  archivingInProgress[archivePath] = archiving;
+  archiving.finally(() => {
+    if (archivingInProgress[archivePath] === archiving) {
+      delete archivingInProgress[archivePath];
     }
-  );
+  });
+  return archiving;
 };

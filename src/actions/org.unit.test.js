@@ -68,6 +68,38 @@ describe('org actions', () => {
     });
   });
 
+  describe('sync while the file is loading', () => {
+    afterEach(() => jest.useRealTimers());
+
+    it('forces the push of that file only, not of other unsynced files', async () => {
+      jest.useFakeTimers();
+      const client = { getFileContentsAndMetadata: jest.fn(() => new Promise(() => {})) };
+      const state = {
+        base: Map({ online: true, isLoading: Set(['/loading.org']) }),
+        syncBackend: Map({ client }),
+        org: {
+          present: Map({
+            path: '/loading.org',
+            files: Map({
+              '/loading.org': Map({ isDirty: true }),
+              '/stale.org': Map({ isDirty: true }),
+            }),
+          }),
+        },
+      };
+      const dispatch = (action) => {
+        if (typeof action === 'function') {
+          action(dispatch, () => state);
+        }
+      };
+
+      dispatch(sync({ path: '/loading.org' }));
+      await flushPromises();
+
+      expect(client.getFileContentsAndMetadata).not.toHaveBeenCalledWith('/stale.org');
+    });
+  });
+
   describe('editing while a push is in progress', () => {
     afterEach(() => {
       jest.useRealTimers();
@@ -491,17 +523,59 @@ describe('org actions', () => {
   describe('archiveHeader', () => {
     const path = '/todo.org';
     const archivePath = '/todo.org_archive';
+    const lastSyncAt = new Date('2026-06-01T00:00:00.000Z');
+    const beforeLastSync = '2026-01-01T00:00:00.000Z';
+    const afterLastSync = '2026-07-01T00:00:00.000Z';
 
-    const createStoreWith = ({ client = {}, files = {}, openPath = path }) => {
+    // An in-memory sync back-end. `modifiedAt` is the time of the last
+    // remote change of each file.
+    const createBackend = (remote, { modifiedAt = {}, failUpdateOf = null } = {}) => {
+      const missing = (filePath) => !(filePath in remote);
+      return {
+        remote,
+        getFileContents: jest.fn((filePath) =>
+          missing(filePath) ? Promise.reject(undefined) : Promise.resolve(remote[filePath])
+        ),
+        getFileContentsAndMetadata: jest.fn((filePath) =>
+          missing(filePath)
+            ? Promise.reject(undefined)
+            : Promise.resolve({
+                contents: remote[filePath],
+                lastModifiedAt: modifiedAt[filePath] || beforeLastSync,
+              })
+        ),
+        updateFile: jest.fn((filePath, contents) => {
+          if (filePath === failUpdateOf) {
+            return Promise.reject(new Error('Insufficient Storage'));
+          }
+          remote[filePath] = contents;
+          return Promise.resolve();
+        }),
+        createFile: jest.fn((filePath, contents) => {
+          remote[filePath] = contents;
+          return Promise.resolve();
+        }),
+      };
+    };
+
+    // `files` are the loaded files: their contents, or `{ contents, isDirty }`.
+    const createStoreWith = ({ client = createBackend({}), files = {}, online = true }) => {
       const state = readInitialState();
-      state.base = state.base.set('online', true);
+      state.base = state.base.set('online', online);
       state.syncBackend = state.syncBackend.set('isAuthenticated', true).set('client', client);
-      state.org.present = state.org.present
-        .set('path', openPath)
-        .set(
-          'files',
-          Map(Object.entries(files).map(([filePath, contents]) => [filePath, parseOrg(contents)]))
-        );
+      state.org.present = state.org.present.set('path', path).set(
+        'files',
+        Map(
+          Object.entries(files).map(([filePath, file]) => {
+            const { contents, isDirty = false } =
+              typeof file === 'string' ? { contents: file } : file;
+            return [
+              filePath,
+              parseOrg(contents).set('isDirty', isDirty).set('lastSyncAt', lastSyncAt),
+            ];
+          })
+        )
+      );
       return createStore(rootReducer, state, applyMiddleware(thunk));
     };
 
@@ -517,16 +591,19 @@ describe('org actions', () => {
         .org.present.getIn(['files', filePath, 'headers'])
         .find((header) => header.getIn(['titleLine', 'rawTitle']) === title)
         .get('id');
+    const isDirty = (store, filePath) =>
+      store.getState().org.present.getIn(['files', filePath, 'isDirty']);
     const loadingMessage = (store) => store.getState().base.get('loadingMessage');
+    const pushedPaths = (client) => client.updateFile.mock.calls.map(([filePath]) => filePath);
 
     beforeEach(() => jest.spyOn(console, 'error').mockImplementation(() => {}));
-    afterEach(() => {
-      jest.useRealTimers();
-      jest.restoreAllMocks();
-    });
+    afterEach(() => jest.restoreAllMocks());
 
-    it('archives into a loaded archive file without asking the sync back-end', async () => {
-      const client = { getFileContents: jest.fn(), createFile: jest.fn() };
+    it('archives into the remote archive file, not into an outdated local copy', async () => {
+      const client = createBackend(
+        { [path]: '* A\n* B\n', [archivePath]: '* Old\n* Archived in Emacs\n' },
+        { modifiedAt: { [archivePath]: afterLastSync } }
+      );
       const store = createStoreWith({
         client,
         files: { [path]: '* A\n* B\n', [archivePath]: '* Old\n' },
@@ -535,15 +612,104 @@ describe('org actions', () => {
       const archived = await store.dispatch(archiveHeader(path, headerId(store, 'A')));
 
       expect(archived).toBe(true);
-      expect(titlesIn(store, path)).toEqual(['B']);
-      expect(titlesIn(store, archivePath)).toEqual(['Old', 'A']);
-      expect(client.getFileContents).not.toHaveBeenCalled();
-      expect(client.createFile).not.toHaveBeenCalled();
+      expect(titlesIn(store, archivePath)).toEqual(['Old', 'Archived in Emacs', 'A']);
+      expect(client.remote[archivePath]).toMatch(/^\* Old\n\* Archived in Emacs\n\n\* A\n/);
+      expect(client.remote[path]).toEqual('* B\n');
       expect(loadingMessage(store)).toEqual(`Archived to ${archivePath}`);
     });
 
+    it('pushes the archive file before the source file', async () => {
+      const client = createBackend({ [path]: '* A\n* B\n', [archivePath]: '* Old\n' });
+      const store = createStoreWith({ client, files: { [path]: '* A\n* B\n' } });
+
+      await store.dispatch(archiveHeader(path, headerId(store, 'A')));
+
+      expect(pushedPaths(client)).toEqual([archivePath, path]);
+      expect(isDirty(store, path)).toBe(false);
+      expect(isDirty(store, archivePath)).toBe(false);
+    });
+
+    it('pushes the unsynced changes of the archive file first', async () => {
+      const client = createBackend({ [path]: '* A\n* B\n', [archivePath]: '* Old\n' });
+      const store = createStoreWith({
+        client,
+        files: { [path]: '* A\n* B\n', [archivePath]: { contents: '* Edited\n', isDirty: true } },
+      });
+
+      const archived = await store.dispatch(archiveHeader(path, headerId(store, 'A')));
+
+      expect(archived).toBe(true);
+      expect(pushedPaths(client)).toEqual([archivePath, archivePath, path]);
+      expect(client.updateFile.mock.calls[0][1]).toEqual('* Edited\n');
+      expect(client.remote[archivePath]).toMatch(/^\* Edited\n\n\* A\n/);
+    });
+
+    it('does not archive when the archive file has unsynced changes and changed remotely', async () => {
+      const client = createBackend(
+        { [path]: '* A\n* B\n', [archivePath]: '* Archived in Emacs\n' },
+        { modifiedAt: { [archivePath]: afterLastSync } }
+      );
+      const store = createStoreWith({
+        client,
+        files: { [path]: '* A\n* B\n', [archivePath]: { contents: '* Edited\n', isDirty: true } },
+      });
+
+      const archived = await store.dispatch(archiveHeader(path, headerId(store, 'A')));
+
+      expect(archived).toBe(false);
+      expect(client.updateFile).not.toHaveBeenCalled();
+      expect(titlesIn(store, path)).toEqual(['A', 'B']);
+      expect(titlesIn(store, archivePath)).toEqual(['Edited']);
+      expect(loadingMessage(store)).toEqual(
+        `Not archived. ${archivePath} has unsynced changes and was changed elsewhere. ` +
+          `Open ${archivePath} and sync it.`
+      );
+    });
+
+    it('does not archive while offline, also with a local copy of the archive file', async () => {
+      const client = createBackend({ [path]: '* A\n* B\n', [archivePath]: '* Old\n' });
+      const store = createStoreWith({
+        client,
+        online: false,
+        files: { [path]: '* A\n* B\n', [archivePath]: '* Old\n' },
+      });
+
+      const archived = await store.dispatch(archiveHeader(path, headerId(store, 'A')));
+
+      expect(archived).toBe(false);
+      expect(client.getFileContents).not.toHaveBeenCalled();
+      expect(client.updateFile).not.toHaveBeenCalled();
+      expect(titlesIn(store, path)).toEqual(['A', 'B']);
+      expect(titlesIn(store, archivePath)).toEqual(['Old']);
+      expect(loadingMessage(store)).toEqual('Not archived. Archiving needs a connection.');
+    });
+
+    it('keeps the source file on the server when the archive file cannot be pushed', async () => {
+      const client = createBackend(
+        { [path]: '* A\n* B\n', [archivePath]: '* Old\n' },
+        { failUpdateOf: archivePath }
+      );
+      const store = createStoreWith({ client, files: { [path]: '* A\n* B\n' } });
+
+      const archived = await store.dispatch(archiveHeader(path, headerId(store, 'A')));
+
+      expect(archived).toBe(true);
+      expect(pushedPaths(client)).toEqual([archivePath]);
+      expect(client.remote[path]).toEqual('* A\n* B\n');
+      expect(titlesIn(store, path)).toEqual(['B']);
+      expect(titlesIn(store, archivePath)).toEqual(['Old', 'A']);
+      expect(isDirty(store, path)).toBe(true);
+      expect(isDirty(store, archivePath)).toBe(true);
+      expect(loadingMessage(store)).toEqual(
+        `Archived here, but not yet on the server: Could not push ${archivePath}: ` +
+          `Error: Insufficient Storage. Open ${archivePath} and sync it. ` +
+          `Until then, ${path} keeps the header on the server.`
+      );
+    });
+
     it('does not offer to undo archiving', async () => {
-      const store = createStoreWith({ files: { [path]: '* A\n* B\n', [archivePath]: '' } });
+      const client = createBackend({ [path]: '* A\n* B\n', [archivePath]: '' });
+      const store = createStoreWith({ client, files: { [path]: '* A\n* B\n' } });
       // The first undoable action only starts the history.
       store.dispatch(updateHeaderTitle(headerId(store, 'B'), 'C'));
       store.dispatch(updateHeaderTitle(headerId(store, 'C'), 'D'));
@@ -555,28 +721,20 @@ describe('org actions', () => {
     });
 
     it('loads an archive file that exists, without opening it', async () => {
-      const client = {
-        getFileContents: jest.fn(() => Promise.resolve('* Old\n')),
-        createFile: jest.fn(),
-      };
+      const client = createBackend({ [path]: '* A\n* B\n', [archivePath]: '* Old\n' });
       const store = createStoreWith({ client, files: { [path]: '* A\n* B\n' } });
 
       const archived = await store.dispatch(archiveHeader(path, headerId(store, 'A')));
 
       expect(archived).toBe(true);
-      expect(client.getFileContents).toHaveBeenCalledWith(archivePath);
-      expect(client.createFile).not.toHaveBeenCalled();
+      expect(client.createFile).not.toHaveBeenCalledWith(archivePath, expect.anything());
       expect(titlesIn(store, path)).toEqual(['B']);
       expect(titlesIn(store, archivePath)).toEqual(['Old', 'A']);
       expect(store.getState().org.present.get('path')).toEqual(path);
-      expect(store.getState().org.present.getIn(['files', archivePath, 'isDirty'])).toBe(true);
     });
 
     it('creates the archive file when the sync back-end says that it does not exist', async () => {
-      const client = {
-        getFileContents: jest.fn(() => Promise.reject(undefined)),
-        createFile: jest.fn(() => Promise.resolve()),
-      };
+      const client = createBackend({ [path]: '* A\n* B\n' });
       const store = createStoreWith({ client, files: { [path]: '* A\n* B\n' } });
 
       const archived = await store.dispatch(archiveHeader(path, headerId(store, 'A')));
@@ -585,16 +743,16 @@ describe('org actions', () => {
       expect(client.createFile).toHaveBeenCalledWith(archivePath, archiveFilePreamble(path));
       expect(titlesIn(store, path)).toEqual(['B']);
       expect(titlesIn(store, archivePath)).toEqual(['A']);
-      expect(
-        store.getState().org.present.getIn(['files', archivePath, 'linesBeforeHeadings']).toJS()
-      ).toEqual(['#    -*- mode: org -*-', '', '', `Archived entries from file ${path}`, '', '']);
+      expect(client.remote[archivePath]).toMatch(
+        new RegExp(
+          `^#    -\\*- mode: org -\\*-\n\n\nArchived entries from file ${path}\n\n\n\\* A\n`
+        )
+      );
     });
 
     it('leaves the header where it is when the archive file cannot be loaded', async () => {
-      const client = {
-        getFileContents: jest.fn(() => Promise.reject(new Error('Network Error'))),
-        createFile: jest.fn(() => Promise.resolve()),
-      };
+      const client = createBackend({ [path]: '* A\n* B\n' });
+      client.getFileContents.mockImplementation(() => Promise.reject(new Error('Network Error')));
       const store = createStoreWith({ client, files: { [path]: '* A\n* B\n' } });
 
       const archived = await store.dispatch(archiveHeader(path, headerId(store, 'A')));
@@ -603,17 +761,15 @@ describe('org actions', () => {
       expect(client.createFile).not.toHaveBeenCalled();
       expect(titlesIn(store, path)).toEqual(['A', 'B']);
       expect(store.getState().org.present.hasIn(['files', archivePath])).toBe(false);
-      expect(store.getState().org.present.getIn(['files', path, 'isDirty'])).toBeFalsy();
+      expect(isDirty(store, path)).toBe(false);
       expect(loadingMessage(store)).toEqual(
         `Not archived. Could not load ${archivePath}: Error: Network Error`
       );
     });
 
     it('leaves the header where it is when the archive file cannot be created', async () => {
-      const client = {
-        getFileContents: jest.fn(() => Promise.reject(undefined)),
-        createFile: jest.fn(() => Promise.reject(new Error('Forbidden'))),
-      };
+      const client = createBackend({ [path]: '* A\n* B\n' });
+      client.createFile.mockImplementation(() => Promise.reject(new Error('Forbidden')));
       const store = createStoreWith({ client, files: { [path]: '* A\n* B\n' } });
 
       const archived = await store.dispatch(archiveHeader(path, headerId(store, 'A')));
@@ -626,48 +782,35 @@ describe('org actions', () => {
       );
     });
 
-    it('loads the archive file once when archiving again while it loads', async () => {
-      let finishLoading;
-      const client = {
-        getFileContents: jest.fn(
-          () =>
-            new Promise((resolve) => {
-              finishLoading = resolve;
-            })
-        ),
-        createFile: jest.fn(),
-      };
+    it('archives one header after the other when archiving again meanwhile', async () => {
+      const client = createBackend({ [path]: '* A\n* B\n* C\n', [archivePath]: '* Old\n' });
       const store = createStoreWith({ client, files: { [path]: '* A\n* B\n* C\n' } });
 
       const first = store.dispatch(archiveHeader(path, headerId(store, 'A')));
       const second = store.dispatch(archiveHeader(path, headerId(store, 'B')));
-      await flushPromises();
-      finishLoading('* Old\n');
 
       expect(await Promise.all([first, second])).toEqual([true, true]);
-      expect(client.getFileContents).toHaveBeenCalledTimes(1);
       expect(titlesIn(store, path)).toEqual(['C']);
       expect(titlesIn(store, archivePath)).toEqual(['Old', 'A', 'B']);
+      expect(client.remote[path]).toEqual('* C\n');
+      expect(client.remote[archivePath]).toMatch(/^\* Old\n\n\* A\n[^]*\n\n\* B\n/);
     });
 
     it('does nothing when the header is gone once the archive file is loaded', async () => {
-      const store = createStoreWith({ files: { [path]: '* A\n', [archivePath]: '' } });
+      const client = createBackend({ [path]: '* A\n', [archivePath]: '' });
+      const store = createStoreWith({ client, files: { [path]: '* A\n' } });
 
       const archived = await store.dispatch(archiveHeader(path, 'gone'));
 
       expect(archived).toBe(false);
       expect(titlesIn(store, path)).toEqual(['A']);
-      expect(titlesIn(store, archivePath)).toEqual([]);
+      expect(client.updateFile).not.toHaveBeenCalled();
     });
 
     it('archives a static file into an archive file in memory', async () => {
       const samplePath = STATIC_FILE_PREFIX + 'sample';
-      const client = { getFileContents: jest.fn(), createFile: jest.fn() };
-      const store = createStoreWith({
-        client,
-        files: { [samplePath]: '* A\n* B\n' },
-        openPath: samplePath,
-      });
+      const client = createBackend({});
+      const store = createStoreWith({ client, files: { [samplePath]: '* A\n* B\n' } });
 
       const archived = await store.dispatch(
         archiveHeader(samplePath, headerId(store, 'A', samplePath))
