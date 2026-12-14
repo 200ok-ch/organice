@@ -102,8 +102,10 @@ plain action creator `archiveSubtree`):
    store its local copy. The source file is dirty and syncs like after
    any edit.
 6. The header is only moved into the archive file that the pushed text
-   was computed from (the same object in the store). If the store has
-   another one by then (a sync pulled it, or it was edited), the header
+   was computed from (the same `headers` and `linesBeforeHeadings`
+   objects in the store). If the store has other contents by then (a
+   sync pulled it, it was edited, or undo went back to an older
+   version), the header
    stays in the source file, the archive file keeps its `lastSyncAt`, so
    that its next sync sees the pushed version as a change on the server,
    and a message says that the header is in both files.
@@ -160,6 +162,31 @@ To verify, not assumed:
   without it, nothing is pushed.
 - The guard of step 6 still holds when the user undoes an edit during
   the upload.
+
+Results (unit tests under `archiveHeader` › `undo and redo` in
+`src/actions/org.unit.test.js`, e2e in `archive.spec.js` and
+`header-actions.spec.js`):
+
+- All points above hold with the history of the undo branch, without
+  changes to it. `past` after archiving has one entry; its archive file
+  has the same `headers` as the one the pushed text was computed from
+  (not the same file object: the refresh sets `lastSyncAt` and
+  `isDirty` after the parse, which are not history steps).
+- **The guard of step 6 compared the file object.** Undo of an edit
+  during the upload restores the state right after the refresh, and the
+  history then sets the current sync bookkeeping on it, so the archive
+  file is a new object with the same contents. The guard took it for a
+  changed file and left the header in both files. It now compares
+  `headers` and `linesBeforeHeadings`; a pulled or edited archive file
+  still has other objects there.
+- On the sample, the archive file is created once (`ADD_NEW_FILE`) and
+  not loaded again, so every archive action there can be undone; in
+  files on a back-end only the last one. The tutorial says so.
+- Undo on the sample has no button without signing in; the e2e test
+  and the tutorial use the keyboard shortcut (`Ctrl+/`, with a header
+  selected).
+- The in-memory back-end of the archive tests now sets the modification
+  time on every write, like the one of the undo tests.
 
 ### Rebase onto the undo branch
 
