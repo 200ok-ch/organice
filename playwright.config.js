@@ -1,6 +1,21 @@
-/* global process */
+/* global process, __dirname */
 
+import { createHash } from 'crypto';
 import { defineConfig, devices } from '@playwright/test';
+
+// Each checkout gets its own port, derived from its absolute path, so that
+// worktrees running e2e tests side by side don't attach to each other's dev
+// server. The value is deterministic because Playwright loads this config in
+// the runner and again in every worker. E2E_PORT overrides it, e.g. for the
+// rare case of two checkouts hashing to the same port.
+const derivedPort = 3100 + (createHash('sha256').update(__dirname).digest().readUInt32BE(0) % 900);
+const port = Number(process.env.E2E_PORT) || derivedPort;
+const baseURL = `http://localhost:${port}`;
+
+// Locally only Chromium runs; the full browser matrix runs in CI, or locally
+// on request with E2E_ALL=1.
+const allBrowsers = !!process.env.CI || process.env.E2E_ALL === '1';
+const LOCAL_PROJECTS = ['chromium', 'chromium-authenticated'];
 
 export default defineConfig({
   testDir: './e2e',
@@ -16,11 +31,16 @@ export default defineConfig({
 
   // Worker count configuration
   // CI: 4 matches the vCPUs of GitHub-hosted runners
-  // Local: undefined lets Playwright use all available CPU cores
-  workers: process.env.CI ? 4 : undefined,
+  // Local: a fixed low cap keeps the machine usable while the tests run
+  workers: process.env.CI ? 4 : 2,
 
   // Per-test timeout (60 seconds for WebDAV sync and file loading)
   timeout: 60 * 1000,
+
+  // Locally, end the whole run after about three times its normal duration
+  // (5 minutes for the default run, 30 minutes for all browsers) so that a
+  // runaway run can't load the machine for hours. CI has its own job timeout.
+  globalTimeout: process.env.CI ? 0 : (allBrowsers ? 30 : 5) * 60 * 1000,
 
   // Reporter to use (HTML for local, JUnit for CI)
   reporter: process.env.CI
@@ -30,7 +50,7 @@ export default defineConfig({
   // Shared settings for all tests
   use: {
     // Base URL to use in actions like `await page.goto('/')`
-    baseURL: 'http://localhost:3000',
+    baseURL,
 
     // Collect trace when retrying the failed test
     trace: 'on-first-retry',
@@ -80,13 +100,17 @@ export default defineConfig({
       testMatch: '**/e2e/tests/authenticated/**/*.spec.js',
       use: { ...devices['Desktop Chrome'] },
     },
-  ],
+  ].filter((project) => allBrowsers || LOCAL_PROJECTS.includes(project.name)),
 
-  // Run your local dev server before starting the tests
+  // Run your local dev server before starting the tests.
+  // Never reuse a running server: a run only talks to the server it started
+  // from this checkout. A second run in the same checkout finds the port taken
+  // and is refused.
   webServer: {
     command: 'yarn start',
-    url: 'http://localhost:3000',
-    reuseExistingServer: !process.env.CI,
+    url: baseURL,
+    env: { PORT: String(port) },
+    reuseExistingServer: false,
     timeout: 120 * 1000,
     stdout: 'pipe',
     stderr: 'pipe',

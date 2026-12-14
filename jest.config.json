@@ -60,5 +60,7 @@
     "jest-watch-typeahead/filename",
     "jest-watch-typeahead/testname"
   ],
-  "resetMocks": true
+  "resetMocks": true,
+  "maxWorkers": 2,
+  "workerIdleMemoryLimit": "1GB"
 }
