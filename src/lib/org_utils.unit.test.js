@@ -22,6 +22,7 @@ import {
   extractAllOrgProperties,
   computeAllPropertyNames,
   computeAllPropertyValuesFor,
+  headerWithCustomId,
   headerWithPath,
   getTable,
   getSelectedTable,
@@ -311,5 +312,38 @@ describe('Table Functions', () => {
     };
     const actualTableCell = getTableCell(testCellArguments, testStore.getState());
     expect(actualTableCell.equals(testTableCell)).toBeTruthy();
+  });
+});
+
+describe('headerWithCustomId', () => {
+  const sampleOrg = [
+    '* First header',
+    '** Nested target header',
+    ':PROPERTIES:',
+    ':CUSTOM_ID: demo_link',
+    ':END:',
+    '* Lowercase property header',
+    ':PROPERTIES:',
+    ':custom_id: lower_id',
+    ':END:',
+  ].join('\n');
+  const headers = parseOrg(sampleOrg).get('headers');
+
+  test('finds header matching CUSTOM_ID', () => {
+    const match = headerWithCustomId(headers, 'demo_link');
+    expect(match).not.toBeNull();
+    expect(match.getIn(['titleLine', 'rawTitle'])).toEqual('Nested target header');
+  });
+
+  test('matches custom_id property name case-insensitively', () => {
+    const match = headerWithCustomId(headers, 'lower_id');
+    expect(match).not.toBeNull();
+    expect(match.getIn(['titleLine', 'rawTitle'])).toEqual('Lowercase property header');
+  });
+
+  test('returns null when CUSTOM_ID is not found or empty', () => {
+    expect(headerWithCustomId(headers, 'missing_id')).toBeNull();
+    expect(headerWithCustomId(headers, '')).toBeNull();
+    expect(headerWithCustomId(null, 'demo_link')).toBeNull();
   });
 });

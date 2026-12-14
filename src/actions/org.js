@@ -11,7 +11,7 @@ import {
 } from './base';
 import { exportOrg } from '../lib/export_org';
 import substituteTemplateVariables from '../lib/capture_template_substitution';
-import { headerWithPath, STATIC_FILE_PREFIX } from '../lib/org_utils';
+import { headerWithCustomId, headerWithPath, STATIC_FILE_PREFIX } from '../lib/org_utils';
 
 import sampleCaptureTemplates from '../lib/sample_capture_templates';
 
@@ -298,6 +298,17 @@ export const selectHeaderWithRawTitle = (path, rawTitle) => (dispatch, getState)
     dispatch(selectHeaderAndOpenParents(path, header.get('id')));
   } else {
     dispatch(setPath(path));
+  }
+};
+
+export const selectHeaderWithCustomId = (customId) => (dispatch, getState) => {
+  const path = getState().org.present.get('path');
+  const headers = getState().org.present.getIn(['files', path, 'headers']);
+  const header = headerWithCustomId(headers, customId);
+  if (header) {
+    const headerId = header.get('id');
+    dispatch({ type: 'OPEN_PARENTS_OF_HEADER', headerId });
+    setTimeout(() => dispatch(selectHeader(headerId)), 0);
   }
 };
 
