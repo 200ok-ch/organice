@@ -55,10 +55,10 @@ test.describe('Header actions', () => {
         has: page.getByTestId('org-refile'),
       })
       .locator('.header-action-drawer__ff-click-catcher');
-    // hover() waits until the icon stops moving: if it moved away from under
-    // the pointer, mouseleave would cancel the long-press
     // Wait until the drawer has opened: hover() only waits for two frames
-    // without movement, which the drawer's spring animation can pause for
+    // without movement, which the drawer's spring animation can pause for.
+    // If the icon moved away from under the pointer, mouseleave would
+    // cancel the long-press.
     let box = null;
     await expect
       .poll(async () => {

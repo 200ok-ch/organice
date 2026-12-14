@@ -66,8 +66,18 @@ test.describe('Archiving', () => {
     const icon = refileIcon(page);
     // Keep the icon clear of the sticky header bar
     await icon.evaluate((element) => element.scrollIntoView({ block: 'center' }));
-    // hover() waits until the icon stops moving: if it moved away from under
-    // the pointer, mouseleave would cancel the long-press
+    // Wait until the drawer has opened: hover() only waits for two frames
+    // without movement, which the drawer's spring animation can pause for.
+    // If the icon moved away from under the pointer, mouseleave would
+    // cancel the long-press.
+    let box = null;
+    await expect
+      .poll(async () => {
+        const previous = box;
+        box = JSON.stringify(await icon.boundingBox());
+        return box === previous;
+      })
+      .toBe(true);
     await icon.hover();
     await page.mouse.down();
     // Archiving starts after 600ms while the icon is still held
