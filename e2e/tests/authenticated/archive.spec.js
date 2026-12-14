@@ -125,6 +125,28 @@ test.describe('Archiving', () => {
     await expect.poll(remoteFile('/todo.org')).toEqual('* Projects :work:\n* Keep me\n');
   });
 
+  test('leaves the header where it is when the archive file cannot be saved', async ({ page }) => {
+    webdavMock.addMockFile('/todo.org_archive', '* Archived before\n');
+    // Registered after the mock, so this route handles requests first
+    await page.route(/\/todo\.org_archive$/, (route) =>
+      route.request().method() === 'PUT'
+        ? route.fulfill({ status: 507, body: 'Insufficient Storage' })
+        : route.fallback()
+    );
+    await openTodoFileAndSelect(page, 'Write report');
+
+    await longPressRefile(page);
+
+    await expect(page.locator('.loading-indicator')).toContainText(
+      'Not archived. Could not save /todo.org_archive'
+    );
+    await expect(header(page, 'Write report')).toBeVisible();
+    // Nothing changed, so nothing is pushed later either
+    await page.waitForTimeout(1500);
+    expect(remoteFile('/todo.org')()).toEqual(TODO_FILE);
+    expect(remoteFile('/todo.org_archive')()).toEqual('* Archived before\n');
+  });
+
   test('tapping refile opens the refile dialog and archives nothing', async ({ page }) => {
     await openTodoFileAndSelect(page, 'Write report');
 
