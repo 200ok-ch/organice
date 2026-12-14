@@ -96,6 +96,7 @@ export default class HeaderActionDrawer extends PureComponent {
       hasActiveClock,
       onShareHeader,
       onRefileHeader,
+      onArchiveHeader,
       onAddNote,
       onDuplicateHeader,
     } = this.props;
@@ -200,8 +201,9 @@ export default class HeaderActionDrawer extends PureComponent {
           {this.iconWithFFClickCatcher({
             className: 'fas fa-file-export fa-lg',
             onClick: onRefileHeader,
+            onLongPress: onArchiveHeader,
             testId: 'org-refile',
-            title: 'Refile this header to another header',
+            title: 'Refile this header to another header (long-press to archive)',
           })}
           {this.iconWithFFClickCatcher({
             className: 'far fa-sticky-note fa-lg',

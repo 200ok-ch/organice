@@ -439,6 +439,17 @@ export const refileSubtree = (sourcePath, sourceHeaderId, targetPath, targetHead
   dirtying: true,
 });
 
+// Moves a subtree to the end of the loaded file `targetPath`. See
+// `archiveHeader` in `sync_backend.js`, which loads or creates that file.
+export const archiveSubtree = (sourcePath, sourceHeaderId, targetPath, archiveTime) => ({
+  type: 'ARCHIVE_SUBTREE',
+  sourcePath,
+  sourceHeaderId,
+  targetPath,
+  archiveTime,
+  dirtying: true,
+});
+
 export const addNote = (inputText, currentDate) => ({
   type: 'HEADER_ADD_NOTE',
   inputText,

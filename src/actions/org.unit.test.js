@@ -5,7 +5,7 @@ import thunk from 'redux-thunk';
 import rootReducer from '../reducers';
 import { parseOrg } from '../lib/parse_org';
 import { readInitialState } from '../util/settings_persister';
-import { STATIC_FILE_PREFIX } from '../lib/org_utils';
+import { STATIC_FILE_PREFIX, archiveFilePreamble } from '../lib/org_utils';
 import { removeNativeCapture } from '../lib/native_captures';
 import {
   captureFromNative,
@@ -16,7 +16,7 @@ import {
   sync,
   updateHeaderTitle,
 } from './org';
-import { downloadFile } from './sync_backend';
+import { archiveHeader, downloadFile } from './sync_backend';
 
 jest.mock('../lib/native_captures', () => ({ removeNativeCapture: jest.fn() }));
 
@@ -485,6 +485,192 @@ describe('org actions', () => {
       const store = storeWithFile();
       store.dispatch(selectHeaderWithRawTitle('/other.org', 'First'));
       expect(store.getState().org.present.get('path')).toEqual('/other.org');
+    });
+  });
+
+  describe('archiveHeader', () => {
+    const path = '/todo.org';
+    const archivePath = '/todo.org_archive';
+
+    const createStoreWith = ({ client = {}, files = {}, openPath = path }) => {
+      const state = readInitialState();
+      state.base = state.base.set('online', true);
+      state.syncBackend = state.syncBackend.set('isAuthenticated', true).set('client', client);
+      state.org.present = state.org.present
+        .set('path', openPath)
+        .set(
+          'files',
+          Map(Object.entries(files).map(([filePath, contents]) => [filePath, parseOrg(contents)]))
+        );
+      return createStore(rootReducer, state, applyMiddleware(thunk));
+    };
+
+    const titlesIn = (store, filePath) =>
+      store
+        .getState()
+        .org.present.getIn(['files', filePath, 'headers'])
+        .map((header) => header.getIn(['titleLine', 'rawTitle']))
+        .toJS();
+    const headerId = (store, title, filePath = path) =>
+      store
+        .getState()
+        .org.present.getIn(['files', filePath, 'headers'])
+        .find((header) => header.getIn(['titleLine', 'rawTitle']) === title)
+        .get('id');
+    const loadingMessage = (store) => store.getState().base.get('loadingMessage');
+
+    beforeEach(() => jest.spyOn(console, 'error').mockImplementation(() => {}));
+    afterEach(() => {
+      jest.useRealTimers();
+      jest.restoreAllMocks();
+    });
+
+    it('archives into a loaded archive file without asking the sync back-end', async () => {
+      const client = { getFileContents: jest.fn(), createFile: jest.fn() };
+      const store = createStoreWith({
+        client,
+        files: { [path]: '* A\n* B\n', [archivePath]: '* Old\n' },
+      });
+
+      const archived = await store.dispatch(archiveHeader(path, headerId(store, 'A')));
+
+      expect(archived).toBe(true);
+      expect(titlesIn(store, path)).toEqual(['B']);
+      expect(titlesIn(store, archivePath)).toEqual(['Old', 'A']);
+      expect(client.getFileContents).not.toHaveBeenCalled();
+      expect(client.createFile).not.toHaveBeenCalled();
+      expect(loadingMessage(store)).toEqual(`Archived to ${archivePath}`);
+    });
+
+    it('does not offer to undo archiving', async () => {
+      const store = createStoreWith({ files: { [path]: '* A\n* B\n', [archivePath]: '' } });
+      // The first undoable action only starts the history.
+      store.dispatch(updateHeaderTitle(headerId(store, 'B'), 'C'));
+      store.dispatch(updateHeaderTitle(headerId(store, 'C'), 'D'));
+      expect(store.getState().org.past.length).toBeGreaterThan(0);
+
+      await store.dispatch(archiveHeader(path, headerId(store, 'A')));
+
+      expect(store.getState().org.past).toEqual([]);
+    });
+
+    it('loads an archive file that exists, without opening it', async () => {
+      const client = {
+        getFileContents: jest.fn(() => Promise.resolve('* Old\n')),
+        createFile: jest.fn(),
+      };
+      const store = createStoreWith({ client, files: { [path]: '* A\n* B\n' } });
+
+      const archived = await store.dispatch(archiveHeader(path, headerId(store, 'A')));
+
+      expect(archived).toBe(true);
+      expect(client.getFileContents).toHaveBeenCalledWith(archivePath);
+      expect(client.createFile).not.toHaveBeenCalled();
+      expect(titlesIn(store, path)).toEqual(['B']);
+      expect(titlesIn(store, archivePath)).toEqual(['Old', 'A']);
+      expect(store.getState().org.present.get('path')).toEqual(path);
+      expect(store.getState().org.present.getIn(['files', archivePath, 'isDirty'])).toBe(true);
+    });
+
+    it('creates the archive file when the sync back-end says that it does not exist', async () => {
+      const client = {
+        getFileContents: jest.fn(() => Promise.reject(undefined)),
+        createFile: jest.fn(() => Promise.resolve()),
+      };
+      const store = createStoreWith({ client, files: { [path]: '* A\n* B\n' } });
+
+      const archived = await store.dispatch(archiveHeader(path, headerId(store, 'A')));
+
+      expect(archived).toBe(true);
+      expect(client.createFile).toHaveBeenCalledWith(archivePath, archiveFilePreamble(path));
+      expect(titlesIn(store, path)).toEqual(['B']);
+      expect(titlesIn(store, archivePath)).toEqual(['A']);
+      expect(
+        store.getState().org.present.getIn(['files', archivePath, 'linesBeforeHeadings']).toJS()
+      ).toEqual(['#    -*- mode: org -*-', '', '', `Archived entries from file ${path}`, '', '']);
+    });
+
+    it('leaves the header where it is when the archive file cannot be loaded', async () => {
+      const client = {
+        getFileContents: jest.fn(() => Promise.reject(new Error('Network Error'))),
+        createFile: jest.fn(() => Promise.resolve()),
+      };
+      const store = createStoreWith({ client, files: { [path]: '* A\n* B\n' } });
+
+      const archived = await store.dispatch(archiveHeader(path, headerId(store, 'A')));
+
+      expect(archived).toBe(false);
+      expect(client.createFile).not.toHaveBeenCalled();
+      expect(titlesIn(store, path)).toEqual(['A', 'B']);
+      expect(store.getState().org.present.hasIn(['files', archivePath])).toBe(false);
+      expect(store.getState().org.present.getIn(['files', path, 'isDirty'])).toBeFalsy();
+      expect(loadingMessage(store)).toEqual(
+        `Not archived. Could not load ${archivePath}: Error: Network Error`
+      );
+    });
+
+    it('leaves the header where it is when the archive file cannot be created', async () => {
+      const client = {
+        getFileContents: jest.fn(() => Promise.reject(undefined)),
+        createFile: jest.fn(() => Promise.reject(new Error('Forbidden'))),
+      };
+      const store = createStoreWith({ client, files: { [path]: '* A\n* B\n' } });
+
+      const archived = await store.dispatch(archiveHeader(path, headerId(store, 'A')));
+
+      expect(archived).toBe(false);
+      expect(titlesIn(store, path)).toEqual(['A', 'B']);
+      expect(store.getState().org.present.hasIn(['files', archivePath])).toBe(false);
+      expect(loadingMessage(store)).toEqual(
+        `Not archived. Could not create ${archivePath}: Error: Forbidden`
+      );
+    });
+
+    it('loads the archive file once when archiving again while it loads', async () => {
+      let finishLoading;
+      const client = {
+        getFileContents: jest.fn(
+          () =>
+            new Promise((resolve) => {
+              finishLoading = resolve;
+            })
+        ),
+        createFile: jest.fn(),
+      };
+      const store = createStoreWith({ client, files: { [path]: '* A\n* B\n* C\n' } });
+
+      const first = store.dispatch(archiveHeader(path, headerId(store, 'A')));
+      const second = store.dispatch(archiveHeader(path, headerId(store, 'B')));
+      await flushPromises();
+      finishLoading('* Old\n');
+
+      expect(await Promise.all([first, second])).toEqual([true, true]);
+      expect(client.getFileContents).toHaveBeenCalledTimes(1);
+      expect(titlesIn(store, path)).toEqual(['C']);
+      expect(titlesIn(store, archivePath)).toEqual(['Old', 'A', 'B']);
+    });
+
+    it('does nothing when the header is gone once the archive file is loaded', async () => {
+      const store = createStoreWith({ files: { [path]: '* A\n', [archivePath]: '' } });
+
+      const archived = await store.dispatch(archiveHeader(path, 'gone'));
+
+      expect(archived).toBe(false);
+      expect(titlesIn(store, path)).toEqual(['A']);
+      expect(titlesIn(store, archivePath)).toEqual([]);
+    });
+
+    it('does not archive in a static file', async () => {
+      const samplePath = STATIC_FILE_PREFIX + 'sample';
+      const store = createStoreWith({ files: { [samplePath]: '* A\n' }, openPath: samplePath });
+
+      const archived = await store.dispatch(
+        archiveHeader(samplePath, headerId(store, 'A', samplePath))
+      );
+
+      expect(archived).toBe(false);
+      expect(titlesIn(store, samplePath)).toEqual(['A']);
+      expect(store.getState().org.present.get('files').size).toEqual(1);
     });
   });
 });

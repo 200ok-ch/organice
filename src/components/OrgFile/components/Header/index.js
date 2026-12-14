@@ -7,6 +7,7 @@ import { UnmountClosed as Collapse } from 'react-collapse';
 
 import * as orgActions from '../../../../actions/org';
 import * as baseActions from '../../../../actions/base';
+import * as syncBackendActions from '../../../../actions/sync_backend';
 
 import './stylesheet.css';
 
@@ -50,6 +51,7 @@ class Header extends PureComponent {
       'handleScheduledClick',
       'handleShareHeaderClick',
       'handleRefileHeaderRequest',
+      'handleArchiveHeader',
       'handleAddNoteClick',
       'handleDuplicateHeader',
       'handleDragStartFromPending',
@@ -429,6 +431,10 @@ class Header extends PureComponent {
     this.props.base.activatePopup('refile');
   }
 
+  handleArchiveHeader() {
+    this.props.syncBackend.archiveHeader(this.props.path, this.props.header.get('id'));
+  }
+
   render() {
     const {
       header,
@@ -661,6 +667,7 @@ class Header extends PureComponent {
                   hasActiveClock={hasActiveClock}
                   onShareHeader={this.handleShareHeaderClick}
                   onRefileHeader={this.handleRefileHeaderRequest}
+                  onArchiveHeader={this.handleArchiveHeader}
                   onAddNote={this.handleAddNoteClick}
                   onDuplicateHeader={this.handleDuplicateHeader}
                 />
@@ -687,6 +694,7 @@ const mapStateToProps = (state, ownProps) => {
     : null;
 
   return {
+    path,
     bulletStyle: state.base.get('bulletStyle'),
     shouldLogIntoDrawer: state.base.get('shouldLogIntoDrawer'),
     closeSubheadersRecursively: state.base.get('closeSubheadersRecursively'),
@@ -701,6 +709,7 @@ const mapStateToProps = (state, ownProps) => {
 const mapDispatchToProps = (dispatch) => ({
   org: bindActionCreators(orgActions, dispatch),
   base: bindActionCreators(baseActions, dispatch),
+  syncBackend: bindActionCreators(syncBackendActions, dispatch),
 });
 
 export default connect(mapStateToProps, mapDispatchToProps)(Header);

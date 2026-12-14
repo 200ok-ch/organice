@@ -8,7 +8,13 @@ import reducer, { applyOpennessState } from './org';
 import rootReducer from './index';
 import * as types from '../actions/org';
 import { parseOrg } from '../lib/parse_org';
-import { headerWithId, headerWithPath, indexOfHeaderWithId } from '../lib/org_utils';
+import {
+  archiveFilePreamble,
+  headerWithId,
+  headerWithPath,
+  indexOfHeaderWithId,
+} from '../lib/org_utils';
+import { exportOrg } from '../lib/export_org';
 import { dateForTimestamp, timestampForDate } from '../lib/timestamps';
 import { readInitialState } from '../util/settings_persister';
 
@@ -211,6 +217,174 @@ describe('org reducer', () => {
         targetHeaderId,
         dirtying: true,
       });
+    });
+  });
+
+  describe('ARCHIVE_SUBTREE', () => {
+    // The fixtures `archive/*_expected.org` are what Emacs
+    // `org-archive-subtree-default` makes of them, see
+    // `test_helpers/fixtures/archive/generate.sh`.
+    const path = '/todo.org';
+    const archivePath = '/todo.org_archive';
+    const archiveTime = new Date(2026, 11, 14, 10, 0);
+
+    const stateWithArchiveFile = (contents, archiveContents) =>
+      reducer(
+        setUpStateForFile(path, contents).org.present,
+        types.addNewFile(archivePath, archiveContents)
+      );
+
+    const headerIdWithTitle = (state, filePath, title) =>
+      state
+        .getIn(['files', filePath, 'headers'])
+        .find((header) => header.getIn(['titleLine', 'rawTitle']).trim() === title)
+        .get('id');
+
+    const archive = (state, title) =>
+      reducer(
+        state,
+        types.archiveSubtree(path, headerIdWithTitle(state, path, title), archivePath, archiveTime)
+      );
+
+    const exportFile = (state, filePath, dontIndent = true) =>
+      exportOrg({
+        headers: state.getIn(['files', filePath, 'headers']),
+        linesBeforeHeadings: state.getIn(['files', filePath, 'linesBeforeHeadings']),
+        dontIndent,
+      });
+
+    it('archives like Emacs into a new archive file', () => {
+      let state = stateWithArchiveFile(readFixture('archive/source'), archiveFilePreamble(path));
+
+      state = archive(state, 'Write report');
+      state = archive(state, 'Top level');
+      state = archive(state, 'Archive me');
+
+      expect(exportFile(state, path)).toEqual(readFixture('archive/source_expected'));
+      expect(exportFile(state, archivePath)).toEqual(readFixture('archive/archive_expected'));
+    });
+
+    it('archives like Emacs into an empty archive file', () => {
+      let state = stateWithArchiveFile('* A\nbody\n* B\n', '');
+
+      state = archive(state, 'A');
+
+      expect(exportFile(state, path)).toEqual('* B\n');
+      expect(exportFile(state, archivePath)).toEqual(
+        readFixture('archive/empty_archive_expected')
+      );
+    });
+
+    it('appends after a blank line to an archive file with headers', () => {
+      let state = stateWithArchiveFile('* A\n* B\n', '* Old\nold body\n');
+
+      state = archive(state, 'A');
+
+      expect(exportFile(state, archivePath)).toEqual(
+        '* Old\nold body\n\n* A\n:PROPERTIES:\n:ARCHIVE_TIME: 2026-12-14 Mon 10:00\n' +
+          ':ARCHIVE_FILE: /todo.org\n:ARCHIVE_CATEGORY: todo\n:END:\n'
+      );
+    });
+
+    it('promotes the subtree to level 1, keeping the relative levels', () => {
+      let state = stateWithArchiveFile(
+        '* A\n** B\n*** C\n**** D\n*** E\n** F\n',
+        archiveFilePreamble(path)
+      );
+
+      state = archive(state, 'B');
+
+      expect(extractTitlesAndNestings(state.getIn(['files', path, 'headers']))).toEqual([
+        ['A', 1],
+        ['F', 2],
+      ]);
+      expect(extractTitlesAndNestings(state.getIn(['files', archivePath, 'headers']))).toEqual([
+        ['B', 1],
+        ['C', 2],
+        ['D', 3],
+        ['E', 2],
+      ]);
+    });
+
+    it('indents the drawers for the new level unless indenting is turned off', () => {
+      let state = stateWithArchiveFile(
+        '* A\n** B\n   :PROPERTIES:\n   :ID: b\n   :END:\n',
+        archiveFilePreamble(path)
+      );
+
+      state = archive(state, 'B');
+
+      expect(exportFile(state, archivePath, false)).toContain(
+        '* B\n  :PROPERTIES:\n  :ID: b\n  :ARCHIVE_TIME: 2026-12-14 Mon 10:00\n'
+      );
+    });
+
+    it('takes the category from #+CATEGORY', () => {
+      let state = stateWithArchiveFile('#+CATEGORY: work\n* A\n', archiveFilePreamble(path));
+
+      state = archive(state, 'A');
+
+      expect(exportFile(state, archivePath)).toContain(':ARCHIVE_CATEGORY: work\n');
+    });
+
+    it('makes both files dirty', () => {
+      const state = setUpStateForFile(path, '* A\n* B\n');
+      state.org.present = reducer(
+        state.org.present,
+        types.addNewFile(archivePath, archiveFilePreamble(path))
+      );
+      const store = createStore(rootReducer, state, applyMiddleware(thunk));
+      const headerId = headerIdWithTitle(store.getState().org.present, path, 'A');
+
+      store.dispatch(types.archiveSubtree(path, headerId, archivePath, archiveTime));
+
+      expect(store.getState().org.present.getIn(['files', path, 'isDirty'])).toBe(true);
+      expect(store.getState().org.present.getIn(['files', archivePath, 'isDirty'])).toBe(true);
+    });
+
+    it('unselects and widens a header that was archived', () => {
+      let state = stateWithArchiveFile('* A\n** B\n* C\n', archiveFilePreamble(path));
+      const headerId = headerIdWithTitle(state, path, 'B');
+      state = state
+        .setIn(['files', path, 'selectedHeaderId'], headerId)
+        .setIn(['files', path, 'narrowedHeaderId'], headerIdWithTitle(state, path, 'A'));
+
+      state = archive(state, 'A');
+
+      expect(state.getIn(['files', path, 'selectedHeaderId'])).toBeNull();
+      expect(state.getIn(['files', path, 'narrowedHeaderId'])).toBeNull();
+    });
+
+    it('leaves the selection of other headers alone', () => {
+      let state = stateWithArchiveFile('* A\n* C\n', archiveFilePreamble(path));
+      const headerId = headerIdWithTitle(state, path, 'C');
+      state = state.setIn(['files', path, 'selectedHeaderId'], headerId);
+
+      state = archive(state, 'A');
+
+      expect(state.getIn(['files', path, 'selectedHeaderId'])).toEqual(headerId);
+    });
+
+    it('changes nothing when the header is gone', () => {
+      const state = stateWithArchiveFile('* A\n', archiveFilePreamble(path));
+
+      const newState = reducer(state, types.archiveSubtree(path, 'gone', archivePath, archiveTime));
+
+      expect(exportFile(newState, path)).toEqual(exportFile(state, path));
+      expect(exportFile(newState, archivePath)).toEqual(exportFile(state, archivePath));
+    });
+
+    it('changes nothing when the archive file is not loaded', () => {
+      const state = setUpStateForFile(path, '* A\n').org.present;
+      const headerId = headerIdWithTitle(state, path, 'A');
+
+      expect(
+        reducer(state, types.archiveSubtree(path, headerId, archivePath, archiveTime)).getIn([
+          'files',
+          path,
+          'headers',
+        ])
+      ).toEqual(state.getIn(['files', path, 'headers']));
     });
   });
 

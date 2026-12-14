@@ -1,5 +1,16 @@
-import { setLoadingMessage, hideLoadingMessage, clearModalStack, setIsLoading } from './base';
+import { ActionCreators } from 'redux-undo';
+
 import {
+  setLoadingMessage,
+  hideLoadingMessage,
+  clearModalStack,
+  setIsLoading,
+  setDisappearingLoadingMessage,
+} from './base';
+import {
+  addNewFile,
+  archiveSubtree,
+  fileErrorMessage,
   parseFile,
   releaseNativeCaptureForFile,
   reportFileError,
@@ -17,6 +28,12 @@ import {
 } from '../util/file_store';
 import { createGitlabOAuth } from '../sync_backend_clients/gitlab_sync_backend_client';
 import { cancelAllNotifications } from '../lib/native_notifications';
+import {
+  archiveFilePreamble,
+  archivePathFor,
+  indexOfHeaderWithId,
+  STATIC_FILE_PREFIX,
+} from '../lib/org_utils';
 
 import { addSeconds } from 'date-fns';
 
@@ -267,4 +284,96 @@ export const createFile = (path, content) => {
         dispatch(reportFileError(path, 'create', error));
       });
   };
+};
+
+// Archive files being loaded or created, by path, so that archiving
+// twice in a row loads the archive file once.
+const archiveFilesBeingLoaded = {};
+
+// Loads the archive file `archivePath` of `sourcePath` without opening
+// it: the unsynced local copy, else the remote file. Creates it on the
+// sync back-end only when the back-end says that it does not exist (it
+// rejects without an error), so an existing archive file is never
+// overwritten. Rejects with a message for the user otherwise.
+const loadArchiveFile = (sourcePath, archivePath) => (dispatch, getState) => {
+  const isLoaded = () => getState().org.present.hasIn(['files', archivePath, 'headers']);
+  if (isLoaded()) {
+    return Promise.resolve();
+  }
+  if (archiveFilesBeingLoaded[archivePath]) {
+    return archiveFilesBeingLoaded[archivePath];
+  }
+
+  const client = getState().syncBackend.get('client');
+  const createArchiveFile = () => {
+    const contents = archiveFilePreamble(sourcePath);
+    return client.createFile(archivePath, contents).then(
+      () => {
+        dispatch(addNewFile(archivePath, contents));
+        dispatch(setLastSyncAt(addSeconds(new Date(), 5), archivePath));
+      },
+      (error) => Promise.reject(fileErrorMessage('create', archivePath, error))
+    );
+  };
+
+  const loading = restoreUnsyncedLocalCopy(archivePath)(dispatch, getState)
+    .then(() => (isLoaded() ? null : client.getFileContents(archivePath)))
+    .then(
+      (contents) => {
+        if (contents === null || isLoaded()) {
+          return;
+        }
+        dispatch(pushBackup(archivePath, contents));
+        dispatch(parseFile(archivePath, contents));
+        dispatch(setLastSyncAt(addSeconds(new Date(), 5), archivePath));
+        dispatch(setDirty(false, archivePath));
+      },
+      (error) =>
+        error === undefined
+          ? createArchiveFile()
+          : Promise.reject(fileErrorMessage('load', archivePath, error))
+    )
+    .finally(() => {
+      delete archiveFilesBeingLoaded[archivePath];
+    });
+  archiveFilesBeingLoaded[archivePath] = loading;
+  return loading;
+};
+
+// Like Emacs `org-archive-subtree-default` with the default archive
+// location: moves the subtree of `headerId` to the end of
+// `<path>_archive`. If that file can be neither loaded nor created, the
+// header stays where it is. Resolves with whether it was archived.
+export const archiveHeader = (path, headerId) => (dispatch, getState) => {
+  if (!path || path.startsWith(STATIC_FILE_PREFIX)) {
+    dispatch(
+      setDisappearingLoadingMessage('Sign in to archive: this file has no archive file.', 5000)
+    );
+    return Promise.resolve(false);
+  }
+
+  const archivePath = archivePathFor(path);
+  dispatch(setLoadingMessage(`Archiving to ${archivePath} ...`));
+  return loadArchiveFile(path, archivePath)(dispatch, getState).then(
+    () => {
+      const headers = getState().org.present.getIn(['files', path, 'headers']);
+      if (!headers || indexOfHeaderWithId(headers, headerId) === -1) {
+        dispatch(
+          setDisappearingLoadingMessage('Not archived: the header changed in the meantime.', 5000)
+        );
+        return false;
+      }
+      dispatch(archiveSubtree(path, headerId, archivePath, new Date()));
+      // Undo syncs only the opened file, and the history before the
+      // archive file was loaded doesn't have it. Undo is not offered.
+      dispatch(ActionCreators.clearHistory());
+      dispatch(setDisappearingLoadingMessage(`Archived to ${archivePath}`, 2000));
+      return true;
+    },
+    (message) => {
+      console.error(`Archiving to ${archivePath} failed: ${message}`);
+      dispatch(setDisappearingLoadingMessage(`Not archived. ${message}`, 5000));
+      return false;
+    }
+  );
 };
