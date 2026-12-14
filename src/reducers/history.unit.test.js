@@ -2,7 +2,7 @@ import { Map } from 'immutable';
 import undoable, { ActionCreators, includeAction, newHistory } from 'redux-undo';
 
 import orgReducer from './org';
-import { filesWithChangedContent, keepSyncBookkeeping } from './history';
+import { filesWithChangedContent, keepSyncBookkeeping, resetHistoryOn } from './history';
 import { parseOrg } from '../lib/parse_org';
 import { updateHeaderTitle } from '../actions/org';
 
@@ -114,5 +114,50 @@ describe('filesWithChangedContent', () => {
     });
 
     expect(filesWithChangedContent(before, after)).toEqual(['/b.org', '/c.org']);
+  });
+});
+
+describe('resetHistoryOn', () => {
+  const reducer = resetHistoryOn(['PARSE_FILE', 'ADD_NEW_FILE'])(undoableOrg());
+
+  const editedOnce = () => {
+    const history = newHistory([], orgStateWith({ '/a.org': fileWith('* A\n') }), []);
+    return reducer(history, updateHeaderTitle(firstHeaderId(history), 'A edited'));
+  };
+
+  it('starts the history with the state after loading a file', () => {
+    const history = reducer(editedOnce(), {
+      type: 'PARSE_FILE',
+      path: '/b.org',
+      contents: '* B\n',
+    });
+
+    expect(history.past).toEqual([]);
+    expect(history.future).toEqual([]);
+    expect(history._latestUnfiltered).toBe(history.present);
+    expect(titleOf(history, '/b.org')).toEqual('B');
+  });
+
+  it('does not undo across the load', () => {
+    let history = reducer(editedOnce(), { type: 'PARSE_FILE', path: '/b.org', contents: '* B\n' });
+    history = reducer(history, updateHeaderTitle(firstHeaderId(history), 'A edited twice'));
+    history = reducer(history, ActionCreators.undo());
+
+    expect(titleOf(history, '/a.org')).toEqual('A edited');
+    expect(titleOf(history, '/b.org')).toEqual('B');
+    expect(history.past).toEqual([]);
+  });
+
+  it('starts the history with the state after creating a file', () => {
+    const history = reducer(editedOnce(), { type: 'ADD_NEW_FILE', path: '/n.org', content: '' });
+
+    expect(history.past).toEqual([]);
+    expect(history.present.hasIn(['files', '/n.org'])).toBe(true);
+  });
+
+  it('keeps the history for other actions', () => {
+    const history = reducer(editedOnce(), { type: 'SET_DIRTY', isDirty: true, path: '/a.org' });
+
+    expect(history.past.length).toEqual(1);
   });
 });

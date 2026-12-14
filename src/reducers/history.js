@@ -1,4 +1,4 @@
-import { ActionTypes, newHistory } from 'redux-undo';
+import { ActionCreators, ActionTypes, newHistory } from 'redux-undo';
 
 // Enhancers around the undoable org reducer. The undo history holds the
 // whole org state, so it also holds what organice knows about the
@@ -59,4 +59,14 @@ export const keepSyncBookkeeping = (reducer) => (history, action) => {
     keepSyncBookkeepingOfFiles(history.present, nextHistory.present),
     nextHistory.future
   );
+};
+
+// The history starts again with the state after one of `actionTypes`.
+// redux-undo's `clearHistoryType` cannot do this: it keeps the state
+// from before the action as the base of the next undo step.
+export const resetHistoryOn = (actionTypes) => (reducer) => (history, action) => {
+  const nextHistory = reducer(history, action);
+  return actionTypes.includes(action.type)
+    ? reducer(nextHistory, ActionCreators.clearHistory())
+    : nextHistory;
 };
