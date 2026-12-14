@@ -306,6 +306,16 @@ Swiss phone numbers:
  - +41783268676
  - +41783268677
 
+* Links to emails
+
+Emacs mail clients store links that point to one email. On iPhone, iPad and Mac, organice opens such a link in Apple Mail. Mail has to have the email, so these examples open Mail, but find nothing. On other devices, the links stay as they are.
+
+ - mu4e: [[mu4e:msgid:tutorial@organice.200ok.ch][An email linked from mu4e]]
+ - notmuch: [[notmuch:id:tutorial@organice.200ok.ch][An email linked from notmuch]]
+ - Gnus: [[gnus:nnimap+work:INBOX#tutorial@organice.200ok.ch][An email linked from Gnus]]
+
+The links of Wanderlust, MH-E, Rmail, Mew, VM and ThunderLink, and =mid:= links, work as well.
+
 * Property lists
 organice has native support for viewing and editing [[https://orgmode.org/guide/Properties.html][property lists]]. To bring up an editor, expand the ~PROPERTIES~ drawer below and tap on any of the properties.
 ** Example

@@ -12,6 +12,8 @@ import TimestampPart from './components/TimestampPart';
 import ExternalLink from '../../../UI/ExternalLink';
 
 import { orgFileExtensions } from '../../../../lib/org_utils';
+import { appleMailLink } from '../../../../lib/mail_links';
+import { isApplePlatform } from '../../../../lib/browser_utils';
 import * as orgActions from '../../../../actions/org';
 
 import classNames from 'classnames';
@@ -59,6 +61,17 @@ const AttributedString = ({ org, parts, subPartDataAndHandlers }) => {
         >
           {title}
         </span>
+      );
+    }
+
+    // On Apple platforms, links of mail clients such as mu4e or Gnus open the
+    // email in Apple Mail. Elsewhere they stay as they are.
+    const mailLink = isApplePlatform() ? appleMailLink(uri) : null;
+    if (mailLink) {
+      return (
+        <a key={id} href={mailLink}>
+          {title}
+        </a>
       );
     }
 
