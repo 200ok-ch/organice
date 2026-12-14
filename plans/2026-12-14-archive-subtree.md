@@ -75,15 +75,21 @@ A thunk `archiveSubtree(path, headerId)` in `src/actions/org.js`:
 1. Refuse for static files (`STATIC_FILE_PREFIX`) unless the sample can
    hold a second file in memory; see "Tutorial" below.
 2. `archivePath = path + '_archive'`.
-3. If `archivePath` is loaded (`files` has it), dispatch
-   `ARCHIVE_SUBTREE`.
-4. Otherwise load it first, without changing the opened file: an unsynced
-   local copy, then the sync back-end. When the back-end says the file
-   does not exist, add it as a new file and create it on the back-end
-   (all four clients have `createFile`).
-5. If the archive file can be neither loaded nor created (offline, or an
-   error other than "not found"), show an error and leave the header where
-   it is. A "not found" must be told apart from other errors for each
+3. Refuse while offline, even with a local copy of the archive file.
+4. Always get the current remote archive file first, without changing the
+   opened file, also when it is loaded already: a clean copy is fetched
+   and parsed again; a dirty copy (loaded, or an unsynced local copy) is
+   pushed first, and only if the remote file did not change since its
+   last sync. When the back-end says the file does not exist, add it as a
+   new file and create it on the back-end (all four clients have
+   `createFile`). Then dispatch `ARCHIVE_SUBTREE`.
+5. If the archive file can be neither refreshed nor created (an error
+   other than "not found", or a conflict that needs a decision), show
+   "Not archived. <reason>" and leave the header where it is.
+6. Push the archive file, then, only after that succeeded, the source
+   file. Live sync does not sync `ARCHIVE_SUBTREE`, so the order holds.
+   If the archive push fails, say so; both files stay dirty and are
+   pushed on the next sync (startup, return to the app, manual sync). A "not found" must be told apart from other errors for each
    back-end; when in doubt, do not archive. Never overwrite an existing
    archive file with a new one.
 
@@ -164,8 +170,9 @@ Decided by test (`emacs --batch -Q`, Emacs 31.1, Org of Emacs 31.1;
 - **`ARCHIVE_OLPATH`:** titles without priority, statistics cookies and
   `COMMENT`; links show their description; joined with `/`.
 - **`ARCHIVE_ITAGS`:** `#+FILETAGS:` first, then the tags of the
-  ancestors from the top, without duplicates and without the header's
-  own tags.
+  ancestors from the top, without the header's own tags. Of a repeated
+  tag, the last occurrence is kept (`itags_source.org`: `ft a b ft`
+  becomes `a b ft`).
 - **`ARCHIVE_CATEGORY`:** the `CATEGORY` property (inherited), else the
   last `#+CATEGORY:` line of the file, else the file name without
   extension.
@@ -185,12 +192,17 @@ Decisions:
   `pushBackup` and the loading of files from there, and `sync_backend.js`
   already imports `org.js`. `org.js` has the plain action creator
   `archiveSubtree`. `Header` binds the sync back-end actions.
-- **Loading the archive file:** an unsynced local copy, else
-  `getFileContents` (with the `.organice-bak` backup like `fetchFile`),
-  `parseFile`, `lastSyncAt` and clean; the opened file and the undo
-  history are not touched. Concurrent archive actions share one loading
-  promise per archive path. When the header is gone after loading (e.g.
-  the file was pulled meanwhile), nothing is archived.
+- **Refreshing the archive file (changed after review):** archiving
+  always works on the current remote archive file and needs a
+  connection. A loaded or locally stored copy could be outdated, and
+  archiving into it would overwrite the remote file. A clean copy is
+  loaded again with `getFileContents` (with the `.organice-bak` backup
+  like `fetchFile`), `parseFile`, `lastSyncAt` and clean; a dirty copy
+  is pushed first, and refused when the remote file changed since its
+  last sync. The opened file and the undo history are not touched.
+  Archive actions into the same archive file run one after the other.
+  When the header is gone after refreshing (e.g. the file was pulled
+  meanwhile), nothing is archived.
 - **"Not found":** a back-end rejects without an error only for a missing
   file. Dropbox and WebDAV did already; GitLab and Forgejo threw an error
   with the status, and now reject without one on 404. GitLab commits
@@ -198,8 +210,15 @@ Decisions:
   silently and now fail. Any other error aborts the archiving. The
   archive file is created only after a "not found"; if creating fails,
   the header stays.
-- **Sync:** both files become dirty; live sync pushes them as for
-  refile.
+- **Sync (changed after review):** both files become dirty, but live
+  sync skips `ARCHIVE_SUBTREE` (it still stores the local copies).
+  `archiveHeader` pushes the archive file, then the source file, each
+  only when its remote copy did not change since the last sync. So the
+  header is never missing from both files on the server. Startup and
+  returning to the app now sync every loaded dirty file, so a file whose
+  push failed is retried even when it is not open.
+- **`doSync` while loading:** the deferred push now passes the path, so
+  only the file that was loading is forced, not the opened one.
 - **Tutorial:** the unauthenticated sample has no loading indicator, so
   a message would not be seen. The sample archives into an archive file
   that lives in memory only (static files are never synced or stored),
