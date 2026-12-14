@@ -284,6 +284,12 @@ changed files, `yarn test:e2e` (see "Running tests" in `AGENTS.md`).
 - **Keeping the forced push and adding the other files to it.** Rejected:
   it would overwrite remote changes of more files.
 
+- **A narrower history reset (possible follow-up, not implemented).**
+  When the loaded file is identical in every entry of the history (no
+  undoable step changed it), the loaded version could be put into all
+  entries instead of resetting the history, so that loading a file
+  that was not edited keeps the undo steps of the other files.
+
 ## Known limitations
 
 - Files changed by one undo are pushed independently. If one push fails
@@ -306,3 +312,28 @@ changed files, `yarn test:e2e` (see "Running tests" in `AGENTS.md`).
   time of the last write per file, like a real server.
 - `README.org` says nothing about undo, and what it says about sync
   conflicts is still true; it is unchanged.
+
+## Review: openness of headers after a load
+
+- **Finding (reproduced by a test):** loading a file was several
+  actions in the `parseFile` thunk: `SET_OPENNESS_STATE`, `PARSE_FILE`,
+  `APPLY_OPENNESS_STATE`, then `SET_LAST_SYNC_AT` and `SET_DIRTY`. The
+  history started at `PARSE_FILE`, with all headers closed, and
+  `APPLY_OPENNESS_STATE` is not undoable. Undoing the first edit after a
+  load (or a pull) brought back that state and collapsed the headers
+  that were open. On master, `fetchFile` cleared the history after the
+  openness was applied.
+- **Fix:** loading is one action. `PARSE_FILE` applies the saved
+  openness itself; the thunk no longer dispatches
+  `APPLY_OPENNESS_STATE`, which had no other caller, so the action
+  creator and its case in the reducer are removed. The reducer tests of
+  the openness now test `PARSE_FILE`. The history is not reset at another
+  action or a second time.
+- `restoreUnsyncedLocalCopy` dispatches `PARSE_FILE` directly; it now
+  also opens the headers that were open in that file (from the openness
+  read at startup or by the last `parseFile`). That is right: restoring
+  the local copy is loading the file, and the user expects the same view
+  as after a download.
+- The deferred sync of `doSync`, an undo of a refile where one of the
+  two files has a conflict, and the history reset by a pull of a file
+  other than the open one have tests of their own now.
