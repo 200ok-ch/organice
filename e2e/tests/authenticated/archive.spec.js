@@ -15,6 +15,8 @@ test.describe('Archiving', () => {
   let webdavMock;
 
   test.beforeEach(async ({ page }) => {
+    // Archiving pushes a file only when it did not change remotely since
+    // organice synced it.
     webdavMock = new WebDAVMockHelper(page);
     await webdavMock.setupMocks();
     webdavMock.addMockFile('/todo.org', TODO_FILE);
@@ -66,18 +68,10 @@ test.describe('Archiving', () => {
     const icon = refileIcon(page);
     // Keep the icon clear of the sticky header bar
     await icon.evaluate((element) => element.scrollIntoView({ block: 'center' }));
-    // Wait until the drawer has opened: hover() only waits for two frames
-    // without movement, which the drawer's spring animation can pause for.
-    // If the icon moved away from under the pointer, mouseleave would
-    // cancel the long-press.
-    let box = null;
-    await expect
-      .poll(async () => {
-        const previous = box;
-        box = JSON.stringify(await icon.boundingBox());
-        return box === previous;
-      })
-      .toBe(true);
+    // Wait until no drawer moves anymore: if the icon moved away from under
+    // the pointer, mouseleave would cancel the long-press
+    await expect(page.getByTestId('header-action-drawer')).toHaveCount(1);
+    await expect(page.getByTestId('header-action-drawer')).toHaveAttribute('data-at-rest', 'true');
     await icon.hover();
     await page.mouse.down();
     // Archiving starts after 600ms while the icon is still held

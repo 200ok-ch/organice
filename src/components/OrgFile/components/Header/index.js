@@ -52,6 +52,7 @@ class Header extends PureComponent {
       'handleShareHeaderClick',
       'handleRefileHeaderRequest',
       'handleArchiveHeader',
+      'handleActionDrawerRest',
       'handleAddNoteClick',
       'handleDuplicateHeader',
       'handleDragStartFromPending',
@@ -67,6 +68,7 @@ class Header extends PureComponent {
       disabledBackgroundColor: readRgbaVariable('--base3'),
       // Track vertical touch positions to detect vertical scrolling intent
       touchStartY: null,
+      isActionDrawerAtRest: false,
     };
 
     // Store member callbacks handling global mouse/touch events to be able to handle dragging
@@ -431,6 +433,17 @@ class Header extends PureComponent {
     this.props.base.activatePopup('refile');
   }
 
+  componentDidUpdate(prevProps) {
+    if (prevProps.isSelected !== this.props.isSelected && this.state.isActionDrawerAtRest) {
+      this.setState({ isActionDrawerAtRest: false });
+    }
+  }
+
+  // The action drawer has finished opening (or closing).
+  handleActionDrawerRest() {
+    this.setState({ isActionDrawerAtRest: true });
+  }
+
   handleArchiveHeader() {
     this.props.syncBackend.archiveHeader(this.props.path, this.props.header.get('id'));
   }
@@ -649,10 +662,12 @@ class Header extends PureComponent {
 
               <Collapse
                 isOpened={isSelected && !shouldDisableActions}
+                onRest={this.handleActionDrawerRest}
                 springConfig={{ stiffness: 300 }}
                 style={{ marginRight: rightSwipeActionContainerStyle.width }}
               >
                 <HeaderActionDrawer
+                  isAtRest={this.state.isActionDrawerAtRest}
                   onTitleClick={this.handleShowTitleModal}
                   onDescriptionClick={this.handleShowDescriptionModal}
                   isNarrowed={isNarrowed}
