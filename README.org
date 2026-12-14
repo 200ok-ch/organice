@@ -422,11 +422,24 @@ the header in the properties =ARCHIVE_TIME=, =ARCHIVE_FILE=,
 =ARCHIVE_TODO= and =ARCHIVE_ITAGS= (the inherited tags). The TODO
 keyword stays as it is.
 
-When the archive file does not exist yet, organice creates it with the
-same first lines as Emacs. When it can neither load nor create the
-archive file, for example while offline, organice shows an error and
-leaves the header where it is. Archiving cannot be undone with the undo
-button; refile the header back from the archive file instead.
+Archiving needs a connection to the sync back-end. Before it moves
+anything, organice gets the current archive file from the server, so
+that it never archives into an outdated copy: it loads the archive file
+again, or, when the archive file has changes that are not saved yet,
+saves them first. When the archive file does not exist yet, organice
+creates it with the same first lines as Emacs. When organice is
+offline, or it cannot load, save or create the archive file, or the
+archive file changed both here and on the server, it shows "Not
+archived" with the reason and leaves the header where it is. A copy of
+the archive file that organice keeps for offline use is not enough.
+
+After moving the header, organice saves the archive file first and the
+file the header came from only after that, so the header is never
+missing from both files on the server. When it cannot save the archive
+file, it says so; the header is then archived in organice, but still in
+its old place on the server, and organice saves both files again on the
+next sync. Archiving cannot be undone with the undo button; refile the
+header back from the archive file instead.
 
 organice always archives to =<file>_archive=: an =#+ARCHIVE:= line or
 an =ARCHIVE= property with another location is ignored. In the sample,

@@ -34,6 +34,15 @@ When there are updates to the changelog, you will be notified and see a 'gift' i
 *** Edits during a sync no longer overwrite changes made elsewhere
     - An edit made while a sync was still running pushed all files with unsynced changes, without checking whether they had been changed elsewhere, and overwrote those changes. Now such an edit is synced like any other, and organice asks you when a file was changed elsewhere.
     - PR: https://github.com/200ok-ch/organice/pull/1165
+*** GitLab: a refused save is reported
+    - When GitLab refused to save a file, organice marked the file as saved anyway. Now it shows the error and keeps the changes to save them again.
+    - PR: PR_LINK_PLACEHOLDER
+*** WebDAV: a failed upload is reported
+    - When a WebDAV server refused to save a file, organice marked the file as saved anyway. Now it shows the error and keeps the changes to save them again.
+    - PR: PR_LINK_PLACEHOLDER
+*** Unsaved changes in files that are not open are saved again
+    - When organice starts or comes back to the foreground, it now also syncs every loaded file with unsaved changes, not only the open file and the files loaded on startup.
+    - PR: PR_LINK_PLACEHOLDER
 
 * [2026-12-13 Sun]
 ** Added
