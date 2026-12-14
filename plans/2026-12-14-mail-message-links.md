@@ -9,15 +9,20 @@ organice renders them as `<a href="mu4e:msgid:...">`. No app outside Emacs
 handles these schemes, so tapping such a link does nothing.
 
 Apple Mail on iOS and macOS registers the `message:` scheme, which opens a
-mail by Message-ID: `message://%3Cid@host%3E`. Other platforms have the
-standard `mid:` scheme (RFC 2392), which a mail app such as Thunderbird can
-register for.
+mail by Message-ID: `message://%3Cid@host%3E`.
+
+Decision (munen, 2026-12-14): support all link formats that carry a
+Message-ID, and rewrite them on Apple platforms only (iPhone, iPad, Mac).
+On every other platform the links stay exactly as written. An earlier draft
+rewrote them to the standard `mid:` scheme (RFC 2392) there; that was
+dropped.
 
 ## Approach
 
 A pure function in `src/lib/mail_links.js` extracts the Message-ID from a
-link and builds the target for the platform. `AttributedString` uses it in
-`renderLink`; links it does not recognise are rendered as before.
+link and builds the `message:` link. `AttributedString` uses it in
+`renderLink` when `isApplePlatform()` is true; other links, and all links on
+other platforms, are rendered as before.
 
 Recognised link formats (the Message-ID is what all of them share):
 
@@ -42,14 +47,13 @@ Rules:
 - Links without a Message-ID stay untouched: queries (`mu4e:query:...`,
   `notmuch:thread:...`, `notmuch-search:...`), a folder alone (`gnus:GROUP`)
   and Gnus article numbers (`gnus:GROUP#1234`).
-- Target on iOS and macOS (Bowser OS name): `message://%3CID%3E`. Everywhere
-  else: `mid:ID`.
-- The link is a plain `<a href>` without `target="_blank"`, like the
+- Apple platform means Bowser's OS name is iOS or macOS. iPadOS reports
+  itself as macOS, so it is covered. Target: `message://%3CID%3E`.
+- The rewritten link is a plain `<a href>` without `target="_blank"`, like the
   existing `mailto:` and `tel:` links, so that no empty tab opens.
 
 Limits, to be documented: `message:` opens Apple Mail only, and Mail finds
-only mails it has synced on that device. `mid:` needs a mail app that
-registered for it.
+only mails it has synced on that device.
 
 ## Files to change
 
