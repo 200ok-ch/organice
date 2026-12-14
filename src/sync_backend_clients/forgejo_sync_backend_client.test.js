@@ -144,4 +144,27 @@ describe('Forgejo client', () => {
       'https://codeberg.org/api/v1/repos/owner/repo/contents/my%20notes/%231%20%3F.org'
     );
   });
+
+  describe('getFileContents', () => {
+    test('rejects without an error when the file does not exist', async () => {
+      globalThis.fetch.mockResolvedValue(response(404));
+      await expect(createForgejoSyncBackendClient().getFileContents('/a.org')).rejects.toBe(
+        undefined
+      );
+    });
+
+    test.each([401, 403, 500])('rejects with an error when Forgejo answers %i', async (status) => {
+      globalThis.fetch.mockResolvedValue(response(status));
+      await expect(createForgejoSyncBackendClient().getFileContents('/a.org')).rejects.toThrow(
+        `Status code: ${status}`
+      );
+    });
+
+    test('rejects with the error without network', async () => {
+      globalThis.fetch.mockRejectedValue(new TypeError('Failed to fetch'));
+      await expect(createForgejoSyncBackendClient().getFileContents('/a.org')).rejects.toThrow(
+        'Failed to fetch'
+      );
+    });
+  });
 });

@@ -169,6 +169,51 @@ describe('isSignedIn', () => {
   });
 });
 
+describe('files', () => {
+  const response = (status, body = {}, headers = {}) => ({
+    ok: status >= 200 && status < 300,
+    status,
+    json: () => Promise.resolve(body),
+    text: () => Promise.resolve(body),
+    headers: { get: (name) => headers[name] },
+  });
+  const client = () =>
+    createGitLabSyncBackendClient({
+      decorateFetchHTTPClient: (fetch) => (...args) => fetch(...args),
+      isAuthorized: () => true,
+    });
+  // The first request asks for the default branch.
+  const projectResponse = response(200, { default_branch: 'main' });
+
+  beforeEach(() => {
+    globalThis.fetch = jest.fn();
+  });
+
+  afterEach(() => {
+    delete globalThis.fetch;
+  });
+
+  test('getFileContents rejects without an error when the file does not exist', async () => {
+    globalThis.fetch.mockResolvedValueOnce(projectResponse).mockResolvedValueOnce(response(404));
+    await expect(client().getFileContents('/a.org')).rejects.toBe(undefined);
+  });
+
+  test('getFileContents rejects with an error when GitLab answers 500', async () => {
+    globalThis.fetch.mockResolvedValueOnce(projectResponse).mockResolvedValueOnce(response(500));
+    await expect(client().getFileContents('/a.org')).rejects.toThrow('Status code: 500');
+  });
+
+  test('createFile rejects when GitLab refuses the commit, e.g. because the file exists', async () => {
+    globalThis.fetch.mockResolvedValueOnce(projectResponse).mockResolvedValueOnce(response(400));
+    await expect(client().createFile('/a.org', '* A\n')).rejects.toThrow('Status code: 400');
+  });
+
+  test('createFile resolves when GitLab commits', async () => {
+    globalThis.fetch.mockResolvedValueOnce(projectResponse).mockResolvedValueOnce(response(201));
+    await expect(client().createFile('/a.org', '* A\n')).resolves.toBe(undefined);
+  });
+});
+
 describe('createGitlabOAuth', () => {
   beforeEach(() => localStorage.clear());
   afterEach(() => jest.restoreAllMocks());
