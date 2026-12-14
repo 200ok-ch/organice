@@ -433,13 +433,17 @@ archive file changed both here and on the server, it shows "Not
 archived" with the reason and leaves the header where it is. A copy of
 the archive file that organice keeps for offline use is not enough.
 
-After moving the header, organice saves the archive file first and the
-file the header came from only after that, so the header is never
-missing from both files on the server. When it cannot save the archive
-file, it says so; the header is then archived in organice, but still in
-its old place on the server, and organice saves both files again on the
-next sync. Archiving cannot be undone with the undo button; refile the
-header back from the archive file instead.
+organice saves the archive file with the header on the server first,
+and only then moves the header in organice; the file the header came
+from is then synced like after any other change. When it cannot save the
+archive file, it shows "Not archived" and changes nothing. So the header
+is never missing from both files on the server: at worst, when the file
+it came from cannot be saved afterwards (for example because organice
+was closed or went offline), the header is in both files until that
+file is synced. When the header was changed while the archive file was
+being saved, organice saves the archive file again. Archiving cannot be
+undone with the undo button; refile the header back from the archive
+file instead.
 
 organice always archives to =<file>_archive=: an =#+ARCHIVE:= line or
 an =ARCHIVE= property with another location is ignored. In the sample,
