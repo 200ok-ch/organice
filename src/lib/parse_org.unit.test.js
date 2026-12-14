@@ -293,6 +293,21 @@ describe('Parse in-buffer TODO keyword settings', () => {
         const line = `${t}: START(s@/@) INPROGRESS(i!/!) STALLED(.@/!) | FINISHED(f!/@)`;
         expectNewSetFromLine(line);
       });
+
+      test('several spaces between keywords', () => {
+        const line = `${t}: START  INPROGRESS   STALLED  |  FINISHED`;
+        expectNewSetFromLine(line);
+      });
+
+      test('tabs between keywords', () => {
+        const line = `${t}: START\tINPROGRESS\tSTALLED\t|\tFINISHED`;
+        expectNewSetFromLine(line);
+      });
+
+      test('several spaces after the colon and trailing whitespace', () => {
+        const line = `${t}:   START INPROGRESS STALLED | FINISHED \t`;
+        expectNewSetFromLine(line);
+      });
     });
   });
 

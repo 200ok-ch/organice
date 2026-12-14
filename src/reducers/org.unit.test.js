@@ -981,6 +981,21 @@ describe('org reducer', () => {
       expect(extractTitlesAndNestings(oldHeaders)).toEqual(extractTitlesAndNestings(newHeaders));
     });
 
+    it('should advance to the next keyword when the keywords are separated by several spaces', () => {
+      const keywordsState = setUpStateForFile(
+        path,
+        '#+TODO: START  INPROGRESS | FINISHED\n* START Task\n'
+      );
+      const headerId = keywordsState.org.present.getIn(['files', path, 'headers', 0, 'id']);
+      const newHeaders = reducer(
+        keywordsState.org.present,
+        types.advanceTodoState(headerId)
+      ).getIn(['files', path, 'headers']);
+      expect(headerWithId(newHeaders, headerId).getIn(['titleLine', 'todoKeyword'])).toEqual(
+        'INPROGRESS'
+      );
+    });
+
     it('should advance DONE state', () => {
       const oldHeaders = state.org.present.getIn(['files', path, 'headers']);
       const newHeaders = reducer(state.org.present, types.advanceTodoState(doneHeaderId)).getIn([
