@@ -140,14 +140,7 @@ const doSync = ({
   // (indicated by `forceAction === 'manual'`). Then, do what the user
   // requests.
   if (getState().base.get('isLoading').includes(path) && forceAction !== 'manual') {
-    // Since there is a quick succession of debounced requests to
-    // synchronize, the user likely is in a undo/redo workflow with
-    // potential new changes to the Org file in between. In such a
-    // situation, it is easy for the remote file to have a newer
-    // `lastModifiedAt` date than the `lastSyncAt` date. Hence,
-    // pushing is the right action - no need for the modal to ask the
-    // user for her request to pull/push or cancel.
-    dispatch(sync({ forceAction: 'push' }));
+    dispatch(sync({ forceAction, successMessage, shouldSuppressMessages, path }));
     return;
   }
 
