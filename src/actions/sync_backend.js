@@ -201,7 +201,9 @@ export const pushBackup = (pathOrFileId, contents) => {
     switch (client.type) {
       case 'Dropbox':
       case 'WebDAV':
-        client.createFile(`${pathOrFileId}.organice-bak`, contents);
+        client
+          .createFile(`${pathOrFileId}.organice-bak`, contents)
+          .catch((error) => console.warn(`Could not back up ${pathOrFileId}`, error));
         break;
       case 'GitLab':
       case 'Forgejo':
