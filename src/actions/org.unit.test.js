@@ -1380,6 +1380,19 @@ describe('org actions', () => {
         expect(client.createFile).not.toHaveBeenCalled();
       });
 
+      it('undoes every archive action in the sample, whose archive file is not loaded again', async () => {
+        const samplePath = STATIC_FILE_PREFIX + 'sample';
+        const store = createStoreWith({ files: { [samplePath]: '* A\n* B\n* C\n' } });
+        await store.dispatch(archiveHeader(samplePath, headerId(store, 'A', samplePath)));
+        await store.dispatch(archiveHeader(samplePath, headerId(store, 'B', samplePath)));
+
+        undo(store);
+        undo(store);
+
+        expect(titlesIn(store, samplePath)).toEqual(['A', 'B', 'C']);
+        expect(titlesIn(store, samplePath + '_archive')).toEqual([]);
+      });
+
       it('archives into the pushed archive file when an edit is undone during the push', async () => {
         const client = createBackend(
           { [path]: '* A\n* B\n', [archivePath]: '* Old\n' },
