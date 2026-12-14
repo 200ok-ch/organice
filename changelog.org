@@ -17,6 +17,9 @@ When there are updates to the changelog, you will be notified and see a 'gift' i
 
 * [2026-12-13 Sun]
 ** Added
+*** Follow internal links to headers with a =CUSTOM_ID=
+    - Clicking a link like =[[#demo_link][change request]]= selects the header in the same file which has the property =:CUSTOM_ID: demo_link=, opens its parents and scrolls it into view.
+    - Issue: https://github.com/200ok-ch/organice/issues/879
 *** The iOS app is available as a beta on TestFlight
     - organice is not yet on the App Store, but you can already install the iOS app through Apple's TestFlight: https://testflight.apple.com/join/SbZGntqS
     - It adds notifications for SCHEDULED and DEADLINE items and capturing todos with Siri.

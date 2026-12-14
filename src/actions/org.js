@@ -11,7 +11,7 @@ import {
 } from './base';
 import { exportOrg } from '../lib/export_org';
 import substituteTemplateVariables from '../lib/capture_template_substitution';
-import { headerWithPath, STATIC_FILE_PREFIX } from '../lib/org_utils';
+import { headerWithCustomId, headerWithPath, STATIC_FILE_PREFIX } from '../lib/org_utils';
 
 import sampleCaptureTemplates from '../lib/sample_capture_templates';
 
@@ -298,6 +298,20 @@ export const selectHeaderWithRawTitle = (path, rawTitle) => (dispatch, getState)
     dispatch(selectHeaderAndOpenParents(path, header.get('id')));
   } else {
     dispatch(setPath(path));
+  }
+};
+
+// Follows an internal link like [[#custom_id]] to the header in the
+// current file which has the matching CUSTOM_ID property.
+export const selectHeaderWithCustomId = (customId) => (dispatch, getState) => {
+  const path = getState().org.present.get('path');
+  const headers = getState().org.present.getIn(['files', path, 'headers']);
+  const header = headers && headerWithCustomId(headers, customId);
+  if (header) {
+    // The file is already displayed, so don't go through setPath (which
+    // would also clear the undo history).
+    dispatch({ type: 'OPEN_PARENTS_OF_HEADER', headerId: header.get('id') });
+    dispatch(selectHeader(header.get('id')));
   }
 };
 

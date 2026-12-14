@@ -773,6 +773,20 @@ export const extractAllOrgProperties = (headers) =>
     .filter((x) => !x.isEmpty())
     .flatten();
 
+// Find the header whose CUSTOM_ID property equals `customId`, as
+// targeted by internal links like [[#custom_id]]. Property names are
+// case-insensitive: https://orgmode.org/manual/Property-Syntax.html
+export const headerWithCustomId = (headers, customId) =>
+  headers.find((header) =>
+    header
+      .get('propertyListItems')
+      .some(
+        (item) =>
+          item.get('property').toLowerCase() === 'custom_id' &&
+          attributedStringToRawText(item.get('value')).trim() === customId
+      )
+  );
+
 export const computeAllPropertyNames = (allOrgProperties) =>
   allOrgProperties
     .map(([x]) => x)
