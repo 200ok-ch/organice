@@ -1,7 +1,7 @@
 import { Map, Set, fromJS } from 'immutable';
 import { applyMiddleware, createStore } from 'redux';
 import thunk from 'redux-thunk';
-import { ActionCreators } from 'redux-undo';
+import { ActionCreators, newHistory } from 'redux-undo';
 
 import rootReducer from '../reducers';
 import { parseOrg } from '../lib/parse_org';
@@ -526,8 +526,16 @@ describe('org actions', () => {
   });
 
   describe('archiveHeader', () => {
-    const path = '/todo.org';
-    const archivePath = '/todo.org_archive';
+    // Debounced syncs, debounced saves and archive actions are kept per
+    // path across tests, so every test uses paths of its own.
+    let testNumber = 0;
+    let path;
+    let archivePath;
+    beforeEach(() => {
+      testNumber += 1;
+      path = `/archive-${testNumber}/todo.org`;
+      archivePath = `${path}_archive`;
+    });
     const lastSyncAt = new Date('2026-06-01T00:00:00.000Z');
     const beforeLastSync = '2026-01-01T00:00:00.000Z';
     const afterLastSync = '2026-07-01T00:00:00.000Z';
@@ -615,6 +623,8 @@ describe('org actions', () => {
           })
         )
       );
+      // A history that starts with this state, as after loading the files
+      state.org = newHistory([], state.org.present, []);
       const middleware = withLiveSync ? [thunk, liveSync] : [thunk];
       return createStore(rootReducer, state, applyMiddleware(...middleware));
     };
@@ -1160,7 +1170,7 @@ describe('org actions', () => {
         // which starts the history again.
         store.dispatch(updateHeaderTitle(headerId(store, 'B'), 'B1'));
         store.dispatch(updateHeaderTitle(headerId(store, 'B1'), 'B2'));
-        expect(past(store)).toHaveLength(1);
+        expect(past(store)).toHaveLength(2);
 
         const archiving = store.dispatch(archiveHeader(path, headerId(store, 'A')));
         await archivePushStarted(client);
