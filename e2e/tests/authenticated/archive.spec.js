@@ -125,6 +125,36 @@ test.describe('Archiving', () => {
     await expect.poll(remoteFile('/todo.org')).toEqual('* Projects :work:\n* Keep me\n');
   });
 
+  test('undo puts the header back on the server, redo archives it again', async ({ page }) => {
+    webdavMock.addMockFile('/todo.org_archive', '* Archived before\n');
+    await openTodoFileAndSelect(page, 'Write report');
+    await longPressRefile(page);
+    await expect(header(page, 'Write report')).toHaveCount(0);
+    await expect
+      .poll(remoteFile('/todo.org_archive'))
+      .toMatch(/^\* Archived before\n\n\* TODO Write report\n/);
+    await expect.poll(remoteFile('/todo.org')).toEqual('* Projects :work:\n* Keep me\n');
+    const archivedText = remoteFile('/todo.org_archive')();
+
+    await page.getByTitle('Undo').click();
+
+    await expect(header(page, 'Write report')).toBeVisible();
+    await expect.poll(remoteFile('/todo.org'), { timeout: 10000 }).toEqual(TODO_FILE);
+    await expect
+      .poll(remoteFile('/todo.org_archive'), { timeout: 10000 })
+      .toEqual('* Archived before\n');
+    await expect(page.getByText('Sync conflict')).toHaveCount(0);
+
+    await page.getByTitle('Redo').click();
+
+    await expect(header(page, 'Write report')).toHaveCount(0);
+    await expect
+      .poll(remoteFile('/todo.org'), { timeout: 10000 })
+      .toEqual('* Projects :work:\n* Keep me\n');
+    await expect.poll(remoteFile('/todo.org_archive'), { timeout: 10000 }).toEqual(archivedText);
+    await expect(page.getByText('Sync conflict')).toHaveCount(0);
+  });
+
   test('leaves the header where it is when the archive file cannot be saved', async ({ page }) => {
     webdavMock.addMockFile('/todo.org_archive', '* Archived before\n');
     // Registered after the mock, so this route handles requests first

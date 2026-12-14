@@ -1,5 +1,3 @@
-import { ActionCreators } from 'redux-undo';
-
 import {
   setLoadingMessage,
   hideLoadingMessage,
@@ -406,8 +404,8 @@ const refreshArchiveFile = (sourcePath, archivePath) => (dispatch, getState) => 
 //
 // `archiveFileBefore` is the archive file in the store that the pushed
 // contents were computed from. When the store has another one by now
-// (undo went back to an older copy, a sync pulled the file, or it was
-// edited), moving the header into it would not give what was pushed:
+// (a sync pulled the file, it was edited, or undo went back to an older
+// copy), moving the header into it would not give what was pushed:
 // the header stays in the source file, and the archive file keeps its
 // `lastSyncAt`, so that its next sync sees the pushed version as a
 // change on the server instead of overwriting it.
@@ -431,9 +429,6 @@ const applyArchive = (action, pushedContents, archiveFileBefore) => (dispatch, g
   if (hasHeader(state, sourcePath, sourceHeaderId)) {
     // Live sync pushes the source file like after any edit.
     dispatch(action);
-    // Undo syncs only the opened file, and the history before the
-    // archive file was loaded doesn't have it. Undo is not offered.
-    dispatch(ActionCreators.clearHistory());
     // Unless the header changed during the push, the store has exactly
     // what was pushed.
     if (exportFile(getState(), archivePath) === pushedContents) {
@@ -485,7 +480,6 @@ export const archiveHeader = (path, headerId) => (dispatch, getState) => {
       dispatch(addNewFile(archivePath, archiveFilePreamble(path)));
     }
     dispatch(archiveSubtree(path, headerId, archivePath, new Date()));
-    dispatch(ActionCreators.clearHistory());
     dispatch(setDisappearingLoadingMessage('Archived', 2000));
     return Promise.resolve(true);
   }

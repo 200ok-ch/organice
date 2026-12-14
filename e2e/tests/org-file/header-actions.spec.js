@@ -70,6 +70,28 @@ test.describe('Header actions', () => {
     await expect(page.locator('.agenda__title', { hasText: 'Refile' })).toHaveCount(0);
   });
 
+  test('undo brings back the header archived in the sample', async ({ page, sample }) => {
+    await sample.select('Tap on any header to open it');
+    const refile = page
+      .locator('.header-action-drawer__ff-click-catcher-container', {
+        has: page.getByTestId('org-refile'),
+      })
+      .locator('.header-action-drawer__ff-click-catcher');
+    await expect(page.getByTestId('header-action-drawer')).toHaveCount(1);
+    await expect(page.getByTestId('header-action-drawer')).toHaveAttribute('data-at-rest', 'true');
+    await refile.hover();
+    await page.mouse.down();
+    await expect(sample.header('Tap on any header to open it')).toHaveCount(0);
+    await page.mouse.up();
+
+    // Without signing in, there are no undo buttons: the keyboard shortcut
+    // undoes while a header is selected.
+    await sample.select('Actions');
+    await page.keyboard.press('Control+/');
+
+    await expect(sample.header('Tap on any header to open it')).toBeVisible();
+  });
+
   // Touch screens: the browser follows a touch with mouse events and a
   // click, which must not also run the tap action after a long-press.
   // Chromium only: touches that are held need the DevTools protocol.

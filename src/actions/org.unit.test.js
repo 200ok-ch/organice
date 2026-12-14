@@ -1,6 +1,7 @@
 import { Map, Set, fromJS } from 'immutable';
 import { applyMiddleware, createStore } from 'redux';
 import thunk from 'redux-thunk';
+import { ActionCreators } from 'redux-undo';
 
 import rootReducer from '../reducers';
 import { parseOrg } from '../lib/parse_org';
@@ -787,19 +788,6 @@ describe('org actions', () => {
       );
     });
 
-    it('does not offer to undo archiving', async () => {
-      const client = createBackend({ [path]: '* A\n* B\n', [archivePath]: '' });
-      const store = createStoreWith({ client, files: { [path]: '* A\n* B\n' } });
-      // The first undoable action only starts the history.
-      store.dispatch(updateHeaderTitle(headerId(store, 'B'), 'C'));
-      store.dispatch(updateHeaderTitle(headerId(store, 'C'), 'D'));
-      expect(store.getState().org.past.length).toBeGreaterThan(0);
-
-      await store.dispatch(archiveHeader(path, headerId(store, 'A')));
-
-      expect(store.getState().org.past).toEqual([]);
-    });
-
     it('loads an archive file that exists, without opening it', async () => {
       const client = createBackend({ [path]: '* A\n* B\n', [archivePath]: '* Old\n' });
       const store = createStoreWith({ client, files: { [path]: '* A\n* B\n' } });
@@ -1073,7 +1061,7 @@ describe('org actions', () => {
 
         const archiving = store.dispatch(archiveHeader(path, headerId(store, 'A')));
         await archivePushStarted(client);
-        // Like undo, which goes back to the copy from before the refresh
+        // Another copy of the archive file replaces the refreshed one
         store.dispatch({
           type: 'PARSE_FILE',
           path: archivePath,
@@ -1129,6 +1117,300 @@ describe('org actions', () => {
         expect(titlesIn(store, path)).toEqual(['A', 'B']);
         expect(titlesIn(store, archivePath)).toEqual(['Old', 'Archived elsewhere']);
         expect(store.getState().base.get('activePopup')).toBeFalsy();
+      });
+    });
+
+    // Archiving is an ordinary step in the undo history. Undo and redo
+    // sync the two files like any other edit.
+    describe('undo and redo', () => {
+      beforeEach(() => jest.useFakeTimers());
+      afterEach(() => {
+        // Let the debounced syncs of this test expire
+        jest.advanceTimersByTime(60000);
+        jest.useRealTimers();
+      });
+
+      const undo = (store) => store.dispatch(ActionCreators.undo());
+      const redo = (store) => store.dispatch(ActionCreators.redo());
+      const past = (store) => store.getState().org.past;
+      const activePopup = (store) => store.getState().base.get('activePopup');
+      const headersIn = (orgState, filePath) => orgState.getIn(['files', filePath, 'headers']);
+      const titlesOf = (orgState, filePath) =>
+        headersIn(orgState, filePath)
+          .map((header) => header.getIn(['titleLine', 'rawTitle']))
+          .toJS();
+      // Archives the header `title` of `path`, and waits for the syncs
+      const archive = async (store, title) => {
+        const archiving = store.dispatch(archiveHeader(path, headerId(store, title)));
+        await runFor(10);
+        expect(await archiving).toBe(true);
+      };
+
+      it('records archiving as one step after the refreshed archive file', async () => {
+        const client = createBackend(
+          { [path]: '* A\n* B\n', [archivePath]: '* Old\n' },
+          { holdUpdateOf: archivePath }
+        );
+        const store = createStoreWith({
+          client,
+          withLiveSync: true,
+          files: { [path]: '* A\n* B\n' },
+        });
+        // Edits before archiving: refreshing the archive file loads it,
+        // which starts the history again.
+        store.dispatch(updateHeaderTitle(headerId(store, 'B'), 'B1'));
+        store.dispatch(updateHeaderTitle(headerId(store, 'B1'), 'B2'));
+        expect(past(store)).toHaveLength(1);
+
+        const archiving = store.dispatch(archiveHeader(path, headerId(store, 'A')));
+        await archivePushStarted(client);
+        expect(past(store)).toEqual([]);
+        // The archive file that the pushed text is computed from
+        const refreshedArchiveHeaders = headersIn(store.getState().org.present, archivePath);
+        client.release();
+        await runFor(10);
+
+        expect(await archiving).toBe(true);
+        expect(past(store)).toHaveLength(1);
+        const beforeArchiving = past(store)[0];
+        expect(headersIn(beforeArchiving, archivePath)).toBe(refreshedArchiveHeaders);
+        expect(titlesOf(beforeArchiving, path)).toEqual(['A', 'B2']);
+        expect(titlesOf(beforeArchiving, archivePath)).toEqual(['Old']);
+      });
+
+      it('keeps the history when the archive file is only pushed, not loaded', async () => {
+        const client = createBackend({ [path]: '* A\n* B\n', [archivePath]: '* Old\n' });
+        const store = createStoreWith({
+          client,
+          withLiveSync: true,
+          files: { [path]: '* A\n* B\n', [archivePath]: { contents: '* Edited\n', isDirty: true } },
+        });
+        store.dispatch(updateHeaderTitle(headerId(store, 'B'), 'B1'));
+        store.dispatch(updateHeaderTitle(headerId(store, 'B1'), 'B2'));
+        const stepsBefore = past(store).length;
+
+        await archive(store, 'A');
+
+        expect(past(store)).toHaveLength(stepsBefore + 1);
+        undo(store);
+        await runFor(10);
+        expect(titlesIn(store, path)).toEqual(['A', 'B2']);
+        expect(client.remote[archivePath]).toEqual('* Edited\n');
+        undo(store);
+        await runFor(10);
+        expect(titlesIn(store, path)).toEqual(['A', 'B1']);
+        expect(activePopup(store)).toBeFalsy();
+      });
+
+      it('restores both remote files on undo and archives again on redo', async () => {
+        const client = createBackend({ [path]: '* A\n* B\n', [archivePath]: '* Old\n' });
+        const store = createStoreWith({
+          client,
+          withLiveSync: true,
+          files: { [path]: '* A\n* B\n' },
+        });
+        await archive(store, 'A');
+        const archivedText = client.remote[archivePath];
+        expect(client.remote[path]).toEqual('* B\n');
+
+        undo(store);
+        await runFor(10);
+
+        expect(titlesIn(store, path)).toEqual(['A', 'B']);
+        expect(titlesIn(store, archivePath)).toEqual(['Old']);
+        expect(client.remote[path]).toEqual('* A\n* B\n');
+        expect(client.remote[archivePath]).toEqual('* Old\n');
+        expect(activePopup(store)).toBeFalsy();
+        expect(isDirty(store, path)).toBe(false);
+        expect(isDirty(store, archivePath)).toBe(false);
+        expect(client.updateFile).not.toHaveBeenCalledWith(
+          expect.anything(),
+          expect.anything(),
+          expect.objectContaining({ force: true })
+        );
+
+        redo(store);
+        await runFor(10);
+
+        expect(titlesIn(store, path)).toEqual(['B']);
+        expect(titlesIn(store, archivePath)).toEqual(['Old', 'A']);
+        expect(client.remote[path]).toEqual('* B\n');
+        expect(client.remote[archivePath]).toEqual(archivedText);
+        expect(activePopup(store)).toBeFalsy();
+        expect(isDirty(store, path)).toBe(false);
+        expect(isDirty(store, archivePath)).toBe(false);
+      });
+
+      it('restores both remote files on an undo right after archiving', async () => {
+        const client = createBackend(
+          { [path]: '* A\n* B\n', [archivePath]: '* Old\n' },
+          { holdUpdateOf: archivePath }
+        );
+        const store = createStoreWith({
+          client,
+          withLiveSync: true,
+          files: { [path]: '* A\n* B\n' },
+        });
+        const archiving = store.dispatch(archiveHeader(path, headerId(store, 'A')));
+        await archivePushStarted(client);
+        let archived = false;
+        archiving.then(() => (archived = true));
+        client.release();
+        // Without running timers: before live sync has pushed the source
+        for (let i = 0; i < 10 && !archived; i++) {
+          await flushPromises();
+        }
+        expect(archived).toBe(true);
+        expect(titlesIn(store, path)).toEqual(['B']);
+
+        undo(store);
+        await runFor(10);
+
+        expect(titlesIn(store, path)).toEqual(['A', 'B']);
+        expect(titlesIn(store, archivePath)).toEqual(['Old']);
+        expect(client.remote[path]).toEqual('* A\n* B\n');
+        expect(client.remote[archivePath]).toEqual('* Old\n');
+        expect(activePopup(store)).toBeFalsy();
+        expect(isDirty(store, path)).toBe(false);
+        expect(isDirty(store, archivePath)).toBe(false);
+      });
+
+      it('asks before undo overwrites an archive file that changed elsewhere', async () => {
+        const client = createBackend({ [path]: '* A\n* B\n', [archivePath]: '* Old\n' });
+        const store = createStoreWith({
+          client,
+          withLiveSync: true,
+          files: { [path]: '* A\n* B\n' },
+        });
+        await archive(store, 'A');
+        const changedElsewhere = `${client.remote[archivePath]}* Archived in Emacs\n`;
+        client.changeElsewhere(archivePath, changedElsewhere);
+
+        undo(store);
+        await runFor(10);
+
+        expect(activePopup(store).get('type')).toEqual('sync-confirmation');
+        expect(activePopup(store).getIn(['data', 'path'])).toEqual(archivePath);
+        expect(client.remote[archivePath]).toEqual(changedElsewhere);
+        expect(isDirty(store, archivePath)).toBe(true);
+        expect(titlesIn(store, archivePath)).toEqual(['Old']);
+        // The source has the header again; it is in both remote files now.
+        expect(client.remote[path]).toEqual('* A\n* B\n');
+      });
+
+      it('undoes archiving with the second undo after an edit', async () => {
+        const client = createBackend({ [path]: '* A\n* B\n', [archivePath]: '* Old\n' });
+        const store = createStoreWith({
+          client,
+          withLiveSync: true,
+          files: { [path]: '* A\n* B\n' },
+        });
+        await archive(store, 'A');
+        store.dispatch(updateHeaderTitle(headerId(store, 'B'), 'B2'));
+        await runFor(10);
+        expect(client.remote[path]).toEqual('* B2\n');
+
+        undo(store);
+        await runFor(10);
+        expect(client.remote[path]).toEqual('* B\n');
+        expect(titlesIn(store, archivePath)).toEqual(['Old', 'A']);
+
+        undo(store);
+        await runFor(10);
+
+        expect(titlesIn(store, path)).toEqual(['A', 'B']);
+        expect(titlesIn(store, archivePath)).toEqual(['Old']);
+        expect(client.remote[path]).toEqual('* A\n* B\n');
+        expect(client.remote[archivePath]).toEqual('* Old\n');
+        expect(past(store)).toEqual([]);
+        expect(activePopup(store)).toBeFalsy();
+      });
+
+      it('undoes only the last of two archive actions', async () => {
+        const client = createBackend({ [path]: '* A\n* B\n* C\n', [archivePath]: '* Old\n' });
+        const store = createStoreWith({
+          client,
+          withLiveSync: true,
+          files: { [path]: '* A\n* B\n* C\n' },
+        });
+        await archive(store, 'A');
+        await archive(store, 'B');
+        expect(past(store)).toHaveLength(1);
+
+        undo(store);
+        await runFor(10);
+
+        expect(past(store)).toEqual([]);
+        expect(titlesIn(store, path)).toEqual(['B', 'C']);
+        expect(titlesIn(store, archivePath)).toEqual(['Old', 'A']);
+        expect(client.remote[path]).toEqual('* B\n* C\n');
+        expect(hasRemoteHeader(client.remote[archivePath], 'A')).toBe(true);
+        expect(hasRemoteHeader(client.remote[archivePath], 'B')).toBe(false);
+        expect(activePopup(store)).toBeFalsy();
+      });
+
+      it('undoes and redoes archiving the sample in memory', async () => {
+        const samplePath = STATIC_FILE_PREFIX + 'sample';
+        const sampleArchivePath = samplePath + '_archive';
+        const client = createBackend({});
+        const store = createStoreWith({
+          client,
+          withLiveSync: true,
+          files: { [samplePath]: '* A\n* B\n' },
+        });
+        expect(
+          await store.dispatch(archiveHeader(samplePath, headerId(store, 'A', samplePath)))
+        ).toBe(true);
+        await runFor(10);
+
+        undo(store);
+        await runFor(10);
+
+        expect(titlesIn(store, samplePath)).toEqual(['A', 'B']);
+        expect(titlesIn(store, sampleArchivePath)).toEqual([]);
+
+        redo(store);
+        await runFor(10);
+
+        expect(titlesIn(store, samplePath)).toEqual(['B']);
+        expect(titlesIn(store, sampleArchivePath)).toEqual(['A']);
+        expect(client.getFileContents).not.toHaveBeenCalled();
+        expect(client.getFileContentsAndMetadata).not.toHaveBeenCalled();
+        expect(client.updateFile).not.toHaveBeenCalled();
+        expect(client.createFile).not.toHaveBeenCalled();
+      });
+
+      it('marks both files as unsynced on undo and redo with live sync off', async () => {
+        const client = createBackend({ [path]: '* A\n* B\n', [archivePath]: '* Old\n' });
+        const store = createStoreWith({ client, files: { [path]: '* A\n* B\n' } });
+        await archive(store, 'A');
+        expect(pushedPaths(client)).toEqual([archivePath]);
+        expect(isDirty(store, path)).toBe(true);
+        expect(isDirty(store, archivePath)).toBe(false);
+
+        undo(store);
+        await runFor(10);
+
+        expect(titlesIn(store, path)).toEqual(['A', 'B']);
+        expect(titlesIn(store, archivePath)).toEqual(['Old']);
+        expect(isDirty(store, path)).toBe(true);
+        expect(isDirty(store, archivePath)).toBe(true);
+        expect(pushedPaths(client)).toEqual([archivePath]);
+
+        redo(store);
+        await runFor(10);
+        expect(isDirty(store, path)).toBe(true);
+        expect(isDirty(store, archivePath)).toBe(true);
+        expect(pushedPaths(client)).toEqual([archivePath]);
+
+        // The sync button pushes both files
+        store.dispatch(sync({ forceAction: 'manual' }));
+        await runFor(10);
+        expect(client.remote[path]).toEqual('* B\n');
+        expect(hasRemoteHeader(client.remote[archivePath], 'A')).toBe(true);
+        expect(isDirty(store, path)).toBe(false);
+        expect(isDirty(store, archivePath)).toBe(false);
+        expect(activePopup(store)).toBeFalsy();
       });
     });
   });
