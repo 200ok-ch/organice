@@ -138,3 +138,82 @@ test runs against the WebDAV mock instead.
 - `yarn test`, `yarn lint`, the e2e suite.
 - TestFlight build from the branch through the `TestFlight` workflow, to
   try the long-press on an iPhone.
+
+## Findings while implementing
+
+Decided by test (`emacs --batch -Q`, Emacs 31.1, Org of Emacs 31.1;
+`test_helpers/fixtures/archive/generate.sh` makes the expected files):
+
+- **Preamble (point 5):** organice parses and exports the Emacs preamble
+  unchanged. A new archive file is created on the back-end with
+  `#    -*- mode: org -*-\n\n\nArchived entries from file <path>\n\n`;
+  archiving then adds the newline Emacs inserts before the subtree. An
+  existing but empty archive file gets the mode line only, like Emacs.
+- **Separator:** Emacs inserts a newline at the end of the archive file
+  before every subtree, so entries are separated by one blank line
+  (two if the file already ended with one). organice appends that
+  newline to the description of the last header (or to the lines before
+  the first header).
+- **Tags:** Emacs re-aligns the tags of every header whose level changes
+  (the subtree promoted to level 1), and leaves a top-level header as it
+  is. organice trims the whitespace before the tags of the moved headers
+  when their level changes, so the export aligns them at column 77.
+- **Properties:** an existing `ARCHIVE_*` property is replaced in place;
+  new ones are appended in the order time, file, olpath, category, todo,
+  itags. Empty values are left out.
+- **`ARCHIVE_OLPATH`:** titles without priority, statistics cookies and
+  `COMMENT`; links show their description; joined with `/`.
+- **`ARCHIVE_ITAGS`:** `#+FILETAGS:` first, then the tags of the
+  ancestors from the top, without duplicates and without the header's
+  own tags.
+- **`ARCHIVE_CATEGORY`:** the `CATEGORY` property (inherited), else the
+  last `#+CATEGORY:` line of the file, else the file name without
+  extension.
+- **Statistics cookies** of the former parent are updated, as Emacs does.
+- The comparison uses `org-adapt-indentation` nil (the Emacs default)
+  and organice's export without indentation. With indentation, organice
+  indents the drawers of the archived header for level 1, as Emacs does
+  with `org-adapt-indentation` t.
+
+Decisions:
+
+- **Undo:** not offered. Undo syncs only the opened file, and the history
+  from before the archive file was loaded lacks it. `archiveHeader`
+  clears the undo history after archiving.
+- **Where the thunk lives:** `archiveHeader` is in
+  `src/actions/sync_backend.js`, not `src/actions/org.js`: it needs
+  `pushBackup` and the loading of files from there, and `sync_backend.js`
+  already imports `org.js`. `org.js` has the plain action creator
+  `archiveSubtree`. `Header` binds the sync back-end actions.
+- **Loading the archive file:** an unsynced local copy, else
+  `getFileContents` (with the `.organice-bak` backup like `fetchFile`),
+  `parseFile`, `lastSyncAt` and clean; the opened file and the undo
+  history are not touched. Concurrent archive actions share one loading
+  promise per archive path. When the header is gone after loading (e.g.
+  the file was pulled meanwhile), nothing is archived.
+- **"Not found":** a back-end rejects without an error only for a missing
+  file. Dropbox and WebDAV did already; GitLab and Forgejo threw an error
+  with the status, and now reject without one on 404. GitLab commits
+  that GitLab refuses (e.g. creating a file that exists) used to pass
+  silently and now fail. Any other error aborts the archiving. The
+  archive file is created only after a "not found"; if creating fails,
+  the header stays.
+- **Sync:** both files become dirty; live sync pushes them as for
+  refile.
+- **Tutorial:** the unauthenticated sample has no loading indicator, so
+  a message would not be seen. The sample archives into an archive file
+  that lives in memory only (static files are never synced or stored),
+  so the long-press can be tried there. The e2e tests cover the sample
+  and, with the WebDAV mock, a new and an existing archive file and the
+  short tap.
+
+Known limitations:
+
+- Body text is not re-indented when the level changes; Emacs with
+  `org-adapt-indentation` t shifts body lines that are all indented.
+- organice cannot tell a file without a final newline apart; Emacs then
+  adds no blank line before the archived subtree.
+- A document-level property drawer (before the first header) is not used
+  for `ARCHIVE_CATEGORY`.
+- Between the "not found" and the creation of the archive file, another
+  client could create it; Dropbox and WebDAV would overwrite it then.
