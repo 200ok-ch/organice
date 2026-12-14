@@ -532,15 +532,22 @@ describe('org actions', () => {
     const afterLastSync = '2026-07-01T00:00:00.000Z';
 
     // An in-memory sync back-end. `modifiedAt` is the time of the last
-    // remote change of each file. `holdUpdateOf` keeps the first push of a
+    // remote change of each file; like a real back-end, every write sets
+    // it to the current time. `holdUpdateOf` keeps the first push of a
     // file pending until `release()` is called.
     const createBackend = (
       remote,
       { modifiedAt = {}, failUpdateOf = null, holdUpdateOf = null } = {}
     ) => {
       const missing = (filePath) => !(filePath in remote);
+      const writeRemote = (filePath, contents) => {
+        remote[filePath] = contents;
+        modifiedAt[filePath] = new Date().toISOString();
+      };
       const backend = {
         remote,
+        // Another client writes `filePath`.
+        changeElsewhere: writeRemote,
         // Contents of both remote files after every push
         snapshots: [],
         release: () => {},
@@ -560,7 +567,7 @@ describe('org actions', () => {
             return Promise.reject(new Error('Insufficient Storage'));
           }
           const write = () => {
-            remote[filePath] = contents;
+            writeRemote(filePath, contents);
             backend.snapshots.push({ [path]: remote[path], [archivePath]: remote[archivePath] });
           };
           // Only the first push is held
@@ -577,7 +584,7 @@ describe('org actions', () => {
           return Promise.resolve();
         }),
         createFile: jest.fn((filePath, contents) => {
-          remote[filePath] = contents;
+          writeRemote(filePath, contents);
           return Promise.resolve();
         }),
       };
@@ -630,6 +637,35 @@ describe('org actions', () => {
     // Whether a remote file has the header with `title`
     const hasRemoteHeader = (contents, title) =>
       new RegExp(`^\\*+ ${title}$`, 'm').test(contents || '');
+
+    // With fake timers: runs promises and timers (debounced syncs) for
+    // `seconds`.
+    const runFor = async (seconds) => {
+      for (let i = 0; i < seconds * 4; i++) {
+        await flushPromises();
+        jest.advanceTimersByTime(250);
+      }
+      await flushPromises();
+    };
+    const archivePushStarted = async (client) => {
+      for (let i = 0; i < 40 && !pushedPaths(client).includes(archivePath); i++) {
+        await runFor(0.25);
+      }
+      expect(pushedPaths(client)).toContain(archivePath);
+    };
+    const neverLost = (client, title) =>
+      client.snapshots.every(
+        (remote) =>
+          hasRemoteHeader(remote[path], title) || hasRemoteHeader(remote[archivePath], title)
+      );
+    const fileText = (store, filePath) =>
+      exportOrg({
+        headers: store.getState().org.present.getIn(['files', filePath, 'headers']),
+        linesBeforeHeadings: store
+          .getState()
+          .org.present.getIn(['files', filePath, 'linesBeforeHeadings']),
+        dontIndent: store.getState().base.get('shouldNotIndentOnExport'),
+      });
 
     beforeEach(() => jest.spyOn(console, 'error').mockImplementation(() => {}));
     afterEach(() => jest.restoreAllMocks());
@@ -891,34 +927,6 @@ describe('org actions', () => {
         jest.advanceTimersByTime(60000);
         jest.useRealTimers();
       });
-
-      // Runs promises and timers (debounced syncs) for `seconds`
-      const runFor = async (seconds) => {
-        for (let i = 0; i < seconds * 4; i++) {
-          await flushPromises();
-          jest.advanceTimersByTime(250);
-        }
-        await flushPromises();
-      };
-      const archivePushStarted = async (client) => {
-        for (let i = 0; i < 40 && !pushedPaths(client).includes(archivePath); i++) {
-          await runFor(0.25);
-        }
-        expect(pushedPaths(client)).toContain(archivePath);
-      };
-      const neverLost = (client, title) =>
-        client.snapshots.every(
-          (remote) =>
-            hasRemoteHeader(remote[path], title) || hasRemoteHeader(remote[archivePath], title)
-        );
-      const fileText = (store, filePath) =>
-        exportOrg({
-          headers: store.getState().org.present.getIn(['files', filePath, 'headers']),
-          linesBeforeHeadings: store
-            .getState()
-            .org.present.getIn(['files', filePath, 'linesBeforeHeadings']),
-          dontIndent: store.getState().base.get('shouldNotIndentOnExport'),
-        });
 
       it('syncs the source file only after the archive file is pushed', async () => {
         const client = createBackend({ [path]: '* A\n* B\n', [archivePath]: '* Old\n' });
