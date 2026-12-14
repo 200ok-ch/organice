@@ -165,11 +165,70 @@ Consequence to state in the changelog: after a pull, or after another
 file was loaded (for example a capture target or a file loaded on
 startup that arrives late), the undo history starts again.
 
+## Findings during implementation
+
+Checked in the code and in redux-undo 1.1.0
+(`node_modules/redux-undo/dist/redux-undo.mjs`) before implementing.
+
+- **`clearHistoryType` with `neverSkipReducer` does not reset the
+  history to the loaded state.** For an action in `clearHistoryType`,
+  redux-undo first builds a new history from the _old_ `present`
+  (`past`, `future` empty, `_latestUnfiltered` = old `present`) and only
+  then, with `neverSkipReducer`, runs the reducer and spreads the result
+  into `present`. `_latestUnfiltered` keeps the state from before the
+  load. The next undoable edit pushes `_latestUnfiltered` into `past`, so
+  one undo after "load, edit" brings back the state from _before the
+  load_. Reproduced with a small reducer: after `LOAD` and one edit,
+  `past` held the pre-load state and `undo` restored it.
+  `ignoreInitialState: true` does not help: `_latestUnfiltered` is then
+  `null`, and the first edit after every load (and after every
+  `CLEAR_HISTORY`, e.g. opening a file) cannot be undone. `initTypes`
+  returns the initial history of the store, not the loaded state.
+- **`neverSkipReducer`** makes redux-undo also run the wrapped reducer on
+  the new `present` for `UNDO`, `REDO`, the jumps and `CLEAR_HISTORY`
+  (the history is spread, `_latestUnfiltered` stays the restored state).
+  The org reducer returns the state unchanged for these actions (they are
+  not `dirtying`, so the wrapper marks nothing and recomputes nothing).
+  It is not needed with the decision below and is not set.
+- **Decision for step 4:** a small reducer enhancer next to the
+  configuration of `undoable` (`src/reducers/history.js`,
+  `resetHistoryOn(actionTypes)`): it reduces the action through the
+  undoable reducer as usual, and for the listed types then reduces
+  redux-undo's own `CLEAR_HISTORY`, which makes the resulting state the
+  only one (`past`, `future` empty, `_latestUnfiltered` = `present`).
+  The list is declared once in `src/reducers/index.js`.
+- **Actions that add, replace or remove a file in `files`:** only
+  `PARSE_FILE` (download, pull, restoring an unsynced local copy) and
+  `ADD_NEW_FILE` (creating a file). Sign out does not change `files` (it
+  clears the storage; the app then starts over), and no action removes a
+  file from `files`. `loadCachedFiles` fills the initial state before the
+  store exists, so the history starts with these files.
+- **How edits persist the dirty flag:** the live sync middleware calls
+  `saveEditedFileDebounced`, which stores contents, `isDirty` and
+  `lastSyncAt` of the state together (`saveFileFromState`). Files changed
+  by time travel take the same path; a separate `persistIsDirty` would
+  only write a subset of the same record.
+- **Content:** `exportOrg` reads only `headers` and
+  `linesBeforeHeadings`. `todoKeywordSets` and `fileConfigLines` are
+  derived from `linesBeforeHeadings` when parsing and never exported;
+  they are not compared.
+- **Callers of undo/redo:** `HeaderBar` (buttons) and `OrgFile` (the
+  undo keyboard shortcut) bind redux-undo's `ActionCreators`; once the
+  overrides are gone they dispatch plain `UNDO`/`REDO` actions, which the
+  middleware sees. `src/lib/native_app.test.js` dispatches
+  `ActionCreators.undo()` as well.
+- **Deferred sync in `doSync`:** it re-enqueues the same request with its
+  own options (`path`, messages, `forceAction`) instead of only
+  `{ path }`. A request that is deferred stays the request it was: a
+  live sync stays quiet, and a push the user chose in the conflict dialog
+  stays the user's choice. Nothing is forced that was not forced before
+  deferring.
+
 ## Files to change
 
 - `src/reducers/index.js`: configuration of `undoable`, enhancer wired
   in, overrides removed
-- new `src/reducers/time_travel.js` (or similar) with unit tests
+- new `src/reducers/history.js` (time travel keeps the bookkeeping, loading resets the history) with unit tests
 - `src/middleware/live_sync.js` and its tests
 - `src/actions/org.js` (`doSync`), `src/actions/sync_backend.js`
   (`fetchFile`)
