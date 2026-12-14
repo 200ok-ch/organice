@@ -37,7 +37,6 @@ export const parseFile = (path, contents) => (dispatch, getState) => {
     path,
     contents,
   });
-  dispatch(applyOpennessState(path));
 };
 
 export const setLastSyncAt = (lastSyncAt, path) => ({
@@ -140,14 +139,7 @@ const doSync = ({
   // (indicated by `forceAction === 'manual'`). Then, do what the user
   // requests.
   if (getState().base.get('isLoading').includes(path) && forceAction !== 'manual') {
-    // Since there is a quick succession of debounced requests to
-    // synchronize, the user likely is in a undo/redo workflow with
-    // potential new changes to the Org file in between. In such a
-    // situation, it is easy for the remote file to have a newer
-    // `lastModifiedAt` date than the `lastSyncAt` date. Hence,
-    // pushing is the right action - no need for the modal to ask the
-    // user for her request to pull/push or cancel.
-    dispatch(sync({ forceAction: 'push' }));
+    dispatch(sync({ forceAction, successMessage, shouldSuppressMessages, path }));
     return;
   }
 
@@ -467,11 +459,6 @@ export const setOpennessState = (path, opennessState) => ({
   type: 'SET_OPENNESS_STATE',
   path,
   opennessState,
-});
-
-export const applyOpennessState = (path) => ({
-  type: 'APPLY_OPENNESS_STATE',
-  path,
 });
 
 // Normally, local copies are loaded before the app starts. If that

@@ -1,5 +1,3 @@
-import { ActionCreators } from 'redux-undo';
-
 import { setLoadingMessage, hideLoadingMessage, clearModalStack, setIsLoading } from './base';
 import {
   parseFile,
@@ -233,7 +231,6 @@ const fetchFile = (path) => {
         dispatch(parseFile(path, fileContents));
         dispatch(setLastSyncAt(addSeconds(new Date(), 5), path));
         dispatch(setDirty(false, path));
-        dispatch(ActionCreators.clearHistory());
       })
       .catch((error) => {
         console.error(`Downloading ${path} failed`, error);

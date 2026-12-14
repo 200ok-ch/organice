@@ -4,7 +4,7 @@
 import { Map, fromJS } from 'immutable';
 import { curry, forEach } from 'lodash/fp';
 import generateId from '../lib/id_generator';
-import reducer from './org';
+import reducer, { applyOpennessState } from './org';
 import rootReducer from './index';
 import * as types from '../actions/org';
 import { parseOrg } from '../lib/parse_org';
@@ -676,7 +676,7 @@ describe('org reducer', () => {
       });
 
       function openHeaders(state, opennessState) {
-        return reducer(state.set('opennessState', opennessState), types.applyOpennessState(path));
+        return applyOpennessState(state.set('opennessState', opennessState), { path });
       }
 
       describe('SELECT_PREVIOUS_VISIBLE_HEADER', () => {
@@ -2183,7 +2183,7 @@ describe('org reducer', () => {
     });
   });
 
-  describe('APPLY_OPENNESS_STATE', () => {
+  describe('PARSE_FILE applies the saved openness of the headers', () => {
     let state;
     const testOrgFile = readFixture('main_test_file');
     const path = 'testfile';
@@ -2195,9 +2195,11 @@ describe('org reducer', () => {
       state = setUpStateForFile(path, testOrgFile);
     });
 
-    it('should handle APPLY_OPENNESS_STATE', () => {
+    const parse = (state) => reducer(state, { type: 'PARSE_FILE', path, contents: testOrgFile });
+
+    it('opens the headers that were open', () => {
       const stateWithOpenness = state.org.present.set('opennessState', opennessState);
-      const newState = reducer(stateWithOpenness, types.applyOpennessState(path));
+      const newState = parse(stateWithOpenness);
 
       expect(
         headerWithPath(
@@ -2231,16 +2233,16 @@ describe('org reducer', () => {
       ).toEqual(true);
     });
 
-    it('should do nothing when no openness state is set', () => {
-      const oldState = state.org.present;
-      const newState = reducer(oldState, types.applyOpennessState(path));
-      expect(newState).toEqual(oldState);
+    const openedHeaders = (state) =>
+      state.getIn(['files', path, 'headers']).filter((header) => header.get('opened')).size;
+
+    it('opens no header when no openness state is set', () => {
+      expect(openedHeaders(parse(state.org.present))).toEqual(0);
     });
 
-    it('should do nothing when no openness state is set for the file', () => {
+    it('opens no header when no openness state is set for the file', () => {
       const stateWithOpenness = state.org.present.setIn(['opennessState', path], fromJS({}));
-      const newState = reducer(stateWithOpenness, types.applyOpennessState(path));
-      expect(newState).toEqual(stateWithOpenness);
+      expect(openedHeaders(parse(stateWithOpenness))).toEqual(0);
     });
   });
 
