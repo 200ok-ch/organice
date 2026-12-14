@@ -19,7 +19,7 @@ When there are updates to the changelog, you will be notified and see a 'gift' i
     - A short tap still opens the refile dialog.
     - Archiving needs a connection: organice saves the archive file with the header first, and only then removes the header from its file. If something fails, the header stays where it is; at worst, it is in both files.
     - See "Archiving" in the documentation.
-    - PR: PR_LINK_PLACEHOLDER
+    - PR: https://github.com/200ok-ch/organice/pull/1164
 ** Changed
 *** Undo and redo are synced like any other edit
     - With live sync on, undo and redo sync the files they change right away. With live sync off, these files are marked as having unsynced changes until you sync, like after any other edit. Before, undo and redo always pushed, even with live sync off.
@@ -37,17 +37,17 @@ When there are updates to the changelog, you will be notified and see a 'gift' i
     - PR: https://github.com/200ok-ch/organice/pull/1165
 *** GitLab: a refused save is reported
     - When GitLab refused to save a file, organice marked the file as saved anyway. Now it shows the error and keeps the changes to save them again.
-    - PR: PR_LINK_PLACEHOLDER
+    - PR: https://github.com/200ok-ch/organice/pull/1164
 *** WebDAV: a failed upload is reported
     - When a WebDAV server refused to save a file, organice marked the file as saved anyway. Now it shows the error and keeps the changes to save them again.
-    - PR: PR_LINK_PLACEHOLDER
+    - PR: https://github.com/200ok-ch/organice/pull/1164
 *** Long-pressing an icon with a finger runs only the long-press action
     - Long-pressing the plus icon with a finger to duplicate a header also added a new header when the finger lifted, or selected the header below. Now only the long-press action runs.
     - Moving the finger or scrolling while holding an icon no longer counts as a long-press.
-    - PR: PR_LINK_PLACEHOLDER
+    - PR: https://github.com/200ok-ch/organice/pull/1164
 *** Unsaved changes in files that are not open are saved again
     - When organice starts or comes back to the foreground, it now also syncs every loaded file with unsaved changes, not only the open file and the files loaded on startup.
-    - PR: PR_LINK_PLACEHOLDER
+    - PR: https://github.com/200ok-ch/organice/pull/1164
 
 * [2026-12-13 Sun]
 ** Added
