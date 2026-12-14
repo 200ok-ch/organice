@@ -403,15 +403,22 @@ const refreshArchiveFile = (sourcePath, archivePath) => (dispatch, getState) => 
 // pushed by the next sync, so store and server never differ unnoticed.
 //
 // `archiveFileBefore` is the archive file in the store that the pushed
-// contents were computed from. When the store has other contents of it
-// by now (a sync pulled the file, it was edited, or undo went back to
-// an older copy), moving the header into it would not give what was
-// pushed: the header stays in the source file, and the archive file
-// keeps its `lastSyncAt`, so that its next sync sees the pushed version
-// as a change on the server instead of overwriting it. Only the
-// contents count: undo of another edit restores the same contents with
-// the current sync bookkeeping.
-const applyArchive = (action, pushedContents, archiveFileBefore) => (dispatch, getState) => {
+// contents were computed from. Other syncs of the archive file wait for
+// the archive action, but the store can still have other contents of it
+// by now: it was edited, a sync the user started pulled it, or undo went
+// back to a version from before its unsynced changes were pushed.
+// Moving the header into it would not give what was pushed: the header
+// stays in the source file. The server has a version that the store
+// doesn't, so `lastSyncAt` is set to before the push (with the same 5
+// seconds of tolerance for the clocks as `doSync`): the next sync of the
+// archive file sees the pushed version as a change on the server and
+// pulls it, or asks the user when the archive file has unsynced changes,
+// instead of overwriting it. Only the contents count: undo of another
+// edit restores the same contents with the current sync bookkeeping.
+const applyArchive = (action, pushedContents, archiveFileBefore, pushStartedAt) => (
+  dispatch,
+  getState
+) => {
   const { sourcePath, sourceHeaderId, targetPath: archivePath } = action;
   const state = getState();
   const archiveFile = state.org.present.getIn(['files', archivePath]);
@@ -420,6 +427,8 @@ const applyArchive = (action, pushedContents, archiveFileBefore) => (dispatch, g
   );
 
   if (!hasContentsOfBefore) {
+    dispatch(setLastSyncAt(addSeconds(pushStartedAt, -5), archivePath));
+    saveSyncedFile(getState(), archivePath);
     dispatch(
       setDisappearingLoadingMessage(
         `Archived to ${archivePath} on the server, but ${archivePath} changed here meanwhile: the header is also still in ${sourcePath}.`,
@@ -503,8 +512,9 @@ export const archiveHeader = (path, headerId) => (dispatch, getState) => {
       state.base.get('shouldNotIndentOnExport')
     );
     const archiveFileBefore = state.org.present.getIn(['files', archivePath]);
+    const pushStartedAt = new Date();
     return dispatch(pushContents(archivePath, pushedContents)).then(() =>
-      dispatch(applyArchive(action, pushedContents, archiveFileBefore))
+      dispatch(applyArchive(action, pushedContents, archiveFileBefore, pushStartedAt))
     );
   };
 

@@ -19,7 +19,7 @@ import {
 } from './org';
 import { archiveHeader, downloadFile } from './sync_backend';
 import * as orgActions from './org';
-import { removeHeader, setLastSyncAt } from './org';
+import { removeHeader } from './org';
 import liveSync from '../middleware/live_sync';
 import { exportOrg } from '../lib/export_org';
 
@@ -1100,46 +1100,45 @@ describe('org actions', () => {
         );
       });
 
-      it('keeps the header and the sync time when the archive file is replaced during the archive push', async () => {
+      it('keeps the header and asks before syncing an archive file edited during the archive push', async () => {
         const client = createBackend(
-          { [path]: '* A\n* B\n', [archivePath]: '* Old\n* Archived in Emacs\n' },
-          { holdUpdateOf: archivePath, modifiedAt: { [archivePath]: afterLastSync } }
+          { [path]: '* A\n* B\n', [archivePath]: '* Old\n' },
+          { holdUpdateOf: archivePath }
         );
         const store = createStoreWith({
           client,
           withLiveSync: true,
-          files: { [path]: '* A\n* B\n', [archivePath]: '* Old\n' },
+          files: { [path]: '* A\n* B\n' },
         });
-        const outdatedArchiveFile = store.getState().org.present.getIn(['files', archivePath]);
 
         const archiving = store.dispatch(archiveHeader(path, headerId(store, 'A')));
         await archivePushStarted(client);
-        // Another copy of the archive file replaces the refreshed one
-        store.dispatch({
-          type: 'PARSE_FILE',
-          path: archivePath,
-          contents: '* Old\n',
-        });
-        store.dispatch(setLastSyncAt(outdatedArchiveFile.get('lastSyncAt'), archivePath));
+        const pushStartedAt = new Date();
+        // The archive file is open and edited while the upload runs
+        store.dispatch({ type: 'SET_PATH', path: archivePath });
+        store.dispatch(updateHeaderTitle(headerId(store, 'Old', archivePath), 'Edited'));
+        store.dispatch({ type: 'SET_PATH', path });
         const shownMessages = [];
         store.subscribe(() => shownMessages.push(loadingMessage(store)));
         client.release();
         await runFor(10);
 
         expect(await archiving).toBe(true);
-        // The server keeps what was pushed; the outdated copy is not pushed over it
-        expect(pushedPaths(client)).toEqual([archivePath]);
-        expect(client.remote[archivePath]).toMatch(/^\* Old\n\* Archived in Emacs\n\n\* A\n/);
-        expect(titlesIn(store, path)).toEqual(['A', 'B']);
-        expect(titlesIn(store, archivePath)).toEqual(['Old']);
-        // The next sync of the archive file sees the change on the server
-        expect(store.getState().org.present.getIn(['files', archivePath, 'lastSyncAt'])).toEqual(
-          lastSyncAt
-        );
-        expect(isDirty(store, archivePath)).toBeFalsy();
         expect(shownMessages).toContain(
           `Archived to ${archivePath} on the server, but ${archivePath} changed here meanwhile: the header is also still in ${path}.`
         );
+        expect(titlesIn(store, path)).toEqual(['A', 'B']);
+        expect(titlesIn(store, archivePath)).toEqual(['Edited']);
+        // The store does not have what the server has: the sync of the
+        // edit sees the pushed version as a change on the server and asks.
+        expect(
+          store.getState().org.present.getIn(['files', archivePath, 'lastSyncAt']).getTime()
+        ).toBeLessThan(pushStartedAt.getTime());
+        expect(activePopup(store).get('type')).toEqual('sync-confirmation');
+        expect(activePopup(store).getIn(['data', 'path'])).toEqual(archivePath);
+        expect(pushedPaths(client)).toEqual([archivePath]);
+        expect(client.remote[archivePath]).toMatch(/^\* Old\n\n\* A\n/);
+        expect(isDirty(store, archivePath)).toBe(true);
       });
 
       it('never pushes the source without the header when the archive push fails, also after a restart', async () => {
