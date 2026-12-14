@@ -543,7 +543,10 @@ describe('org actions', () => {
     // An in-memory sync back-end. `modifiedAt` is the time of the last
     // remote change of each file; like a real back-end, every write sets
     // it to the current time. `holdUpdateOf` keeps the first push of a
-    // file pending until `release()` is called.
+    // file pending until `release()` is called. `holdNextPushOf(path)`
+    // keeps the next push of `path` pending until the function it
+    // returns is called; with `arrived`, the file is written at once and
+    // only the answer is held.
     const createBackend = (
       remote,
       { modifiedAt = {}, failUpdateOf = null, holdUpdateOf = null } = {}
@@ -560,6 +563,12 @@ describe('org actions', () => {
         // Contents of both remote files after every push
         snapshots: [],
         release: () => {},
+        holdNextPushOf: (filePath, { arrived = false } = {}) => {
+          const held = { arrived, release: null };
+          backend.heldPushes[filePath] = held;
+          return () => held.release();
+        },
+        heldPushes: {},
         getFileContents: jest.fn((filePath) =>
           missing(filePath) ? Promise.reject(undefined) : Promise.resolve(remote[filePath])
         ),
@@ -579,6 +588,21 @@ describe('org actions', () => {
             writeRemote(filePath, contents);
             backend.snapshots.push({ [path]: remote[path], [archivePath]: remote[archivePath] });
           };
+          const held = backend.heldPushes[filePath];
+          if (held) {
+            delete backend.heldPushes[filePath];
+            if (held.arrived) {
+              write();
+            }
+            return new Promise((resolve) => {
+              held.release = () => {
+                if (!held.arrived) {
+                  write();
+                }
+                resolve();
+              };
+            });
+          }
           // Only the first push is held
           if (filePath === holdUpdateOf && !backend.held) {
             backend.held = true;
@@ -645,6 +669,7 @@ describe('org actions', () => {
       store.getState().org.present.getIn(['files', filePath, 'isDirty']);
     const loadingMessage = (store) => store.getState().base.get('loadingMessage');
     const pushedPaths = (client) => client.updateFile.mock.calls.map(([filePath]) => filePath);
+    const activePopup = (store) => store.getState().base.get('activePopup');
     // Whether a remote file has the header with `title`
     const hasRemoteHeader = (contents, title) =>
       new RegExp(`^\\*+ ${title}$`, 'm').test(contents || '');
@@ -796,6 +821,24 @@ describe('org actions', () => {
       expect(loadingMessage(store)).toEqual(
         `Not archived. Could not save ${archivePath}: Error: Insufficient Storage.`
       );
+    });
+
+    it('lets other syncs of the archive file run again when archiving fails or throws', async () => {
+      const client = createBackend(
+        { [path]: '* A\n* B\n', [archivePath]: '* Old\n' },
+        { failUpdateOf: archivePath }
+      );
+      const store = createStoreWith({ client, files: { [path]: '* A\n* B\n' } });
+      const isLoading = () => store.getState().base.get('isLoading').toJS();
+
+      expect(await store.dispatch(archiveHeader(path, headerId(store, 'A')))).toBe(false);
+      expect(isLoading()).toEqual([]);
+
+      jest.spyOn(orgActions, 'restoreUnsyncedLocalCopy').mockImplementationOnce(() => {
+        throw new Error('Unexpected');
+      });
+      expect(await store.dispatch(archiveHeader(path, headerId(store, 'A')))).toBe(false);
+      expect(isLoading()).toEqual([]);
     });
 
     it('loads an archive file that exists, without opening it', async () => {
@@ -1143,7 +1186,6 @@ describe('org actions', () => {
       const undo = (store) => store.dispatch(ActionCreators.undo());
       const redo = (store) => store.dispatch(ActionCreators.redo());
       const past = (store) => store.getState().org.past;
-      const activePopup = (store) => store.getState().base.get('activePopup');
       const headersIn = (orgState, filePath) => orgState.getIn(['files', filePath, 'headers']);
       const titlesOf = (orgState, filePath) =>
         headersIn(orgState, filePath)
@@ -1442,6 +1484,98 @@ describe('org actions', () => {
         await runFor(10);
         expect(client.remote[path]).toEqual('* A\n* B\n');
         expect(client.remote[archivePath]).toEqual('* Old\n');
+      });
+
+      // An archive action is a sync of the archive file: it waits for a
+      // running sync of that file, and other syncs of it wait for it.
+      it('keeps a header archived right after an undo whose upload is still running', async () => {
+        const client = createBackend({ [path]: '* A\n* B\n* C\n', [archivePath]: '* Old\n' });
+        const store = createStoreWith({
+          client,
+          withLiveSync: true,
+          files: { [path]: '* A\n* B\n* C\n' },
+        });
+        await archive(store, 'A');
+        const finishUndoUpload = client.holdNextPushOf(archivePath);
+        undo(store);
+        await runFor(1);
+        expect(client.remote[path]).toEqual('* A\n* B\n* C\n');
+
+        const archiving = store.dispatch(archiveHeader(path, headerId(store, 'B')));
+        await runFor(5);
+        // The upload of the undo arrives after anything the archive action
+        // could have pushed meanwhile.
+        finishUndoUpload();
+        await runFor(15);
+
+        expect(await archiving).toBe(true);
+        expect(neverLost(client, 'B')).toBe(true);
+        expect(client.remote[path]).toEqual('* A\n* C\n');
+        expect(hasRemoteHeader(client.remote[archivePath], 'B')).toBe(true);
+        expect(hasRemoteHeader(client.remote[archivePath], 'A')).toBe(false);
+        expect(client.remote[archivePath]).toEqual(fileText(store, archivePath));
+        expect(isDirty(store, archivePath)).toBe(false);
+        expect(activePopup(store)).toBeFalsy();
+      });
+
+      it('archives after an undo whose upload arrived but is not answered yet', async () => {
+        const client = createBackend({ [path]: '* A\n* B\n* C\n', [archivePath]: '* Old\n' });
+        const store = createStoreWith({
+          client,
+          withLiveSync: true,
+          files: { [path]: '* A\n* B\n* C\n' },
+        });
+        await archive(store, 'A');
+        const answerUndoUpload = client.holdNextPushOf(archivePath, { arrived: true });
+        undo(store);
+        await runFor(1);
+        expect(client.remote[archivePath]).toEqual('* Old\n');
+
+        const archiving = store.dispatch(archiveHeader(path, headerId(store, 'B')));
+        await runFor(5);
+        answerUndoUpload();
+        await runFor(15);
+
+        expect(await archiving).toBe(true);
+        expect(client.remote[path]).toEqual('* A\n* C\n');
+        expect(hasRemoteHeader(client.remote[archivePath], 'B')).toBe(true);
+        expect(activePopup(store)).toBeFalsy();
+      });
+
+      it('syncs the archive file after an archive action when a sync of it is requested meanwhile', async () => {
+        const client = createBackend({ [path]: '* A\n* B\n', [archivePath]: '* Old\n' });
+        const store = createStoreWith({
+          client,
+          withLiveSync: true,
+          files: { [path]: '* A\n* B\n' },
+        });
+        // The archive file with the header arrives on the server, the
+        // answer takes longer than the 5 seconds of `lastSyncAt`.
+        const answerArchivePush = client.holdNextPushOf(archivePath, { arrived: true });
+        const archiving = store.dispatch(archiveHeader(path, headerId(store, 'A')));
+        await archivePushStarted(client);
+        await runFor(6);
+        store.dispatch(sync({ path: archivePath, shouldSuppressMessages: true }));
+        await runFor(1);
+        const syncsOfArchiveFile = () =>
+          client.getFileContentsAndMetadata.mock.calls.filter(([p]) => p === archivePath).length;
+        const syncsDuringArchiving = syncsOfArchiveFile();
+        // Only the archive action itself looked at the archive file
+        expect(syncsDuringArchiving).toBe(1);
+        answerArchivePush();
+        await runFor(15);
+
+        expect(await archiving).toBe(true);
+        // The requested sync ran after the archive action
+        expect(syncsOfArchiveFile()).toBeGreaterThan(syncsDuringArchiving);
+        expect(titlesIn(store, path)).toEqual(['B']);
+        expect(titlesIn(store, archivePath)).toEqual(['Old', 'A']);
+        expect(client.remote[path]).toEqual('* B\n');
+        expect(client.remote[archivePath]).toEqual(fileText(store, archivePath));
+        expect(pushedPaths(client).filter((p) => p === archivePath)).toHaveLength(1);
+        expect(isDirty(store, archivePath)).toBe(false);
+        expect(store.getState().base.get('isLoading').toJS()).toEqual([]);
+        expect(activePopup(store)).toBeFalsy();
       });
 
       it('marks both files as unsynced on undo and redo with live sync off', async () => {

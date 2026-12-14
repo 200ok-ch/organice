@@ -508,20 +508,41 @@ export const archiveHeader = (path, headerId) => (dispatch, getState) => {
     );
   };
 
+  // An archive action is a sync of the archive file: it starts once no
+  // other sync of the archive file runs, and marks the archive file as
+  // loading until it ends, so that `doSync` defers other syncs of it
+  // meanwhile, as it does while one of its own syncs runs.
+  const startSyncOfArchiveFile = () =>
+    new Promise((resolve) => {
+      const startWhenIdle = () => {
+        if (getState().base.get('isLoading').includes(archivePath)) {
+          setTimeout(startWhenIdle, 250);
+          return;
+        }
+        dispatch(setIsLoading(true, archivePath));
+        resolve();
+      };
+      startWhenIdle();
+    });
+
   const run = () => {
     if (!getState().base.get('online')) {
       return notArchived('Archiving needs a connection.');
     }
     dispatch(setLoadingMessage(`Archiving to ${archivePath} ...`));
-    return dispatch(refreshArchiveFile(path, archivePath))
-      .then(pushArchive)
-      .then(
-        () => true,
-        (message) => {
-          console.error(`Archiving to ${archivePath} failed: ${message}`);
-          return notArchived(message);
-        }
-      );
+    return startSyncOfArchiveFile().then(() =>
+      Promise.resolve()
+        .then(() => dispatch(refreshArchiveFile(path, archivePath)))
+        .then(pushArchive)
+        .then(
+          () => true,
+          (message) => {
+            console.error(`Archiving to ${archivePath} failed: ${message}`);
+            return notArchived(message);
+          }
+        )
+        .finally(() => dispatch(setIsLoading(false, archivePath)))
+    );
   };
 
   // A failed archiving must not stop those queued behind it.
