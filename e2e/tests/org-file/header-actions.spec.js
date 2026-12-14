@@ -22,8 +22,10 @@ test.describe('Header actions', () => {
     const plus = page.getByTestId('header-action-plus');
     // Keep the icon clear of the sticky header bar
     await plus.evaluate((icon) => icon.scrollIntoView({ block: 'center' }));
-    // hover() waits until the icon stops moving: if it moved away from under
+    // Wait until no drawer moves anymore: if the icon moved away from under
     // the pointer, mouseleave would cancel the long-press
+    await expect(sample.actionDrawer).toHaveCount(1);
+    await expect(sample.actionDrawer).toHaveAttribute('data-at-rest', 'true');
     // The click catcher overlays the icon, so hover that
     await page
       .locator('.header-action-drawer__ff-click-catcher-container', { has: plus })
@@ -44,8 +46,6 @@ test.describe('Header actions', () => {
   // The sample keeps its archive file in memory. Archiving into a real
   // archive file is tested in e2e/tests/authenticated/archive.spec.js.
   test('long-pressing refile archives the header and its subtree', async ({ page, sample }) => {
-    // Open the header first, so that only the drawer moves when selecting it
-    await sample.expand('Tap on any header to open it');
     await sample.select('Tap on any header to open it');
     await expect(sample.header('This is a subheader too!')).toBeVisible();
 
