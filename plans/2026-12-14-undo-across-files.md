@@ -15,13 +15,11 @@ How it behaves today (read from the code on `master`, 9d8dd958):
    version as newer: a false conflict. The comment above
    `ActionCreators.undo` says so, and works around it: undo and redo are
    overridden to mark the opened file dirty and to **force** a push.
-2. **The forced push is not limited to one file.** `sync({ forceAction:
-   'push' })` has no path; `syncDebounced` then syncs every dirty file,
+2. **The forced push is not limited to one file.** `sync({ forceAction: 'push' })` has no path; `syncDebounced` then syncs every dirty file,
    and `doSync` skips the conflict check for all of them. An undo in one
    file can overwrite remote changes of another file that has unsynced
    edits. `doSync` has a second forced push of the same kind: when a sync
-   of a file is still running, it defers with `sync({ forceAction:
-   'push' })`, again without a path. Its comment gives undo and redo as
+   of a file is still running, it defers with `sync({ forceAction: 'push' })`, again without a path. Its comment gives undo and redo as
    the reason.
 3. **Undo syncs only the opened file.** `REFILE_SUBTREE` and
    `INSERT_CAPTURE` can change another file. Undoing them changes that
@@ -125,8 +123,7 @@ redux-undo's own again. Check every caller and the keyboard shortcuts.
 
 ### 3. No forced push except the user's own choice
 
-- `doSync`, deferred while a sync of the file is running: `sync({ path
-  })` instead of `sync({ forceAction: 'push' })`. With step 1 the reason
+- `doSync`, deferred while a sync of the file is running: `sync({ path })` instead of `sync({ forceAction: 'push' })`. With step 1 the reason
   for forcing is gone: `lastSyncAt` is no longer rewound, and the running
   push sets it when it finishes. The edits made meanwhile are already
   pushed by the `editedDuringPush` branch. Verify with a test that a
@@ -295,3 +292,17 @@ changed files, `yarn test:e2e` (see "Running tests" in `AGENTS.md`).
 - "Did the remote file change" is the comparison of the remote
   modification time with `lastSyncAt` that `doSync` already uses (set 5
   seconds ahead after a sync).
+
+## Results
+
+- The store-level tests are in their own file,
+  `src/actions/undo.unit.test.js`: they replace the IndexedDB file store
+  with one in memory (`jest.mock`), which would also change the other
+  tests in `src/actions/org.unit.test.js`. The middleware is tested
+  there, through a real store; it has no tests of its own.
+- The WebDAV mock of the e2e tests reported the current time as the
+  modification time of every file on every request, so any edit more
+  than 5 seconds after a sync looked like a conflict. It now keeps the
+  time of the last write per file, like a real server.
+- `README.org` says nothing about undo, and what it says about sync
+  conflicts is still true; it is unchanged.
