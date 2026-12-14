@@ -2,6 +2,7 @@ import { sync } from '../actions/org';
 import { setDisappearingLoadingMessage } from '../actions/base';
 import { saveEditedFileDebounced } from '../util/file_persister';
 import { determineAffectedFiles } from '../reducers/org';
+import { filesWithChangedContent, isTimeTravel } from '../reducers/history';
 
 // Paths for which the user has already been warned in this session,
 // so that every further edit doesn't repeat the warning.
@@ -18,19 +19,27 @@ const warnAboutFailedLocalSave = (store, path) => {
   );
 };
 
+// Stores the files that an action edits locally and, with live sync,
+// syncs them. Undo, redo and jumps edit the files whose content they
+// change.
 export default (store) => (next) => (action) => {
-  // middleware is run before the reducer. to persist the result of the action,
-  // save and sync are done in a callback so they happen after the state is changed
-  setTimeout(() => {
-    let dirtyFiles = determineAffectedFiles(store.getState().org.present, action);
+  const stateBefore = store.getState().org.present;
+  const result = next(action);
+  const stateAfter = store.getState().org.present;
 
+  const editedFiles = isTimeTravel(action)
+    ? filesWithChangedContent(stateBefore, stateAfter)
+    : determineAffectedFiles(stateBefore, action);
+
+  // Save and sync after the dispatch that is running now has returned.
+  setTimeout(() => {
     const onFailure = (path) => warnAboutFailedLocalSave(store, path);
-    dirtyFiles.forEach((path) => saveEditedFileDebounced(store.getState, path, onFailure));
+    editedFiles.forEach((path) => saveEditedFileDebounced(store.getState, path, onFailure));
 
     if (store.getState().base.get('shouldLiveSync')) {
-      dirtyFiles.forEach((path) => store.dispatch(sync({ shouldSuppressMessages: true, path })));
+      editedFiles.forEach((path) => store.dispatch(sync({ shouldSuppressMessages: true, path })));
     }
   }, 0);
 
-  return next(action);
+  return result;
 };
