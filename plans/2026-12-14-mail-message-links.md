@@ -36,7 +36,7 @@ Recognised link formats (the Message-ID is what all of them share):
 | `rmail:FOLDER#ID`                      | Rmail                          |
 | `mew:FOLDER#ID`                        | Mew                            |
 | `vm:FOLDER#ID`, `vm-imap:ACCOUNT:FOLDER#ID` | VM                        |
-| `message://%3CID%3E`, `message:ID`     | Apple Mail, org-mac-link       |
+| `message://%3CID%3E`, `message://ID`   | Apple Mail, org-mac-link       |
 | `mid:ID`                               | RFC 2392, Thunderbird          |
 | `thunderlink://messageid=ID`           | ThunderLink                    |
 
@@ -44,6 +44,13 @@ Rules:
 
 - Angle brackets and quotes around the ID are removed; percent-encoding is
   decoded.
+- The formats were checked against the sources (2026-12-14): `ol-gnus.el`,
+  `ol-mhe.el`, `ol-rmail.el` (Org 9.8), `ol-wl.el`, `ol-vm.el`,
+  `ol-mew.el` (org-contrib), `ol-notmuch.el`, `mu4e-org.el` (mu 1.14),
+  `org-mac-link.el` and the ThunderLink README. All of them store the ID
+  without angle brackets and do not escape it. org-mac-link writes
+  `message://ID`, not `message:ID`. Wanderlust and Mew folders may start
+  with `%#` (imap-uw MH); the ID follows the `#` after the folder.
 - Links without a Message-ID stay untouched: queries (`mu4e:query:...`,
   `notmuch:thread:...`, `notmuch-search:...`), a folder alone (`gnus:GROUP`)
   and Gnus article numbers (`gnus:GROUP#1234`).
