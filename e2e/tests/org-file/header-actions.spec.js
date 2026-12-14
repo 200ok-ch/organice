@@ -137,6 +137,24 @@ test.describe('Header actions', () => {
       await expect(page.getByTestId('titleLineInput')).toHaveCount(0);
     });
 
+    test('runs the action of the next icon that is tapped', async ({ page, sample }) => {
+      const finger = await fingerOn(page);
+      const { x, y } = await iconCenter(page, sample, 'Tables', 'header-action-plus');
+      const count = async () => (await sample.titles()).filter((t) => t === 'Tables').length;
+
+      await finger.down(x, y);
+      await expect.poll(count).toBe(2);
+      await finger.up();
+      await page.waitForTimeout(500);
+
+      // An icon without a long-press action
+      const tags = await page.getByTestId('drawer-action-tags').boundingBox();
+      await finger.down(tags.x + tags.width / 2, tags.y + tags.height / 2);
+      await finger.up();
+
+      await expect(page.getByTestId('tags-editor-modal-title')).toBeVisible();
+    });
+
     test('does not archive when the finger moves away', async ({ page, sample }) => {
       const finger = await fingerOn(page);
       const { x, y } = await iconCenter(page, sample, 'Tables', 'org-refile');

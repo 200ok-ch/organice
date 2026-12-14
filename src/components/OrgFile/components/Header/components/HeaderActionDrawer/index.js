@@ -101,6 +101,9 @@ export default class HeaderActionDrawer extends PureComponent {
             (event) => {
               if (this.isLongPressing && event.cancelable) {
                 event.preventDefault();
+                // No click follows that would reset it, and the next tap
+                // on an icon must run its action again.
+                this.isLongPressing = false;
               }
             },
             { once: true, passive: false }
@@ -132,6 +135,14 @@ export default class HeaderActionDrawer extends PureComponent {
         }
       : undefined;
 
+    // No click follows a cancelled touch, so nothing else would reset it.
+    const handleTouchCancel = onLongPress
+      ? () => {
+          handleTouchEnd();
+          this.isLongPressing = false;
+        }
+      : undefined;
+
     const handlePressEnd = onLongPress ? () => this.cancelLongPress() : undefined;
 
     const handleClick = onClick
@@ -154,7 +165,7 @@ export default class HeaderActionDrawer extends PureComponent {
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
-        onTouchCancel={handleTouchEnd}
+        onTouchCancel={handleTouchCancel}
         className="header-action-drawer__ff-click-catcher-container"
       >
         <div className="header-action-drawer__ff-click-catcher" />

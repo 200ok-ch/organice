@@ -401,11 +401,30 @@ const refreshArchiveFile = (sourcePath, archivePath) => (dispatch, getState) => 
 
 // Moves the header into the archive file in the store once the archive
 // file with the header is on the server. The store then has what was
-// pushed; whatever changed meanwhile stays unsynced and is pushed by the
-// next sync, so store and server never differ unnoticed.
-const applyArchive = (action, pushedContents, archiveBefore) => (dispatch, getState) => {
+// pushed; a change of the header during the push stays unsynced and is
+// pushed by the next sync, so store and server never differ unnoticed.
+//
+// `archiveFileBefore` is the archive file in the store that the pushed
+// contents were computed from. When the store has another one by now
+// (undo went back to an older copy, a sync pulled the file, or it was
+// edited), moving the header into it would not give what was pushed:
+// the header stays in the source file, and the archive file keeps its
+// `lastSyncAt`, so that its next sync sees the pushed version as a
+// change on the server instead of overwriting it.
+const applyArchive = (action, pushedContents, archiveFileBefore) => (dispatch, getState) => {
   const { sourcePath, sourceHeaderId, targetPath: archivePath } = action;
   const state = getState();
+
+  if (state.org.present.getIn(['files', archivePath]) !== archiveFileBefore) {
+    dispatch(
+      setDisappearingLoadingMessage(
+        `Archived to ${archivePath} on the server, but ${archivePath} changed here meanwhile: the header is also still in ${sourcePath}.`,
+        8000
+      )
+    );
+    return;
+  }
+
   // The server has the pushed version now.
   dispatch(setLastSyncAt(addSeconds(new Date(), 5), archivePath));
 
@@ -415,8 +434,8 @@ const applyArchive = (action, pushedContents, archiveBefore) => (dispatch, getSt
     // Undo syncs only the opened file, and the history before the
     // archive file was loaded doesn't have it. Undo is not offered.
     dispatch(ActionCreators.clearHistory());
-    // Unless the header or the archive file changed during the push, the
-    // store has exactly what was pushed.
+    // Unless the header changed during the push, the store has exactly
+    // what was pushed.
     if (exportFile(getState(), archivePath) === pushedContents) {
       dispatch(setDirty(false, archivePath));
     }
@@ -427,10 +446,8 @@ const applyArchive = (action, pushedContents, archiveBefore) => (dispatch, getSt
 
   // The header left the source file during the push (deleted, refiled,
   // or the file was reloaded). The server has it archived as it was.
-  if (exportFile(state, archivePath) === archiveBefore) {
-    dispatch(parseFile(archivePath, pushedContents));
-    dispatch(setDirty(false, archivePath));
-  }
+  dispatch(parseFile(archivePath, pushedContents));
+  dispatch(setDirty(false, archivePath));
   saveSyncedFile(getState(), archivePath);
   dispatch(
     setDisappearingLoadingMessage(
@@ -485,9 +502,9 @@ export const archiveHeader = (path, headerId) => (dispatch, getState) => {
       archivePath,
       state.base.get('shouldNotIndentOnExport')
     );
-    const archiveBefore = exportFile(state, archivePath);
+    const archiveFileBefore = state.org.present.getIn(['files', archivePath]);
     return dispatch(pushContents(archivePath, pushedContents)).then(() =>
-      dispatch(applyArchive(action, pushedContents, archiveBefore))
+      dispatch(applyArchive(action, pushedContents, archiveFileBefore))
     );
   };
 

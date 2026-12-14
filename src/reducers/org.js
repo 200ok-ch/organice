@@ -732,7 +732,10 @@ const archiveContextProperties = (file, headerIndex, path, archiveTime) => {
     .filter((tag) => !localTags.includes(tag));
 
   // An inactive timestamp without brackets.
-  const time = getTimestampAsText(archiveTime, { isActive: false, withStartTime: true }).slice(1, -1);
+  const time = getTimestampAsText(archiveTime, { isActive: false, withStartTime: true }).slice(
+    1,
+    -1
+  );
 
   return List([
     ['ARCHIVE_TIME', time],

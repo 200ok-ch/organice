@@ -18,7 +18,7 @@ import {
 } from './org';
 import { archiveHeader, downloadFile } from './sync_backend';
 import * as orgActions from './org';
-import { removeHeader } from './org';
+import { removeHeader, setLastSyncAt } from './org';
 import liveSync from '../middleware/live_sync';
 import { exportOrg } from '../lib/export_org';
 
@@ -1048,6 +1048,48 @@ describe('org actions', () => {
         expect(isDirty(store, archivePath)).toBe(false);
         expect(shownMessages).toContain(
           `Archived to ${archivePath} as it was: the header changed in ${path} meanwhile.`
+        );
+      });
+
+      it('keeps the header and the sync time when the archive file is replaced during the archive push', async () => {
+        const client = createBackend(
+          { [path]: '* A\n* B\n', [archivePath]: '* Old\n* Archived in Emacs\n' },
+          { holdUpdateOf: archivePath, modifiedAt: { [archivePath]: afterLastSync } }
+        );
+        const store = createStoreWith({
+          client,
+          withLiveSync: true,
+          files: { [path]: '* A\n* B\n', [archivePath]: '* Old\n' },
+        });
+        const outdatedArchiveFile = store.getState().org.present.getIn(['files', archivePath]);
+
+        const archiving = store.dispatch(archiveHeader(path, headerId(store, 'A')));
+        await archivePushStarted(client);
+        // Like undo, which goes back to the copy from before the refresh
+        store.dispatch({
+          type: 'PARSE_FILE',
+          path: archivePath,
+          contents: '* Old\n',
+        });
+        store.dispatch(setLastSyncAt(outdatedArchiveFile.get('lastSyncAt'), archivePath));
+        const shownMessages = [];
+        store.subscribe(() => shownMessages.push(loadingMessage(store)));
+        client.release();
+        await runFor(10);
+
+        expect(await archiving).toBe(true);
+        // The server keeps what was pushed; the outdated copy is not pushed over it
+        expect(pushedPaths(client)).toEqual([archivePath]);
+        expect(client.remote[archivePath]).toMatch(/^\* Old\n\* Archived in Emacs\n\n\* A\n/);
+        expect(titlesIn(store, path)).toEqual(['A', 'B']);
+        expect(titlesIn(store, archivePath)).toEqual(['Old']);
+        // The next sync of the archive file sees the change on the server
+        expect(store.getState().org.present.getIn(['files', archivePath, 'lastSyncAt'])).toEqual(
+          lastSyncAt
+        );
+        expect(isDirty(store, archivePath)).toBeFalsy();
+        expect(shownMessages).toContain(
+          `Archived to ${archivePath} on the server, but ${archivePath} changed here meanwhile: the header is also still in ${path}.`
         );
       });
 
