@@ -441,9 +441,21 @@ is never missing from both files on the server: at worst, when the file
 it came from cannot be saved afterwards (for example because organice
 was closed or went offline), the header is in both files until that
 file is synced. When the header was changed while the archive file was
-being saved, organice saves the archive file again. Archiving cannot be
-undone with the undo button; refile the header back from the archive
-file instead.
+being saved, organice saves the archive file again.
+
+Archiving can be undone and redone with the undo and redo buttons, like
+any other change: undo puts the header back into its file and removes
+it from the archive file, redo archives it again. With live sync,
+organice then saves both files right away; when one of them was
+changed elsewhere in the meantime, it asks whether to pull or push, as
+after any other change. With live sync off, both files have unsaved
+changes until you sync. Undo and redo save the two files at the same
+time, not one after the other: when one of them cannot be saved, the
+header can be missing from both files on the server until that file is
+synced. Only the last archive action can be undone: archiving loads the
+archive file again, and loading a file starts the undo history again.
+Without signing in, there are no undo buttons; in the sample, select a
+header and use the undo keyboard shortcut (=Ctrl+/=).
 
 organice always archives to =<file>_archive=: an =#+ARCHIVE:= line or
 an =ARCHIVE= property with another location is ignored. In the sample,
