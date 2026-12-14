@@ -452,9 +452,17 @@ after any other change. With live sync off, both files have unsaved
 changes until you sync. Undo and redo save the two files at the same
 time, not one after the other: when one of them cannot be saved, the
 header can be missing from both files on the server until that file is
-synced. Only the last archive action can be undone: archiving loads the
-archive file again, and loading a file starts the undo history again.
-Without signing in, there are no undo buttons; in the sample, select a
+synced. For example, when the file the header came from was changed
+elsewhere, undo asks whether to pull or push that file, while the
+archive file is already saved without the header; choosing "pull" then
+discards the header.
+
+Archiving in your own files loads or creates the archive file, and
+loading or creating a file starts the undo history again: after
+archiving, neither earlier archive actions nor any other earlier change
+can be undone. Only when the archive file has unsaved changes, organice
+saves them instead of loading it, and the history stays. Without
+signing in, there are no undo and redo buttons; in the sample, select a
 header and use the undo keyboard shortcut (=Ctrl+/=).
 
 organice always archives to =<file>_archive=: an =#+ARCHIVE:= line or

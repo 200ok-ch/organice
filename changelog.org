@@ -18,7 +18,7 @@ When there are updates to the changelog, you will be notified and see a 'gift' i
     - Long-press the refile icon in the header action drawer to move the header and its subheaders to the archive file, like =org-archive-subtree-default= (=C-c C-x C-a=) in Emacs: =todo.org= archives to =todo.org_archive=, with the =ARCHIVE_*= properties Emacs adds.
     - A short tap still opens the refile dialog.
     - Archiving needs a connection: organice saves the archive file with the header first, and only then removes the header from its file. If something fails, the header stays where it is; at worst, it is in both files.
-    - Undo puts the archived header back into its file and removes it from the archive file; redo archives it again. Like after any other change, organice saves both files right away with live sync, and the next time you sync with live sync off. Only the last archive action can be undone.
+    - Undo puts the archived header back into its file and removes it from the archive file; redo archives it again. Like after any other change, organice saves both files right away with live sync, and the next time you sync with live sync off. Archiving loads the archive file again, which starts the undo history again: only the last archive action can be undone, and nothing before it.
     - See "Archiving" in the documentation.
     - PR: https://github.com/200ok-ch/organice/pull/1164
 ** Changed
