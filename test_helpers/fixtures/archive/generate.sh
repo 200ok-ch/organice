@@ -50,3 +50,9 @@ printf '* A\nbody\n* B\n' >"$work/todo.org"
 : >"$work/todo.org_archive"
 archive '^\* A'
 normalize "$work/todo.org_archive" >"$here/empty_archive_expected.org"
+
+# Inherited tags that repeat: Emacs keeps the last occurrence.
+rm -f "$work"/todo.org*
+cp "$here/itags_source.org" "$work/todo.org"
+archive '^\*\*\* C'
+normalize "$work/todo.org_archive" >"$here/itags_archive_expected.org"

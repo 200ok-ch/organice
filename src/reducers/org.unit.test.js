@@ -270,9 +270,18 @@ describe('org reducer', () => {
       state = archive(state, 'A');
 
       expect(exportFile(state, path)).toEqual('* B\n');
-      expect(exportFile(state, archivePath)).toEqual(
-        readFixture('archive/empty_archive_expected')
+      expect(exportFile(state, archivePath)).toEqual(readFixture('archive/empty_archive_expected'));
+    });
+
+    it('orders repeated inherited tags like Emacs', () => {
+      let state = stateWithArchiveFile(
+        readFixture('archive/itags_source'),
+        archiveFilePreamble(path)
       );
+
+      state = archive(state, 'C');
+
+      expect(exportFile(state, archivePath)).toEqual(readFixture('archive/itags_archive_expected'));
     });
 
     it('appends after a blank line to an archive file with headers', () => {

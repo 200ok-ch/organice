@@ -723,9 +723,12 @@ const archiveContextProperties = (file, headerIndex, path, archiveTime) => {
   }
 
   const localTags = header.getIn(['titleLine', 'tags']);
+  // Like Emacs, a repeated tag keeps its last position.
   const inheritedTags = fileTags(file)
     .concat(ancestors.flatMap((ancestor) => ancestor.getIn(['titleLine', 'tags'])))
+    .reverse()
     .toOrderedSet()
+    .reverse()
     .filter((tag) => !localTags.includes(tag));
 
   // An inactive timestamp without brackets.
