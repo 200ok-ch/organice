@@ -19,6 +19,15 @@ is no room for another button.
 - **Behaviour:** the Emacs default, `org-archive-location` =
   `%s_archive::`. Custom locations (`#+ARCHIVE:`, the `:ARCHIVE:` property,
   `org-archive-location`) are out of scope and are ignored.
+- **Undo:** archiving is undone and redone with the undo and redo
+  buttons, through the normal history, without code that is special to
+  archiving. This needs the history to handle actions that change
+  several files; that is the plan `2026-12-14-undo-across-files.md`,
+  whose pull request this one is stacked on.
+- **Order of the pushes:** the archive action itself puts the header
+  into the remote archive file before it leaves the source file. Undo
+  and redo push the two files in parallel, like a refile to another
+  file (agreed with the user).
 
 ## Behaviour to match
 
@@ -47,111 +56,177 @@ For a header in `dir/todo.org`:
    nil by default).
 5. A new archive file starts with the preamble Emacs writes
    (`#    -*- mode: org -*-`, blank lines, `Archived entries from file
-   <path>`), provided organice parses and exports it unchanged. If it
-   does not, the new file holds the archived headers only. Decide by
-   test, and note the outcome here.
+   <path>`). organice parses and exports it unchanged (tested).
 
 ## Approach
+
+This is the design as it stands after three reviews and the user's test
+of the first TestFlight build. "History of this plan" at the end says
+what changed on the way.
 
 ### Reducer
 
 `ARCHIVE_SUBTREE` in `src/reducers/org.js`, with `sourcePath`,
 `sourceHeaderId`, `targetPath`, `archiveTime` (passed in by the action, so
-the reducer stays pure and testable). It reuses the helpers of
-`refileSubtree` (`moveItemAcrossFiles`, `subheadersOfHeaderWithId`), but
-appends at the end of the target file at level 1 instead of below a
-target header, and sets the `ARCHIVE_*` properties before the move, while
-the ancestors are still reachable. `determineAffectedFiles` returns both
-paths, as for `REFILE_SUBTREE`, so both files become dirty and live sync
-pushes both.
+the reducer stays pure). It moves the subtree to the end of the target
+file at level 1 and sets the `ARCHIVE_*` properties.
+`determineAffectedFiles` returns both paths, so both files are dirty.
+No header stays selected or narrowed that is gone from its file. The
+former parent's statistics cookie is updated.
 
-After the move, no header of the source file may stay selected or
-narrowed to a header that is gone.
+`ARCHIVE_SUBTREE` is in `UNDOABLE_ACTIONS`.
 
-### Action
+### Action: push first, move afterwards
 
-A thunk `archiveSubtree(path, headerId)` in `src/actions/org.js`:
+`archiveHeader(path, headerId)` in `src/actions/sync_backend.js` (it
+needs `pushBackup` and the loading of files from there; `org.js` has the
+plain action creator `archiveSubtree`):
 
-1. Refuse for static files (`STATIC_FILE_PREFIX`) unless the sample can
-   hold a second file in memory; see "Tutorial" below.
-2. `archivePath = path + '_archive'`.
-3. Refuse while offline, even with a local copy of the archive file.
-4. Always get the current remote archive file first, without changing the
-   opened file, also when it is loaded already: a clean copy is fetched
-   and parsed again; a dirty copy (loaded, or an unsynced local copy) is
-   pushed first, and only if the remote file did not change since its
-   last sync. When the back-end says the file does not exist, add it as a
-   new file and create it on the back-end (all four clients have
-   `createFile`). A "not found" must be told apart from other errors for
-   each back-end; when in doubt, do not archive. Never overwrite an
-   existing archive file with a new one.
-5. If the archive file can be neither refreshed nor created (an error
-   other than "not found", or a conflict that needs a decision), show
-   "Not archived. <reason>" and leave the header where it is.
-6. Compute the archive file after the move without changing the store:
-   run the org reducer on the current state with `ARCHIVE_SUBTREE` and
-   export the archive file of the result.
-7. Push that text, only if the remote archive file did not change since
-   its last sync. If the push fails: "Not archived. <reason>", nothing
-   changes locally.
-8. Only after the push succeeded, dispatch `ARCHIVE_SUBTREE` with the same
-   `archiveTime`, mark the archive file clean with a new `lastSyncAt` and
-   store its local copy. The source file is dirty and goes through live
-   sync like after any edit.
+1. `archivePath = path + '_archive'`. Archivings into the same archive
+   file run one after the other; one that fails does not stop the next.
+2. Refuse while offline, also with a local copy of the archive file:
+   "Not archived. Archiving needs a connection."
+3. Bring the archive file up to date with the back-end, without changing
+   the opened file: a clean copy is fetched and parsed again; a copy with
+   unsynced changes is pushed first, and only if the remote file did not
+   change since its last sync. A file that the back-end reports as
+   missing is created (all four clients have `createFile`); "not found"
+   is told apart from other errors on each back-end, and any other error
+   stops the archiving. An existing archive file is never replaced by a
+   new one.
+4. Compute the archive file after the move without changing the store
+   (the org reducer on the current state) and push that text, only if
+   the remote archive file did not change since its last sync.
+5. Only when the push succeeded: dispatch `ARCHIVE_SUBTREE` with the same
+   `archiveTime`, mark the archive file clean with the new `lastSyncAt`,
+   store its local copy. The source file is dirty and syncs like after
+   any edit.
+6. The header is only moved into the archive file that the pushed text
+   was computed from (the same object in the store). If the store has
+   another one by then (a sync pulled it, or it was edited), the header
+   stays in the source file, the archive file keeps its `lastSyncAt`, so
+   that its next sync sees the pushed version as a change on the server,
+   and a message says that the header is in both files.
+7. Any failure before step 5: "Not archived. <reason>", nothing changes.
 
-Things to verify while implementing, not assumed here:
+Result: the header is never missing from both remote files because of
+the archive action; at worst it is in both.
 
-- What `parseFile`/`fetchFile` do to `path`, `lastSyncAt` and the undo
-  history (`fetchFile` clears it). Loading the archive file must not
-  switch the view or make the archive action impossible to undo in a
-  confusing way: undo must either restore both files or not be offered.
-- How `doSync` treats a loaded file that has no remote copy.
-- That a second archive action, started while the archive file is still
-  loading, does not load it twice or lose a header.
+For a static file (the sample) there is no back-end: the archive file is
+added in memory, then `ARCHIVE_SUBTREE` is dispatched.
+
+### Undo and redo
+
+With the plan `2026-12-14-undo-across-files.md` in place, nothing in the
+history is special to archiving:
+
+- Refreshing the archive file in step 3 parses it, and loading a file
+  resets the history (declared in the configuration of `undoable`).
+  Creating the archive file resets it as well. So `past` is empty when
+  `ARCHIVE_SUBTREE` is dispatched, unless the user edited during the
+  upload; those edits are ordinary history steps on the same loaded
+  files.
+- `ARCHIVE_SUBTREE` is an undoable action. Undo restores both files as
+  they were right before the move. The sync bookkeeping is not rewound;
+  both files are marked as changed, stored locally and, with live sync,
+  pushed with the normal conflict check. Redo does the reverse.
+- All `clearHistory()` calls in the archive code are removed, as is
+  everything else that was written around the old undo: check
+  `applyArchive`, the static branch, and the test "does not offer to
+  undo archiving".
+- If the dirty archive file was pushed first in step 3 (no parse), the
+  history is not reset; that is correct, the loaded files did not
+  change.
+
+To verify, not assumed:
+
+- After a successful archive, `past` has exactly one more entry, and it
+  holds the refreshed archive file (the object the pushed text was
+  computed from) and the source with the header.
+- Undo right after archiving, with live sync: the remote source has the
+  header again, the remote archive file no longer has it, no conflict
+  dialog. `lastSyncAt` of the archive file is the one set in step 5, so
+  the conflict check passes unless the file really changed elsewhere.
+- Undo when the remote archive file changed elsewhere after the archive:
+  the conflict dialog for the archive file; nothing is overwritten.
+- Redo after undo: source without the header, archive file with it, both
+  pushed.
+- An edit after archiving, then two undos: the second undoes the
+  archive.
+- Two archive actions, then undo twice: the second archive's refresh
+  reset the history, so only the last archive can be undone. Say so in
+  the documentation.
+- Undo on the sample: the header is back, the in-memory archive file is
+  without it, nothing is pushed.
+- The guard of step 6 still holds when the user undoes an edit during
+  the upload.
+
+### Rebase onto the undo branch
+
+The branch is rebased onto `fix/undo-across-files`. Commits and parts
+that the undo plan replaces are dropped, not kept next to it:
+
+- `fix: Force the push only of the file whose sync is deferred`
+  (`doSync` no longer forces at all).
+- The change to the overrides of `ActionCreators.undo`/`redo` in
+  `fix: Don't archive into an archive file that changed during the
+  push` (the overrides are gone).
+- The pull request's base becomes `fix/undo-across-files`; GitHub moves
+  it to `master` when that one is merged.
 
 ### UI
 
-`HeaderActionDrawer`: `onLongPress: onArchiveHeader` on the refile icon,
-tooltip "Refile this header to another header (long-press to archive)".
-`Header` passes a handler that dispatches `archiveSubtree`. After
-archiving, a short message names the archive file, like the messages of
-sync.
+`HeaderActionDrawer`: `onLongPress` on the refile icon, tooltip "Refile
+this header to another header (long-press to archive)". After archiving,
+a message names the archive file.
 
-### Tutorial
+Long-press with a finger (all long-press icons): the `touchend` of a
+long-press is cancelled through a listener on the touched element, so
+the browser emulates no click that would also run the tap action; mouse
+events within 1s of a touch are ignored; the long-press is cancelled
+when the finger moves more than 10px or anything scrolls; the flag is
+reset when the touch ends or is cancelled, so the next tap works.
 
-`sample.org` explains the long-press next to refile. The sample is a
-static file without a sync back-end; if archiving there needs more than
-an in-memory archive file, the tutorial describes the feature and the e2e
-test runs against the WebDAV mock instead.
+### Other fixes on this branch
 
-## Files to change
+Found by the reviews, needed for the guarantees above:
 
-- `src/reducers/org.js`, `src/reducers/org.unit.test.js` (or the existing
-  test file of the reducer)
-- `src/actions/org.js`, `src/actions/sync_backend.js` if loading needs a
-  helper there
-- `src/components/OrgFile/components/Header/index.js`,
-  `.../HeaderActionDrawer/index.js`
-- `e2e/tests/` (new spec), `sample.org`
-- `README.org` (new section with `CUSTOM_ID`), `changelog.org`
-  (`* [2026-12-14 Mon]`, `** Added`, link to the pull request)
+- WebDAV `uploadFile` resolved before the upload finished and swallowed
+  errors.
+- GitLab treated a refused commit as saved; GitLab and Forgejo now tell
+  a missing file from other errors, without changing when a directory
+  listing signs the user out.
+- Headers in `*.org_archive` files produce no notifications, unless a
+  file setting includes the file.
+- Loaded files with unsynced edits that are not open are synced on
+  startup and on return to the app.
+
+### Tutorial and documentation
+
+`sample.org` explains the long-press next to refile, and that undo
+brings the header back; the sample archives into an archive file in
+memory. `README.org` "Archiving" and the changelog entry say that
+archiving needs a connection, saves the archive file first, and can be
+undone and redone with the buttons (only the last archive action).
 
 ## Verification
 
-- Unit tests of the reducer: top-level header; nested header with
-  subheaders (levels, `ARCHIVE_OLPATH`); inherited tags; header without
-  TODO keyword; existing `ARCHIVE_*` property; exported text of both files
-  compared to what Emacs produces for the same input.
-- Tests of the action: archive file loaded; not loaded but present;
-  absent (created); load error (nothing moved).
-- e2e with the WebDAV mock: long-press on refile, header gone from the
-  file, present in `<file>.org_archive` with the properties; a short tap
-  still opens the refile modal.
-- `yarn test`, `yarn lint`, the e2e suite.
-- TestFlight build from the branch through the `TestFlight` workflow, to
-  try the long-press on an iPhone.
+- Reducer: unit tests against fixtures made by `emacs --batch -Q`
+  (`test_helpers/fixtures/archive/generate.sh`).
+- Action: the unit tests in `src/actions/org.unit.test.js` under
+  `archiveHeader`, with a back-end that updates `lastModifiedAt` on every
+  write, plus the undo and redo cases listed above.
+- e2e with the WebDAV mock (`e2e/tests/authenticated/archive.spec.js`):
+  new and existing archive file, failing upload, short tap, and archive
+  followed by undo (remote source has the header again, remote archive
+  file does not). On the sample (`header-actions.spec.js`): long-press
+  with mouse and finger, and undo.
+- `CI=true yarn test`, `yarn lint`, `npx prettier --check`, `yarn
+  test:e2e` (see "Running tests" in `AGENTS.md`); the other browsers run
+  in CI.
+- On an iPhone through TestFlight, by the user: long-press, undo, redo.
 
-## Findings while implementing
+## Findings: what Emacs does
 
 Decided by test (`emacs --batch -Q`, Emacs 31.1, Org of Emacs 31.1;
 `test_helpers/fixtures/archive/generate.sh` makes the expected files):
@@ -188,83 +263,7 @@ Decided by test (`emacs --batch -Q`, Emacs 31.1, Org of Emacs 31.1;
   indents the drawers of the archived header for level 1, as Emacs does
   with `org-adapt-indentation` t.
 
-Decisions:
-
-- **Undo:** not offered. Undo syncs only the opened file, and the history
-  from before the archive file was loaded lacks it. `archiveHeader`
-  clears the undo history after archiving.
-- **Where the thunk lives:** `archiveHeader` is in
-  `src/actions/sync_backend.js`, not `src/actions/org.js`: it needs
-  `pushBackup` and the loading of files from there, and `sync_backend.js`
-  already imports `org.js`. `org.js` has the plain action creator
-  `archiveSubtree`. `Header` binds the sync back-end actions.
-- **Refreshing the archive file (changed after review):** archiving
-  always works on the current remote archive file and needs a
-  connection. A loaded or locally stored copy could be outdated, and
-  archiving into it would overwrite the remote file. A clean copy is
-  loaded again with `getFileContents` (with the `.organice-bak` backup
-  like `fetchFile`), `parseFile`, `lastSyncAt` and clean; a dirty copy
-  is pushed first, and refused when the remote file changed since its
-  last sync. The opened file and the undo history are not touched.
-  Archive actions into the same archive file run one after the other.
-  When the header is gone after refreshing (e.g. the file was pulled
-  meanwhile), nothing is archived.
-- **"Not found":** a back-end rejects without an error only for a missing
-  file. Dropbox and WebDAV did already; GitLab and Forgejo threw an error
-  with the status, and now reject without one on 404. GitLab commits
-  that GitLab refuses (e.g. creating a file that exists) used to pass
-  silently and now fail. Any other error aborts the archiving. The
-  archive file is created only after a "not found"; if creating fails,
-  the header stays.
-- **Sync (changed in the second review):** first, live sync skipped
-  `ARCHIVE_SUBTREE` and `archiveHeader` pushed the archive file, then the
-  source file. That order did not hold: live sync of a later edit, a
-  queued debounced sync, and the syncs on startup, return, with the sync
-  button and when online again push the dirty source file on their own;
-  with a failed archive push and a pull of the archive file, the header
-  was gone from both remote files. Now the archive file with the header
-  is pushed before anything changes in the store (steps 6 to 8), and
-  live sync handles `ARCHIVE_SUBTREE` like any edit. The worst case is a
-  duplicate: the header is in the remote archive file and still in the
-  remote source file when the source push fails or organice is closed
-  first. Never a loss.
-- **Changes during the archive push:** the move is dispatched on the
-  state at the end of the push. If the header is still there and the
-  archive file then equals what was pushed, it is clean. If not (the
-  header, its parents or the archive file changed meanwhile), the
-  archive file stays dirty, with the new `lastSyncAt`, and live sync
-  pushes it again, so store and server agree afterwards. If the header
-  is gone from the source (deleted, refiled, or the file reloaded), the
-  store takes the pushed archive file, unless the archive file itself
-  changed locally meanwhile (then it stays dirty), and the user is told
-  that the header was archived as it was.
-- **Serialization:** archivings into the same file run one after the
-  other; one that throws does not stop those queued behind it.
-- **Syncing dirty files that are not open (7240a110), kept:** after the
-  change, archiving leaves only the source file dirty, like any edit, so
-  syncing it on startup and return is no longer needed for the order,
-  but it is harmless (each file is synced on its own, and an archive
-  file is never left dirty by a failed archiving) and it shortens the
-  time a header is in both remote files when the source push failed.
-- **`doSync` while loading:** the deferred push now passes the path, so
-  only the file that was loading is forced, not the opened one.
-- **Long-press with a finger:** after a touch long-press, the browser
-  emulated mousedown, mouseup and click; mousedown reset the long-press,
-  so the click also ran the tap action, or selected the next header
-  once the archived one was gone. `HeaderActionDrawer` now cancels the
-  `touchend` of a long-press through a listener on the touched element
-  itself (it still gets the event when the element was removed; React
-  16 no longer does), ignores mouse events within 1s of a touch, and
-  cancels the long-press when the finger moves more than 10px or
-  anything scrolls. This applies to all long-press icons (plus, refile).
-- **Tutorial:** the unauthenticated sample has no loading indicator, so
-  a message would not be seen. The sample archives into an archive file
-  that lives in memory only (static files are never synced or stored),
-  so the long-press can be tried there. The e2e tests cover the sample
-  and, with the WebDAV mock, a new and an existing archive file and the
-  short tap.
-
-Known limitations:
+## Known limitations
 
 - Body text is not re-indented when the level changes; Emacs with
   `org-adapt-indentation` t shifts body lines that are all indented.
@@ -282,31 +281,33 @@ Known limitations:
   the same semantics as in `doSync`.
 - Between the check and the write of the archive file, another client
   can still change it (no conditional write on any back-end).
+- Only the last archive action can be undone: refreshing the archive
+  file for the next one resets the history.
+- Undo and redo of an archive push the two files in parallel. If the
+  push of one file fails or runs into a conflict while the other goes
+  through, the header can be missing from both remote files until the
+  failed file is synced; it is still in organice. Choosing "pull" in
+  the conflict dialog of that file then discards it.
 
-## Third review (after the rebase onto master)
+## History of this plan
 
-The branch was rebased onto `origin/master` for the limits on local test
-runs (#1163). A third review of the "push first, move afterwards" flow
-found three more cases; all are fixed:
-
-- **The archive file in the store is replaced during the push.** Undo
-  goes back to the copy from before the refresh (file loads are not in
-  the undo history), or a sync pulls the pushed version. Moving the
-  header into that copy and marking it as just synced then pushed an
-  outdated copy over the server (remote entries lost), or put the header
-  into the archive file twice. `applyArchive` now gets the archive file
-  the pushed contents were computed from and only moves the header when
-  the store still has that same object. Otherwise the header stays in
-  the source file, the archive file keeps its `lastSyncAt` (its next
-  sync sees the pushed version as a remote change), and a message says
-  that the header is in both files.
-- **Undo and redo forced a push of every file with unsynced edits**
-  (`sync({ forceAction: 'push' })` without a path). They now pass the
-  opened file.
-- **After a long-press with a finger, the next tap on an icon without a
-  long-press action did nothing**, because the click that used to reset
-  `isLongPressing` is now prevented. The flag is reset when the touch
-  ends or is cancelled.
-
-Not verified: the long-press in the WKWebView of the iOS app. Touch was
-tested with Chromium touch emulation.
+- **First version:** the header was moved in the store and both files
+  were left to live sync. A first review reproduced a loss: a loaded
+  archive file could be an outdated local copy, and archiving into it
+  overwrote the remote file or was lost with "pull". Since then
+  archiving always refreshes the archive file and needs a connection.
+- **Second version:** the move happened locally, then the archive file
+  was pushed before the source. A second review showed that other syncs
+  (an edit right after, a queued sync, startup) push the source first.
+  Since then the archive file is pushed before anything changes in the
+  store.
+- **Third review**, after the rebase onto `master` for the limits on
+  local test runs (#1163): undo or a sync during the upload could
+  replace the archive file in the store (step 6 fixes that); after a
+  long-press with a finger the next tap did nothing.
+- **Undo:** archiving first cleared the history, because undo pushed
+  only the opened file, with a forced push, and the history did not
+  know about file loads. The user tested the first TestFlight build
+  (202612141642) and asked for undo, through the history and without
+  special cases. That became the plan `2026-12-14-undo-across-files.md`
+  and the section "Undo and redo" here.
