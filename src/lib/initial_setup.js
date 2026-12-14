@@ -70,9 +70,19 @@ const dispatchSync = (store) => {
     ) {
       filesToLoadOnStartup = filesToLoadOnStartup.push(path);
     }
-    filesToLoadOnStartup.forEach((path) => {
-      sync({ path, shouldSuppressMessages: true })(store.dispatch, store.getState);
-    });
+    // Loaded files with unsynced edits are pushed too, e.g. an archive
+    // file that is not open.
+    const dirtyFiles = store
+      .getState()
+      .org.present.get('files')
+      .filter((file, path) => file.get('isDirty') && !path.startsWith(STATIC_FILE_PREFIX))
+      .keySeq();
+    filesToLoadOnStartup
+      .toOrderedSet()
+      .union(dirtyFiles)
+      .forEach((path) => {
+        sync({ path, shouldSuppressMessages: true })(store.dispatch, store.getState);
+      });
   }
 };
 
