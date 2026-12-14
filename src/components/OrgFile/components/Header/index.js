@@ -68,7 +68,6 @@ class Header extends PureComponent {
       disabledBackgroundColor: readRgbaVariable('--base3'),
       // Track vertical touch positions to detect vertical scrolling intent
       touchStartY: null,
-      isActionDrawerAtRest: false,
     };
 
     // Store member callbacks handling global mouse/touch events to be able to handle dragging
@@ -434,14 +433,24 @@ class Header extends PureComponent {
   }
 
   componentDidUpdate(prevProps) {
-    if (prevProps.isSelected !== this.props.isSelected && this.state.isActionDrawerAtRest) {
-      this.setState({ isActionDrawerAtRest: false });
+    if (prevProps.isSelected !== this.props.isSelected) {
+      this.markActionDrawerAtRest(false);
+    }
+  }
+
+  // For tests: mark the action drawer with data-at-rest="true" while it
+  // does not move. Set on the DOM node, so that no re-render is needed.
+  markActionDrawerAtRest(isAtRest) {
+    const drawer =
+      this.containerDiv && this.containerDiv.querySelector('.header-action-drawer-container');
+    if (drawer) {
+      drawer.dataset.atRest = isAtRest;
     }
   }
 
   // The action drawer has finished opening (or closing).
   handleActionDrawerRest() {
-    this.setState({ isActionDrawerAtRest: true });
+    this.markActionDrawerAtRest(true);
   }
 
   handleArchiveHeader() {
@@ -667,7 +676,6 @@ class Header extends PureComponent {
                 style={{ marginRight: rightSwipeActionContainerStyle.width }}
               >
                 <HeaderActionDrawer
-                  isAtRest={this.state.isActionDrawerAtRest}
                   onTitleClick={this.handleShowTitleModal}
                   onDescriptionClick={this.handleShowDescriptionModal}
                   isNarrowed={isNarrowed}

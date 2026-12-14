@@ -99,7 +99,6 @@ export default class HeaderActionDrawer extends PureComponent {
       onArchiveHeader,
       onAddNote,
       onDuplicateHeader,
-      isAtRest,
     } = this.props;
 
     // Create a fallback function for onDuplicateHeader if not provided
@@ -113,12 +112,7 @@ export default class HeaderActionDrawer extends PureComponent {
       });
 
     return (
-      <div
-        className="header-action-drawer-container"
-        data-testid="header-action-drawer"
-        // For tests: the drawer has stopped moving.
-        data-at-rest={!!isAtRest}
-      >
+      <div className="header-action-drawer-container" data-testid="header-action-drawer">
         <div className="header-action-drawer__row">
           {this.iconWithFFClickCatcher({
             className: 'fas fa-pencil-alt fa-lg',
