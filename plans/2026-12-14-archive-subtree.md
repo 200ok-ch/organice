@@ -282,3 +282,31 @@ Known limitations:
   the same semantics as in `doSync`.
 - Between the check and the write of the archive file, another client
   can still change it (no conditional write on any back-end).
+
+## Third review (after the rebase onto master)
+
+The branch was rebased onto `origin/master` for the limits on local test
+runs (#1163). A third review of the "push first, move afterwards" flow
+found three more cases; all are fixed:
+
+- **The archive file in the store is replaced during the push.** Undo
+  goes back to the copy from before the refresh (file loads are not in
+  the undo history), or a sync pulls the pushed version. Moving the
+  header into that copy and marking it as just synced then pushed an
+  outdated copy over the server (remote entries lost), or put the header
+  into the archive file twice. `applyArchive` now gets the archive file
+  the pushed contents were computed from and only moves the header when
+  the store still has that same object. Otherwise the header stays in
+  the source file, the archive file keeps its `lastSyncAt` (its next
+  sync sees the pushed version as a remote change), and a message says
+  that the header is in both files.
+- **Undo and redo forced a push of every file with unsynced edits**
+  (`sync({ forceAction: 'push' })` without a path). They now pass the
+  opened file.
+- **After a long-press with a finger, the next tap on an icon without a
+  long-press action did nothing**, because the click that used to reset
+  `isLongPressing` is now prevented. The flag is reset when the touch
+  ends or is cancelled.
+
+Not verified: the long-press in the WKWebView of the iOS app. Touch was
+tested with Chromium touch emulation.
