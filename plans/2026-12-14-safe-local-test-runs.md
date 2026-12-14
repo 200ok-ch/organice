@@ -67,6 +67,9 @@ Decisions taken with munen:
   the local default run (2 workers, both Chromium projects) and set about
   three times that, rounded up to 5 minutes. It ends runaway
   `--repeat-each` loops.
+  Measured: 84-87 s, so 5 minutes. With `E2E_ALL=1` the limit is 30
+  minutes: 343 instead of 79 tests; this value is estimated, not measured,
+  because a full local run is what this plan avoids.
 
 ### 3. Caps for Jest (`jest.config.json`)
 
@@ -114,3 +117,11 @@ other Playwright run is active on the machine (`pgrep -fl playwright`).
    own port.
 7. `yarn start` without `PORT` serves on port 3000.
 8. CI is green on the pull request for all six e2e jobs.
+
+## After review
+
+- `E2E_ALL` only counts when it is `1`.
+- A refused second run still clears `test-results/` of the active run
+  (Playwright clears the output folder before it starts the web server), and
+  a killed run can leave its dev server on the port. Both are documented with
+  what to do; no code was added for them.
