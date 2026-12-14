@@ -19,16 +19,16 @@ When there are updates to the changelog, you will be notified and see a 'gift' i
     - With live sync on, undo and redo sync the files they change right away. With live sync off, these files are marked as having unsynced changes until you sync, like after any other edit. Before, undo and redo always pushed, even with live sync off.
     - If a file was changed elsewhere since your last sync, undo and redo no longer overwrite it: organice asks whether to pull or push, as after any other edit.
     - The undo history starts again whenever any file is loaded, pulled or created, not only the file you are editing. For example, when you return to organice and it pulls a file that is loaded on startup and was changed elsewhere, what you did before can no longer be undone.
-    - PR: PR_LINK_PLACEHOLDER
+    - PR: https://github.com/200ok-ch/organice/pull/1165
 ** Fixed
 *** Undo reaches every file it changes
     - Undoing or redoing a refile to another file, or a capture into another file, now stores and syncs both files. Before, only the opened file was pushed, and the server kept the change in the other file.
     - Undo no longer pushes other files with unsynced changes over changes that were made to them elsewhere.
     - Undo after a pull no longer brings back the content from before the pull and pushes it over the pulled changes.
-    - PR: PR_LINK_PLACEHOLDER
+    - PR: https://github.com/200ok-ch/organice/pull/1165
 *** Edits during a sync no longer overwrite changes made elsewhere
     - An edit made while a sync was still running pushed all files with unsynced changes, without checking whether they had been changed elsewhere, and overwrote those changes. Now such an edit is synced like any other, and organice asks you when a file was changed elsewhere.
-    - PR: PR_LINK_PLACEHOLDER
+    - PR: https://github.com/200ok-ch/organice/pull/1165
 
 * [2026-12-13 Sun]
 ** Added
