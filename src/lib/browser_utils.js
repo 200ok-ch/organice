@@ -45,3 +45,8 @@ export const isRunningAsPWA = 'standalone' in window.navigator && window.navigat
 export function isInLandscapeMode() {
   return [90, -90].includes(window.orientation);
 }
+
+/** Is the OS iOS or macOS? iPadOS reports itself as macOS. */
+export const isApplePlatform = () => {
+  return ['iOS', 'macOS'].includes(browser.getOS().name);
+};
