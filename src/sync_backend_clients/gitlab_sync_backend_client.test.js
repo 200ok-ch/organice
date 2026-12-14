@@ -1,7 +1,21 @@
 /* global globalThis */
 import { fromJS } from 'immutable';
-import { ErrorInvalidGrant, ErrorUnknown } from '@bity/oauth2-auth-code-pkce';
+import {
+  ErrorInvalidGrant,
+  ErrorUnknown,
+  LOCALSTORAGE_STATE,
+  OAuth2AuthCodePKCE,
+} from '@bity/oauth2-auth-code-pkce';
+import { Capacitor } from '@capacitor/core';
+import { Browser } from '@capacitor/browser';
+import { NATIVE_OAUTH_REDIRECT_URI, PENDING_OAUTH_SERVICE_FIELD } from '../lib/native_app';
+
+// The real plugin object is a Proxy that jest.spyOn cannot wrap.
+jest.mock('@capacitor/browser', () => ({ Browser: { open: jest.fn(), close: jest.fn() } }));
+
 import createGitLabSyncBackendClient, {
+  createGitlabOAuth,
+  NativeOAuth2AuthCodePKCE,
   gitLabProjectIdFromURL,
   parseLinkHeader,
   treeToDirectoryListing,
@@ -152,5 +166,46 @@ describe('isSignedIn', () => {
   test('is signed out when GitLab rejects the token', async () => {
     const client = clientWithToken(() => Promise.reject(new ErrorInvalidGrant()));
     expect(await client.isSignedIn()).toBe(false);
+  });
+});
+
+describe('createGitlabOAuth', () => {
+  beforeEach(() => localStorage.clear());
+  afterEach(() => jest.restoreAllMocks());
+
+  test('uses the library unchanged, redirecting to the web origin, in the browser', () => {
+    const oauth = createGitlabOAuth();
+    expect(oauth).not.toBeInstanceOf(NativeOAuth2AuthCodePKCE);
+    expect(oauth.fetchAuthorizationCode).toBe(OAuth2AuthCodePKCE.prototype.fetchAuthorizationCode);
+    expect(oauth.config.redirectUrl).toEqual(window.location.origin);
+  });
+
+  test('opens the authorization URL in the in-app browser in the native app', async () => {
+    jest.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true);
+    // jsdom has no crypto.subtle.
+    jest
+      .spyOn(OAuth2AuthCodePKCE, 'generatePKCECodes')
+      .mockResolvedValue({ codeChallenge: 'challenge', codeVerifier: 'verifier' });
+    const { open } = Browser;
+    const oauth = createGitlabOAuth();
+    expect(oauth).toBeInstanceOf(NativeOAuth2AuthCodePKCE);
+    expect(oauth.config.redirectUrl).toEqual(NATIVE_OAUTH_REDIRECT_URI);
+
+    await oauth.fetchAuthorizationCode();
+
+    expect(open).toHaveBeenCalledTimes(1);
+    const url = new URL(open.mock.calls[0][0].url);
+    const stored = JSON.parse(localStorage.getItem(LOCALSTORAGE_STATE));
+    expect(url.origin + url.pathname).toEqual('https://gitlab.com/oauth/authorize');
+    expect(url.searchParams.get('response_type')).toEqual('code');
+    expect(url.searchParams.get('redirect_uri')).toEqual(NATIVE_OAUTH_REDIRECT_URI);
+    expect(url.searchParams.get('scope')).toEqual('api');
+    expect(url.searchParams.get('code_challenge')).toEqual('challenge');
+    expect(stored.codeVerifier).toEqual('verifier');
+    expect(url.searchParams.get('code_challenge_method')).toEqual('S256');
+    expect(stored.stateQueryParam).toHaveLength(32);
+    expect(url.searchParams.get('state')).toEqual(stored.stateQueryParam);
+    expect(url.searchParams.has('clientSecret')).toBe(true);
+    expect(localStorage.getItem(PENDING_OAUTH_SERVICE_FIELD)).toEqual('GitLab');
   });
 });

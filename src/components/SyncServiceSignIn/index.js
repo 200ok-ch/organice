@@ -1,6 +1,6 @@
 /* global process */
 
-import React, { PureComponent, useState } from 'react';
+import React, { PureComponent, useRef, useState } from 'react';
 
 import './stylesheet.css';
 
@@ -10,10 +10,17 @@ import ForgejoLogo from 'url:./forgejo.svg';
 
 import { persistField } from '../../util/settings_persister';
 import {
+  dropboxRedirectUri,
+  openAuthorizationUrl,
+  persistOAuthSignInStart,
+} from '../../lib/native_app';
+import {
   createGitlabOAuth,
   gitLabProjectIdFromURL,
 } from '../../sync_backend_clients/gitlab_sync_backend_client';
-import { forgejoRepositoryFromURL } from '../../sync_backend_clients/forgejo_sync_backend_client';
+import createForgejoSyncBackendClient, {
+  forgejoRepositoriesFromURL,
+} from '../../sync_backend_clients/forgejo_sync_backend_client';
 
 import { DropboxAuth } from 'dropbox';
 import _ from 'lodash';
@@ -118,7 +125,7 @@ function GitLab() {
     evt.preventDefault();
     const projectId = gitLabProjectIdFromURL(project);
     if (projectId) {
-      persistField('authenticatedSyncService', 'GitLab');
+      persistOAuthSignInStart('GitLab');
       persistField('gitLabProject', projectId);
       createGitlabOAuth().fetchAuthorizationCode();
     } else {
@@ -159,21 +166,55 @@ function Forgejo() {
   const defaultAccessToken = 'put your forgejo access token here';
   const [repository, setRepository] = useState('');
   const [accessToken, setAccessToken] = useState('');
-  const handleSubmit = (evt) => {
+  // A ref, not state, so that a second submit before the next render sees it.
+  const isSigningIn = useRef(false);
+  const [isChecking, setIsChecking] = useState(false);
+
+  // The client reads its configuration from the persisted fields.
+  const persistFields = (fields) =>
+    Object.entries(fields).forEach(([field, value]) => persistField(field, value));
+
+  const handleSubmit = async (evt) => {
     evt.preventDefault();
-    const urlParts = forgejoRepositoryFromURL(repository);
-    if (urlParts && accessToken) {
-      persistField('authenticatedSyncService', 'Forgejo');
-      persistField('forgejoAccessToken', accessToken);
-      persistField('forgejoDomain', urlParts.domain);
-      persistField('forgejoOwner', urlParts.owner);
-      persistField('forgejoRepository', urlParts.repository);
-      window.location = window.location.origin + '/';
-    } else if (!urlParts) {
-      alert('This does not appear to be a valid forgejo URL');
-    } else {
-      alert('You must provide an access token');
+    if (isSigningIn.current) {
+      return;
     }
+    const candidates = forgejoRepositoriesFromURL(repository);
+    const token = accessToken.trim();
+    if (candidates.length === 0) {
+      alert('This does not appear to be a valid Forgejo repository URL');
+      return;
+    }
+    if (!token) {
+      alert('You must provide an access token');
+      return;
+    }
+    isSigningIn.current = true;
+    setIsChecking(true);
+    for (const candidate of candidates) {
+      persistFields({
+        forgejoAccessToken: token,
+        forgejoDomain: candidate.domain,
+        forgejoOwner: candidate.owner,
+        forgejoRepository: candidate.repository,
+      });
+      if (await createForgejoSyncBackendClient().isRepositoryAccessible()) {
+        persistField('authenticatedSyncService', 'Forgejo');
+        window.location = window.location.origin + '/';
+        return;
+      }
+    }
+    persistFields({
+      forgejoAccessToken: null,
+      forgejoDomain: null,
+      forgejoOwner: null,
+      forgejoRepository: null,
+    });
+    isSigningIn.current = false;
+    setIsChecking(false);
+    alert(
+      'Could not access the repository. Check the URL and that the access token has read and write permission for repositories.'
+    );
   };
 
   return (
@@ -198,14 +239,15 @@ function Forgejo() {
             <label htmlFor="input-forgejo-access-token">Access Token:</label>
             <input
               id="input-forgejo-access-token"
-              type="text"
+              type="password"
+              autoComplete="off"
               className="textfield"
               placeholder={defaultAccessToken}
               value={accessToken}
               onChange={(e) => setAccessToken(e.target.value)}
             />
           </p>
-          <input type="submit" value="Sign-in" />
+          <input type="submit" value="Sign-in" disabled={isChecking} />
         </form>
       )}
     </>
@@ -220,8 +262,8 @@ export default class SyncServiceSignIn extends PureComponent {
   }
 
   handleDropboxClick() {
-    persistField('authenticatedSyncService', 'Dropbox');
-    const REDIRECT_URI = window.location.origin + '/';
+    persistOAuthSignInStart('Dropbox');
+    const REDIRECT_URI = dropboxRedirectUri();
 
     const dbxAuth = new DropboxAuth({
       clientId: process.env.REACT_APP_DROPBOX_CLIENT_ID,
@@ -232,7 +274,7 @@ export default class SyncServiceSignIn extends PureComponent {
       .getAuthenticationUrl(REDIRECT_URI, undefined, 'code', 'offline', undefined, undefined, true)
       .then((authUrl) => {
         persistField('codeVerifier', dbxAuth.codeVerifier);
-        window.location.href = authUrl;
+        openAuthorizationUrl(authUrl);
       })
       .catch((error) => console.error(error));
   }

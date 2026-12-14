@@ -229,6 +229,24 @@ export const persistableFields = [
     default: 7,
   },
   {
+    category: 'base',
+    name: 'shouldNotify',
+    type: 'boolean',
+    default: false,
+  },
+  {
+    category: 'base',
+    name: 'notificationDigestTime',
+    type: 'string',
+    default: '08:00',
+  },
+  {
+    category: 'base',
+    name: 'notificationLeadMinutes',
+    type: 'json',
+    default: List([10]),
+  },
+  {
     category: 'org',
     name: 'bookmarks',
     type: 'json',

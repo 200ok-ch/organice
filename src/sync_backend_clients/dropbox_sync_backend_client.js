@@ -8,6 +8,7 @@ import { persistField, getPersistedField } from '../util/settings_persister';
 import { Dropbox } from 'dropbox';
 
 import parseQueryString from '../util/parse_query_string';
+import { dropboxRedirectUri } from '../lib/native_app';
 
 import { fromJS, Map } from 'immutable';
 
@@ -168,7 +169,7 @@ export default () => {
   -  SDK Docs: https://dropbox.github.io/dropbox-sdk-js/index.html
   -  Migrating App Permissions and Access Tokens: https://dropbox.tech/developers/migrating-app-permissions-and-access-tokens */
 
-  const REDIRECT_URI = window.location.origin + '/';
+  const REDIRECT_URI = dropboxRedirectUri();
 
   dbxPromise = new Promise((resolve, reject) => {
     const dbx = new Dropbox({

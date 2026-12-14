@@ -142,6 +142,14 @@ const setOrgHabitPrecedingDays = (state, action) =>
 const setOrgHabitFollowingDays = (state, action) =>
   state.set('orgHabitFollowingDays', action.orgHabitFollowingDays);
 
+const setShouldNotify = (state, action) => state.set('shouldNotify', action.shouldNotify);
+
+const setNotificationDigestTime = (state, action) =>
+  state.set('notificationDigestTime', action.notificationDigestTime);
+
+const setNotificationLeadMinutes = (state, action) =>
+  state.set('notificationLeadMinutes', action.notificationLeadMinutes);
+
 const setColorScheme = (state, action) => {
   return state.set('colorScheme', action.colorScheme);
 };
@@ -237,6 +245,12 @@ export default (state = Map(), action) => {
       return setOrgHabitPrecedingDays(state, action);
     case 'SET_ORG_HABIT_FOLLOWING_DAYS':
       return setOrgHabitFollowingDays(state, action);
+    case 'SET_SHOULD_NOTIFY':
+      return setShouldNotify(state, action);
+    case 'SET_NOTIFICATION_DIGEST_TIME':
+      return setNotificationDigestTime(state, action);
+    case 'SET_NOTIFICATION_LEAD_MINUTES':
+      return setNotificationLeadMinutes(state, action);
     default:
       return state;
   }

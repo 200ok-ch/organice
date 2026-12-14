@@ -30,12 +30,15 @@ import createForgejoSyncBackendClient from './sync_backend_clients/forgejo_sync_
 import './base.css';
 
 import Turnout from './components/Turnout';
+import NotificationTapHandler from './components/NotificationTapHandler';
 
 import {
   listenToBrowserButtons,
   syncOnBecomingVisible,
   listenToNetworkConnectionEvents,
 } from './lib/initial_setup';
+import { scheduleNotificationsOnChanges } from './lib/notification_scheduler';
+import { listenForPendingCaptures } from './lib/native_app';
 
 import _ from 'lodash';
 import { Map } from 'immutable';
@@ -101,15 +104,12 @@ export default class App extends PureComponent {
           }
           break;
         case 'Forgejo':
-          if (getPersistedField('forgejoAccessToken')) {
+          if (getPersistedField('forgejoAccessToken', true)) {
             client = createForgejoSyncBackendClient();
             initialState.syncBackend = Map({
               isAuthenticated: true,
               client,
             });
-          } else {
-            // alert('Unexpected sign in error, please try again');
-            window.location.search = '';
           }
           break;
         case 'WebDAV':
@@ -191,6 +191,8 @@ export default class App extends PureComponent {
     listenToBrowserButtons(this.store);
     syncOnBecomingVisible(this.store);
     listenToNetworkConnectionEvents(this.store);
+    scheduleNotificationsOnChanges(this.store);
+    listenForPendingCaptures(this.store);
 
     _.bindAll(this, ['handleDragEnd']);
   }
@@ -216,6 +218,7 @@ export default class App extends PureComponent {
       <DragDropContext onDragEnd={this.handleDragEnd}>
         <BrowserRouter>
           <Provider store={this.store}>
+            <NotificationTapHandler />
             <Turnout />
           </Provider>
         </BrowserRouter>

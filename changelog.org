@@ -7,7 +7,60 @@ All user visible changes to organice will be documented in this file.
 
 When there are updates to the changelog, you will be notified and see a 'gift' icon appear on the top right corner.
 
+* [2026-12-14 Mon]
+** Added
+*** Open links to emails in Apple Mail
+    - On iPhone, iPad and Mac, links that Emacs mail clients store to an email, such as =mu4e:msgid:...=, open the email in Apple Mail. organice understands the links of mu4e, notmuch, Gnus, Wanderlust, MH-E, Rmail, Mew and VM, as well as =mid:= and ThunderLink links.
+    - Apple Mail has to have the email on that device. On other devices, the links stay as they are.
+    - See "Links to emails" in the documentation.
+    - PR: https://github.com/200ok-ch/organice/pull/1162
+
+* [2026-12-13 Sun]
+** Added
+*** The iOS app is available as a beta on TestFlight
+    - organice is not yet on the App Store, but you can already install the iOS app through Apple's TestFlight: https://testflight.apple.com/join/SbZGntqS
+    - It adds notifications for SCHEDULED and DEADLINE items and capturing todos with Siri.
+    - See "iOS app" in the documentation.
+    - PR: https://github.com/200ok-ch/organice/pull/1153
+
+* [2026-12-08 Tue]
+** Added
+*** Add todos with Siri in the iOS app
+    - Say "Hey Siri, capture in organice". Siri asks for the todo, organice opens and captures it with your "Inbox" capture template.
+    - See "Siri integration" in the documentation.
+
+* [2026-12-07 Mon]
+** Added
+*** Notifications for SCHEDULED and DEADLINE items in the iOS app
+    - Turn on "Notifications" in the settings of the iOS app to be reminded of your SCHEDULED and DEADLINE items.
+    - Items without a time are summarised once a day (at 08:00 by default), together with the overdue ones, e.g. "Today: 3 scheduled, 1 deadline, 2 overdue".
+    - Items with a time notify at that time and, by default, 10 minutes before it. Tap a notification to open its heading.
+    - Notifications reflect your files as of the last time organice was open and synced.
+    - PR: https://github.com/200ok-ch/organice/pull/1147
+** Fixed
+*** No sync error after returning to the iOS app
+    - organice also synced when it was put in the background. iOS suspends the app shortly after, which cut off that sync, and "Could not sync ... TypeError: Load failed" was shown on return.
+    - organice now only syncs when it becomes visible again.
+    - PR: https://github.com/200ok-ch/organice/pull/1148
+
+* [2026-10-10 Sat]
+** Fixed
+*** Long-pressing + duplicates the header again
+    - Long-pressing the + icon in the header action drawer is meant to duplicate the header and its subtree. Since long-press reordering of headers was added, holding the icon started dragging the header instead, and nothing was duplicated.
+    - Long-presses inside the header action drawer no longer start a header drag.
+    - PR: https://github.com/200ok-ch/organice/pull/1139
+*** Tags after a tab are recognised
+    - Org mode allows tabs between a heading and its tags, e.g. =* TODO Example<TAB>:fun:=. organice only recognised tags after spaces, so such tags showed up as part of the title and a search for =:fun= did not find the heading.
+    - PR: https://github.com/200ok-ch/organice/pull/1139
+
 * [2026-10-09 Fri]
+** Added
+*** Forgejo as a sync back-end
+    - Sync your Org files with a repository on Codeberg or any other Forgejo instance. Sign in with the repository URL and an access token that may only read and write that repository.
+    - Every change is a commit, so the history of your files is kept in the repository.
+    - See "Forgejo" in the documentation for how to create the token and, for self-hosted instances, how to allow organice to connect.
+    - Thanks to Martin Jung (@tarnung) for the contribution!
+    - PR: https://github.com/200ok-ch/organice/pull/1130
 ** Changed
 *** Most important change: local copies of your Org files are now kept in IndexedDB
     - organice keeps a local copy of every file you open, so files load instantly and work offline. These copies used to live in the browser's localStorage, which iOS Safari limits to about 2.6 million characters. With a few large files loaded on startup, the copies no longer fit, and organice showed a full-screen "File ... not found" after syncing, although the file existed.
@@ -15,6 +68,10 @@ When there are updates to the changelog, you will be notified and see a 'gift' i
     - See "Offline support" in the documentation for what organice stores where.
     - PR: https://github.com/200ok-ch/organice/pull/1132
 ** Fixed
+*** Adding a tag with live sync on no longer leaves =::= in the heading
+    - Clicking the + button in the tag editor adds an empty tag until you type its name. With live sync on, organice saved that empty tag as =::= at the end of the heading. After pulling the server version, the heading read like =* Heading :: :tag:=.
+    - Empty tags are no longer written to the file.
+    - PR: https://github.com/200ok-ch/organice/pull/1136
 *** organice starts again without a network connection
     - Since the switch to a new build tool in April 2025, organice showed a blank page when started offline: the part that caches the app in the browser was never installed. It is installed again, so organice starts offline and opens your files from their local copies.
     - Links to a file or folder (for example a bookmark or the home screen icon) work offline too.

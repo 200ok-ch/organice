@@ -1000,6 +1000,8 @@ const insertCapturePosition = (template, headers, shouldPrepend) => {
   return { newIndex, nestingLevel, parentHeader };
 };
 
+const setPendingCapture = (state, action) => state.set('pendingCapture', action.pendingCapture);
+
 const clearPendingCapture = (state) => state.set('pendingCapture', null);
 
 const updateParentListCheckboxes = (state, itemPath) => {
@@ -1952,6 +1954,8 @@ const reducer = (state, action) => {
       return action.template.get('file')
         ? reduceInFile(state, action, action.template.get('file'))(insertCaptureFromHeader)
         : inFile(insertCaptureFromHeader);
+    case 'SET_PENDING_CAPTURE':
+      return setPendingCapture(state, action);
     case 'CLEAR_PENDING_CAPTURE':
       return clearPendingCapture(state, action);
     case 'ADVANCE_CHECKBOX_STATE':

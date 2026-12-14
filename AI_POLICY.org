@@ -1,0 +1,76 @@
+* AI policy
+:PROPERTIES:
+:CUSTOM_ID: ai_policy
+:END:
+
+organice is built by the people who use it. The best changes come from
+something you ran into yourself.
+
+You may use AI tools to contribute to organice; organice itself is
+developed with their help. What we need is a person behind every
+contribution: someone who drives the tool and has tried the change
+before sending it. You are responsible for what you send, whichever
+tool wrote it.
+
+** Rules
+:PROPERTIES:
+:CUSTOM_ID: ai_policy_rules
+:END:
+
+- *A person is in the loop.* You asked for the change, you follow what
+  your tool does, and you answer in the review. Your tool may open the
+  pull request and write comments for you. Agents that pick issues and
+  send pull requests with nobody behind them are not welcome.
+- *Start from a real problem.* Work on something that affects you, and
+  say in the pull request how you ran into it. The pull request
+  belongs to an issue that describes the problem. If there is none,
+  open one and send your pull request right away; you don't have to
+  wait for an answer. For a larger feature or a change to the user
+  interface, it saves you work to describe your idea in the issue
+  first, because we may see it differently.
+- *Run it.* Start organice with your change (=yarn start=) and use the
+  feature yourself, in a browser or on your phone. Passing tests are
+  not enough, and neither is "the tool says it works". Describe in the
+  pull request what you tried, with which browser and device, and add
+  a screenshot or a screen recording for every change that is visible
+  in the app.
+- *Know your change.* You should be able to say in your own words what
+  the change does and why, and answer review questions yourself. You
+  don't have to know every detail. If you are unsure about a part, say
+  so in the pull request, and we'll look at it together.
+- *Disclose it.* If a tool wrote a significant part of your change,
+  say so in the pull request description and name:
+  - the harness (for example Claude Code, Codex, Cursor, OpenCode),
+  - the model and its version,
+  - the reasoning or effort setting, if the tool has one,
+  - what you used it for.
+
+  Line completion doesn't count.
+- *Keep it small.* One pull request at a time until your first one is
+  merged, and no changes unrelated to the issue.
+
+** Good first issues are for people
+:PROPERTIES:
+:CUSTOM_ID: ai_policy_good_first_issues
+:END:
+
+Issues labelled [[https://github.com/200ok-ch/organice/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22good%20first%20issue%22][good first issue]] are there for people who want to
+learn the organice code. We don't accept changes written by AI tools
+for them. You may ask a tool to explain the code to you; write the
+change yourself.
+
+** What happens otherwise
+:PROPERTIES:
+:CUSTOM_ID: ai_policy_enforcement
+:END:
+
+We close pull requests that ignore these rules without a review, and
+we block accounts that keep sending them.
+
+** Maintainers
+:PROPERTIES:
+:CUSTOM_ID: ai_policy_maintainers
+:END:
+
+The maintainers use AI tools, too, and test their own changes in the
+same way before they merge them.

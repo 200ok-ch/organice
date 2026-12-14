@@ -3,13 +3,18 @@
   "version": "0.2.0",
   "private": true,
   "engines": {
-    "node": "^20.17.0"
+    "node": "^24.23.0"
   },
   "resolutions": {
     "@babel/core": "^7.16.0"
   },
   "dependencies": {
     "@bity/oauth2-auth-code-pkce": "^2.13.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/browser": "^9.0.2",
+    "@capacitor/core": "^9.0.0",
+    "@capacitor/ios": "^9.0.0",
+    "@capacitor/local-notifications": "^9.0.0",
     "@fortawesome/fontawesome-free": "5.1.1",
     "@parcel/service-worker": "^2.14.4",
     "@types/node-fetch": "^2.5.7",
@@ -27,8 +32,8 @@
     "eslint-plugin-import": "^2.22.0",
     "eslint-plugin-jsx-a11y": "^6.3.1",
     "eslint-plugin-react-hooks": "^4.0.8",
-    "immutable": "^3.8.2",
-    "lodash": "^4.17.21",
+    "immutable": "^3.8.4",
+    "lodash": "^4.18.1",
     "parcel": "^2.14.4",
     "peggy": "^5.0.0",
     "react": "16.10.0",
@@ -43,7 +48,7 @@
     "redux": "^4.1.0",
     "redux-thunk": "^2.3.0",
     "redux-undo": "1.1.0",
-    "webdav": "^3.3.0"
+    "webdav": "^5.12.0"
   },
   "scripts": {
     "start": "./bin/compile_search_parser.sh && parcel --host 0.0.0.0 --port 3000",
@@ -66,11 +71,15 @@
     "prettier": "./node_modules/.bin/prettier \"**/*.js\"",
     "prettier-eslint": "./node_modules/.bin/prettier-eslint \"`pwd`/**/*.js\"",
     "lint": "eslint src",
-    "postinstall": "if [ \"$ON_HEROKU\" ]; then npm install -g serve; fi"
+    "postinstall": "if [ \"$ON_HEROKU\" ]; then npm install -g serve; fi",
+    "ios:sync": "rm -rf dist && yarn build && cap sync ios",
+    "ios:open": "cap open ios",
+    "ios:testflight": "./bin/ios_testflight.sh"
   },
   "devDependencies": {
     "@babel/core": "^7.16.0",
     "@babel/plugin-proposal-private-property-in-object": "^7.21.11",
+    "@capacitor/cli": "^9.0.0",
     "@parcel/packager-raw-url": "2.14.4",
     "@parcel/transformer-inline-string": "2.14.4",
     "@parcel/transformer-sass": "^2.14.4",

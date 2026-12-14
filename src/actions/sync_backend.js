@@ -3,6 +3,7 @@ import { ActionCreators } from 'redux-undo';
 import { setLoadingMessage, hideLoadingMessage, clearModalStack, setIsLoading } from './base';
 import {
   parseFile,
+  releaseNativeCaptureForFile,
   reportFileError,
   restoreUnsyncedLocalCopy,
   setDirty,
@@ -17,6 +18,7 @@ import {
   putListingRecord,
 } from '../util/file_store';
 import { createGitlabOAuth } from '../sync_backend_clients/gitlab_sync_backend_client';
+import { cancelAllNotifications } from '../lib/native_notifications';
 
 import { addSeconds } from 'date-fns';
 
@@ -63,6 +65,8 @@ export const signOut = () => (dispatch, getState) => {
     localStorage.clear();
   }
   clearFileStore().catch((error) => console.warn('Could not delete local file copies', error));
+  // They are about the files of the account that was signed out of.
+  cancelAllNotifications();
 };
 
 // `offline` is set when showing a listing saved during an earlier visit
@@ -236,6 +240,7 @@ const fetchFile = (path) => {
         dispatch(hideLoadingMessage());
         dispatch(setIsLoading(false, path));
         dispatch(reportFileError(path, 'load', error));
+        dispatch(releaseNativeCaptureForFile(path));
       });
   };
 };

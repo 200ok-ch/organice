@@ -1,7 +1,7 @@
-import { createClient } from 'webdav';
+import { createClient } from 'webdav/dist/web/index.js';
 import createWebDAVSyncBackendClient from './webdav_sync_backend_client';
 
-jest.mock('webdav', () => ({ createClient: jest.fn() }));
+jest.mock('webdav/dist/web/index.js', () => ({ createClient: jest.fn() }));
 
 describe('isSignedIn', () => {
   const clientFailingWith = (error) => {
@@ -36,5 +36,35 @@ describe('isSignedIn', () => {
   test.each([401, 403, 404])('is signed out when the server answers %i', async (status) => {
     const error = Object.assign(new Error('Request failed'), { response: { status } });
     expect(await clientFailingWith(error).isSignedIn()).toBe(false);
+  });
+});
+
+describe('WebDAV file reads', () => {
+  beforeEach(() => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  test.each(['Failed to fetch', 'Load failed', 'NetworkError when attempting to fetch resource.'])(
+    'preserves the offline message for %s',
+    async (message) => {
+      createClient.mockReturnValue({
+        stat: () => Promise.resolve({}),
+        getFileContents: () => Promise.reject(new TypeError(message)),
+      });
+      const client = createWebDAVSyncBackendClient('https://example.com/webdav', 'u', 'p');
+      await expect(client.getFileContents('/file.org')).rejects.toThrow('Network Error');
+    }
+  );
+
+  test('distinguishes a missing file from a failed request', async () => {
+    createClient.mockReturnValue({
+      stat: () => Promise.reject(Object.assign(new Error(), { response: { status: 404 } })),
+    });
+    const client = createWebDAVSyncBackendClient('https://example.com/webdav', 'u', 'p');
+    await expect(client.getFileContents('/missing.org')).rejects.toBeUndefined();
   });
 });

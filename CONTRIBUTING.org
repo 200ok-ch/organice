@@ -65,6 +65,19 @@ Alternatively, if you really want a change implemented, you can hire
 one of the maintainers to do the work. If you want to hire us to
 implement a change request, please send us an email to [[mailto:info@200ok.ch][info@200ok.ch]].
 
+** Using AI tools
+:PROPERTIES:
+:CUSTOM_ID: using_ai_tools
+:END:
+
+You may use AI tools to contribute, as long as a person drives the
+tool, has tried the change in a running organice, and says which tool
+was used. Issues labelled =good first issue= are reserved for people
+who write the change themselves.
+
+Please read the [[https://organice.200ok.ch/documentation.html#ai_policy][AI policy]] before you open a pull request. We close
+pull requests that ignore it without a review.
+
 ** Contributing to the documentation
 :PROPERTIES:
 :CUSTOM_ID: contributing-to-the-documentation
@@ -78,9 +91,15 @@ The section on [[#building_docs][building documentation]] explains how it is ass
 :CUSTOM_ID: development-collaboration
 :END:
 
+organice is built by the people who use it. The best changes come from
+something you ran into yourself.
+
 We have good quality assurance and an established workflow. This is it:
 
-1. Open a new GitHub pull request
+1. Open a new GitHub pull request for an issue that describes the
+   problem; if there is none, open one first. Fill in the pull request
+   template, including the section on how you tested the change (see
+   the [[https://organice.200ok.ch/documentation.html#ai_policy][AI policy]])
 2. In the form of a User Story (As =<persona>=, [When I =<state>= ], I
    want =<something>=, so that =<measurable achievement>=
 3. Ensure the PR description clearly describes the problem and
@@ -137,6 +156,116 @@ An issue is done when:
   - Avoid long methods or functions
   - Extract methods or functions to separate responsibilities
   - Do one thing
+
+** Continuous integration
+:PROPERTIES:
+:CUSTOM_ID: continuous-integration
+:END:
+
+The CI workflow (=.github/workflows/ci.yml=) runs only what the
+changed files need. Its first job, =changes=, sorts the changed files
+with =bin/ci_changes.sh=:
+
+- Documentation build and deploy: =README.org=, =WIKI.org=,
+  =CONTRIBUTING.org=, =AI_POLICY.org=, =CODE_OF_CONDUCT.md=, =doc/setupfile=,
+  =doc/org2html/=, =bin/compile_doc.sh=, =bin/compile_doc_and_upload.sh=
+- Nothing: =ios/=, =.github/workflows/testflight.yml=,
+  =bin/ios_testflight.sh=
+- Everything: =.github/workflows/ci.yml= and the =bin/ci_*.sh= scripts
+- Tests and app deploy: anything else
+
+A file that matches no rule counts as an app file, so a new kind of
+file is tested and deployed until someone adds it to
+=bin/ci_changes.sh=.
+
+- In a pull request, the changed files are those of the pull request.
+  Jobs that are not needed report as skipped; the =e2e= jobs start and
+  finish in seconds. Both count as passed checks.
+- On =master=, the changed files are those since the last successful
+  deploy. Two files on the production host record the deployed commit:
+  [[https://organice.200ok.ch/deployed-app.sha][deployed-app.sha]] and [[https://organice.200ok.ch/deployed-docs.sha][deployed-docs.sha]]. A deploy job writes its
+  file only after its upload succeeded, so a cancelled or failed run
+  never loses a deploy: the next run deploys those changes, too. When a
+  file is missing, unreadable or names a commit that is not an ancestor
+  of =master=, everything runs.
+- On =develop=, everything runs and is deployed to staging without
+  waiting for the tests.
+
+Whenever the =changes= job cannot decide, everything runs. Its step
+summary lists the deployed commits, the changed files and the result.
+To see what a push to =master= would run, use
+
+#+begin_src shell
+  GITHUB_EVENT_NAME=push GITHUB_REF=refs/heads/master bin/ci_select_jobs.sh
+#+end_src
+
+A manual deploy with =bin/compile_and_upload.sh= or
+=bin/compile_doc_and_upload.sh= does not update these files; the next
+CI run on =master= simply deploys again.
+
+** Building the iOS app
+:PROPERTIES:
+:CUSTOM_ID: ios-app
+:END:
+
+~ios/~ holds a [[https://capacitorjs.com/][Capacitor]] shell around the web app. Bundle ID:
+=ch.200ok.organice=. URL scheme (OAuth redirects):
+=ch.200ok.organice.dev=. Native code paths are guarded by
+~Capacitor.isNativePlatform()~; the web build is unaffected.
+
+*** Setup
+
+- Xcode, Node from ~.nvmrc~, and a ~.env~ (see ~README.org~). The
+  ~.env~ values are compiled into the app.
+- Signing: put your team into the untracked
+  ~ios/App/App/Local.xcconfig~ (included by
+  ~ios/App/App/Signing.xcconfig~):
+  #+BEGIN_SRC conf
+  DEVELOPMENT_TEAM = <your team id>
+  #+END_SRC
+  If Xcode writes =DEVELOPMENT_TEAM= into
+  ~ios/App/App.xcodeproj/project.pbxproj~, move it to ~Local.xcconfig~
+  and don't commit it.
+- Dropbox and GitLab: register ~ch.200ok.organice.dev://oauth~ as an
+  additional redirect URI of the OAuth app. Login opens in an in-app
+  browser; the redirect reloads the app at ~/?code=...~, where the web
+  code exchange runs.
+- Forgejo needs no setup. Self-hosted instances must allow the app's
+  origin: ~ALLOW_DOMAIN = https://organice.200ok.ch,capacitor://localhost~
+  in the =[cors]= section of ~app.ini~.
+
+*** Build and run
+
+#+BEGIN_SRC shell
+yarn ios:sync   # build the web app and copy it into ios/
+yarn ios:open   # open the project in Xcode, then Run
+#+END_SRC
+
+Or from the command line (device ID from ~xcrun devicectl list devices~):
+
+#+BEGIN_SRC shell
+xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+  -destination 'id=<UDID>' -derivedDataPath ios/DerivedData \
+  -allowProvisioningUpdates build
+xcrun devicectl device install app --device <UDID> \
+  ios/DerivedData/Build/Products/Debug-iphoneos/App.app
+#+END_SRC
+
+*** Notes
+
+- ~ios/App/App/CapacitorView.swift~ keeps the web view inside the safe
+  area and colours the status bar to match organice's theme.
+- ~ios/App/App/SiriCapture.swift~ holds the Siri / Shortcuts action
+  "Add Todo" and the local plugin =PendingCapture=, registered in
+  ~CapacitorView.swift~. The action stores the capture; the web view
+  reads it (~listenForPendingCaptures~ in ~src/lib/native_app.js~) and
+  removes it by id once it is inserted.
+- ~npx cap add ios~ rejects =ch.200ok.organice= (segments must start
+  with a letter). To regenerate ~ios/~, run it with a placeholder
+  =appId=, then restore the real ID (~capacitor.config.json~, both
+  =PRODUCT_BUNDLE_IDENTIFIER= lines), =CFBundleURLTypes= in
+  ~Info.plist~, ~Signing.xcconfig~, ~CapacitorView.swift~, the app
+  icon and the launch images.
 
 Thanks!🙏🙇
 

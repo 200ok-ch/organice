@@ -98,6 +98,14 @@
   margin-right: 10px;
 }
 
+.setting-label__description--warning {
+  color: var(--red);
+}
+
+.notification-digest-time-textfield {
+  width: auto;
+}
+
 .storage-diagnostics__list {
   font-size: 14px;
   color: var(--base0);
