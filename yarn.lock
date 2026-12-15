@@ -1379,6 +1379,11 @@
   resolved "https://registry.yarnpkg.com/@capacitor/local-notifications/-/local-notifications-9.0.0.tgz#556f103dfd25bf6724dc60ee89c9fa1db8878353"
   integrity sha512-yWewzHPjC/RK6Uw/plFL94p5mUCS9is3SdEhBXnqBnq7VPyzzTq+IhUR28iFeEWNpQFMuvuN0rQF4WKBuMTeNw==
 
+"@capacitor/network@^9.0.2":
+  version "9.0.2"
+  resolved "https://registry.yarnpkg.com/@capacitor/network/-/network-9.0.2.tgz#6ff61eeb794929c6f511cf49de3fb595f6dcd298"
+  integrity sha512-BEox9y702NcYx5CmOcoVnAI5BYAhf8tAL7fGmg3dkk4avUh3en97cTPgRsHBPy7IlJPJCrT1u+yVttaNBR0OGw==
+
 "@eslint/eslintrc@^0.4.3":
   version "0.4.3"
   resolved "https://registry.yarnpkg.com/@eslint/eslintrc/-/eslintrc-0.4.3.tgz#9e42981ef035beb3dd49add17acb96e8ff6f394c"

@@ -1,7 +1,10 @@
 import { fromJS } from 'immutable';
 
-import { syncOnBecomingVisible } from './initial_setup';
+import { listenToNetworkConnectionEvents, syncOnBecomingVisible } from './initial_setup';
+import { listenToNetworkStatus } from './network_status';
 import { sync } from '../actions/org';
+
+jest.mock('./network_status', () => ({ listenToNetworkStatus: jest.fn() }));
 
 jest.mock('../actions/org', () => ({
   setPath: jest.fn(),
@@ -47,5 +50,52 @@ describe('syncOnBecomingVisible', () => {
     setHidden(true);
     jest.advanceTimersByTime(1000);
     expect(sync).not.toHaveBeenCalled();
+  });
+});
+
+describe('listenToNetworkConnectionEvents', () => {
+  let online;
+  const networkStore = {
+    dispatch: (action) => {
+      if (action.type === 'SET_IS_ONLINE') online = action.online;
+    },
+    getState: () => ({ base: fromJS({ online }) }),
+  };
+  const startWith = (isOnline) => {
+    listenToNetworkConnectionEvents(networkStore, isOnline);
+    return listenToNetworkStatus.mock.calls[0][0];
+  };
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    sync.mockReset().mockReturnValue(() => {});
+  });
+  afterEach(() => jest.useRealTimers());
+
+  it('starts offline and syncs all files once when back online', () => {
+    const onChange = startWith(false);
+    expect(online).toBe(false);
+    onChange(false);
+    jest.advanceTimersByTime(2000);
+    expect(sync).not.toHaveBeenCalled();
+
+    onChange(true);
+    onChange(true);
+    expect(online).toBe(true);
+    jest.advanceTimersByTime(2000);
+    expect(sync).toHaveBeenCalledTimes(1);
+    expect(sync).toHaveBeenCalledWith({ shouldSuppressMessages: true, forceAction: 'manual' });
+  });
+
+  it('does not sync again when the status stays online', () => {
+    const onChange = startWith(true);
+    onChange(true);
+    jest.advanceTimersByTime(2000);
+    expect(sync).not.toHaveBeenCalled();
+  });
+
+  it('goes offline', () => {
+    startWith(true)(false);
+    expect(online).toBe(false);
   });
 });
