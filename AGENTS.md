@@ -49,7 +49,8 @@ Read the part that covers your task before you change code.
 - `contrib/*/README.*`: setups from the community (Caddy, nginx,
   Traefik, Kubernetes, Nextcloud, Android, PinePhone).
 - `.env.sample`: the environment variables of the build.
-- `plans/`: the design log, one plan per larger change.
+- `plans/`: the design log, one plan per larger change and per feature
+  that users can see.
 
 `bin/compile_doc.sh` joins `README.org`, `WIKI.org`, `CONTRIBUTING.org`,
 `AI_POLICY.org` and `CODE_OF_CONDUCT.md` into the documentation published at
@@ -68,28 +69,36 @@ tutorial cannot show: setup, sync back-ends, limits, and what happens
 when something fails. A feature that is only in `README.org` counts as
 undocumented.
 
-The plan of a feature that users can see has a part "Documentation":
-the section in `sample.org` with its example content, the section in
-`README.org`, and the changelog entry. It is written and reviewed
-before the code.
+Every feature that users can see has a plan in `plans/` with a part
+"Documentation": the section in `sample.org` (its header, where it
+goes, its example content), the section in `README.org`, and the
+changelog entry. Commit the plan before the code.
 
 The pull request of the feature documents it in these places:
 
 1. `sample.org`:
    - A feature of its own gets its own header next to related features,
      with example content made for it and a sentence that tells the
-     user what to do. The examples are there to be used up: trying the
-     feature must not need a header that the rest of the tutorial
-     relies on.
-   - A variation of an existing feature extends the section of that
-     feature.
+     user what to do.
+   - When the sample cannot show the feature (it needs signing in, a
+     sync back-end or the iOS app), its section says in a few sentences
+     what it does and where to find it, with an example header where
+     one helps. Its e2e test goes to `e2e/tests/authenticated/` when
+     the WebDAV mock can show it.
+   - A variation of an existing feature extends that feature's section,
+     with an example of its own under it (a new subheader, or a line in
+     the existing example made for it).
+   - In every case, the examples are there to be used up: trying the
+     feature must not change a header that the rest of the tutorial or
+     another test relies on.
    - An entry in a list of icons or shortcuts names the action in a few
      words and points to the section. It is never the documentation
      itself.
    - Don't hard-wrap the text; organice doesn't reflow it.
-2. An e2e test in `e2e/tests/` that acts on the example content of the
-   section in `sample.org`, so that the section cannot lose its
-   examples without a failing test.
+2. An e2e test in `e2e/tests/` that does what the section tells the
+   user to do, on its example content, and checks what the section
+   says happens. Removing the examples or changing the behaviour then
+   fails a test.
 3. `README.org`: describe the feature in the section it belongs to and
    give a new section a `CUSTOM_ID`. Settings, in-buffer options and
    themes go under "Customization".
@@ -99,10 +108,9 @@ The pull request of the feature documents it in these places:
    Users see a gift icon in the app for new entries. No hard wraps
    here either.
 
-Say what organice does. Don't list the Org options, variables or
-settings that a feature leaves out: "Current restrictions/expectations
-of organice" in `README.org` covers them in general. Add to it only
-when users would otherwise lose data or be misled.
+Say what organice does, not which Org options, properties or variables
+it leaves out. Only when users would otherwise lose data or be misled,
+say so in one sentence in the feature's section in `README.org`.
 
 Also, where it applies:
 
