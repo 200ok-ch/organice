@@ -62,14 +62,34 @@ behaviour.
 
 ## Documenting a new feature
 
-A feature that users can see is documented in the same pull request, in
-these places:
+The tutorial `sample.org` is where users learn a feature. `README.org`
+describes each feature briefly and is the reference for what the
+tutorial cannot show: setup, sync back-ends, limits, and what happens
+when something fails. A feature that is only in `README.org` counts as
+undocumented.
 
-1. `sample.org`: add the feature where related features are shown, as a
-   working example that users can try, with a short explanation of what
-   to do. Don't hard-wrap the text; organice doesn't reflow it.
-2. An e2e test in `e2e/tests/` for what you added to `sample.org`. The
-   tests cover what the tutorial documents.
+The plan of a feature that users can see has a part "Documentation":
+the section in `sample.org` with its example content, the section in
+`README.org`, and the changelog entry. It is written and reviewed
+before the code.
+
+The pull request of the feature documents it in these places:
+
+1. `sample.org`:
+   - A feature of its own gets its own header next to related features,
+     with example content made for it and a sentence that tells the
+     user what to do. The examples are there to be used up: trying the
+     feature must not need a header that the rest of the tutorial
+     relies on.
+   - A variation of an existing feature extends the section of that
+     feature.
+   - An entry in a list of icons or shortcuts names the action in a few
+     words and points to the section. It is never the documentation
+     itself.
+   - Don't hard-wrap the text; organice doesn't reflow it.
+2. An e2e test in `e2e/tests/` that acts on the example content of the
+   section in `sample.org`, so that the section cannot lose its
+   examples without a failing test.
 3. `README.org`: describe the feature in the section it belongs to and
    give a new section a `CUSTOM_ID`. Settings, in-buffer options and
    themes go under "Customization".
@@ -78,6 +98,11 @@ these places:
    `** Fixed`, written for users, with a link to the pull request.
    Users see a gift icon in the app for new entries. No hard wraps
    here either.
+
+Say what organice does. Don't list the Org options, variables or
+settings that a feature leaves out: "Current restrictions/expectations
+of organice" in `README.org` covers them in general. Add to it only
+when users would otherwise lose data or be misled.
 
 Also, where it applies:
 
