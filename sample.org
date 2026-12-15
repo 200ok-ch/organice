@@ -113,7 +113,7 @@ Give them a try on these nested headers to get a feel for how they operate:
 ** Archiving
 When you're done with a header, archive it: long-press the refile icon (File Export) in the header action drawer. The header and its subheaders disappear from your file and move to the end of its archive file, like [[https://orgmode.org/manual/Moving-subtrees.html][archiving]] with =org-archive-subtree-default= in Emacs. For =todo.org=, the archive file is =todo.org_archive=.
 
-Changed your mind? Select any header and press =Ctrl+/= to undo: the header you archived last comes back. Here in the sample, this keyboard shortcut is the only way to undo; once you're signed in, the undo button does the same (see "Undo / Redo" below).
+Changed your mind? Select any header and press =Ctrl+/= to undo: the header you archived last comes back. In the sample, the undo button only appears when you're signed in and opened it at =/sample= (see "Undo / Redo" below); otherwise this keyboard shortcut is the only way to undo. On a phone, reload the page to get the examples back, or, when you opened the sample with the help button, close it and open it again.
 
 In your own files, the archive file is a file next to the one you archive from, and archiving needs a connection. Here in the sample, the archive file only exists in memory.
 
