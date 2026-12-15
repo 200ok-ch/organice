@@ -83,7 +83,7 @@ test.describe('Header actions', () => {
     await expect(page.locator('.agenda__title', { hasText: 'Refile' })).toHaveCount(0);
   });
 
-  test('archives the examples one after the other, and undo brings back the last', async ({
+  test('archives the examples one after the other, and undo brings them back', async ({
     page,
     sample,
   }) => {
@@ -100,6 +100,15 @@ test.describe('Header actions', () => {
 
     await expect(sample.header(libraryBooks)).toBeVisible();
     await expect(sample.header(holiday)).toHaveCount(0);
+
+    // The sample keeps every archive action in the history. Undo deselects
+    // the header, so select one again.
+    await sample.select('Archiving');
+    await page.keyboard.press('Control+/');
+
+    // The header comes back opened, as it was archived
+    await expect(sample.header(holiday)).toBeVisible();
+    await expect(sample.header('Book the flights')).toBeVisible();
   });
 
   // Touch screens: the browser follows a touch with mouse events and a
