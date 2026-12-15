@@ -216,7 +216,17 @@ const mapStateToProps = (state) => {
   const loadedFiles = Set.fromKeys(files);
   const fileIsLoaded = (path) => loadedFiles.includes(path);
   const filesToLoad = filesToLoadOnStartup.filter((path) => !fileIsLoaded(path));
-  const filesToSync = filesToLoadOnStartup.filter((path) => fileIsLoaded(path));
+  // Loaded files with unsynced edits are pushed too, e.g. an archive file
+  // that is not open.
+  const dirtyFiles = files
+    .filter((file, path) => file.get('isDirty') && !path.startsWith(STATIC_FILE_PREFIX))
+    .keySeq()
+    .toList();
+  const filesToSync = filesToLoadOnStartup
+    .filter((path) => fileIsLoaded(path))
+    .toOrderedSet()
+    .union(dirtyFiles)
+    .toList();
   const hasDirtyFiles = !!files.find((file) => file.get('isDirty'));
   return {
     path,

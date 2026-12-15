@@ -828,6 +828,16 @@ export const getTodoKeywordSetsAsFlattenedArray = (state) => {
 /** Regular expression of file extensions to validate a filename. */
 export const orgFileExtensions = /\.org(_archive)?$/;
 
+/** The archive file of `path`, like the Emacs default `org-archive-location` (`%s_archive::`). */
+export const archivePathFor = (path) => `${path}_archive`;
+
+/** The first line Emacs writes into an empty archive file (`org-insert-mode-line-in-empty-file`). */
+export const ARCHIVE_FILE_MODE_LINE = '#    -*- mode: org -*-';
+
+/** What Emacs writes into a new archive file of `path` (`org-archive-file-header-format`). */
+export const archiveFilePreamble = (path) =>
+  `${ARCHIVE_FILE_MODE_LINE}\n\n\nArchived entries from file ${path}\n\n`;
+
 const addBreadcrumbs = (headers, breadcrumbs, headerId) => {
   const parent = directParentOfHeaderWithId(headers, headerId);
   if (!parent) {

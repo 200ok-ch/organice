@@ -1,0 +1,27 @@
+#+TODO: TODO NEXT | DONE
+#+FILETAGS: :home:
+* [#A] Projects [1/2] with [[https://example.com][a link]]           :work:x:
+** TODO Write report :urgent:x:
+SCHEDULED: <2026-12-15 Tue>
+:PROPERTIES:
+:CUSTOM_ID: report
+:ARCHIVE_TODO: stale
+:END:
+:LOGBOOK:
+CLOCK: [2026-12-14 Mon 09:00]--[2026-12-14 Mon 10:00] =>  1:00
+:END:
+Body text.
+*** NEXT Sub task :sub:
+Sub body.
+** DONE Other
+* Top level :t:
+Text
+* Area
+:PROPERTIES:
+:CATEGORY: area
+:END:
+** Keep me
+** Archive me
+body
+
+* Last

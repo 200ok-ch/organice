@@ -8,12 +8,13 @@ jest.mock('../actions/org', () => ({
   sync: jest.fn(),
 }));
 
+let files = {};
 const store = {
   dispatch: jest.fn(),
   getState: () => ({
     syncBackend: fromJS({ client: {} }),
     base: fromJS({ shouldSyncOnBecomingVisibile: true }),
-    org: { present: fromJS({ path: '/todo.org', fileSettings: [] }) },
+    org: { present: fromJS({ path: '/todo.org', fileSettings: [], files }) },
   }),
 };
 
@@ -27,6 +28,7 @@ describe('syncOnBecomingVisible', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     sync.mockReset().mockReturnValue(() => {});
+    files = {};
   });
   afterEach(() => jest.useRealTimers());
 
@@ -34,6 +36,21 @@ describe('syncOnBecomingVisible', () => {
     setHidden(false);
     jest.advanceTimersByTime(1000);
     expect(sync).toHaveBeenCalledWith({ path: '/todo.org', shouldSuppressMessages: true });
+  });
+
+  it('also syncs loaded files with unsynced edits that are not open', () => {
+    files = {
+      '/todo.org': { isDirty: true },
+      '/todo.org_archive': { isDirty: true },
+      '/other.org': { isDirty: false },
+      organice_internal_sample: { isDirty: true },
+    };
+    setHidden(false);
+    jest.advanceTimersByTime(1000);
+    expect(sync.mock.calls.map(([options]) => options.path)).toEqual([
+      '/todo.org',
+      '/todo.org_archive',
+    ]);
   });
 
   it('does not sync when the page is hidden', () => {

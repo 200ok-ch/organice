@@ -1,0 +1,5 @@
+#+FILETAGS: :ft:
+* A :a:
+** B :b:ft:
+*** C :c:
+body
