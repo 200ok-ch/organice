@@ -178,6 +178,39 @@ if it contradicts the new rules.
 - `CONTRIBUTING.org` stays as it is: its definition of done says only
   "Code has been documented", which does not contradict the new rules.
 
+## Review of the implementation
+
+No blocking problems; the section works at desktop and phone size.
+Changes after the review:
+
+- `AGENTS.md`: a variation of a feature also needs an example of its
+  own, and the "used up" rule applies to every case; a rule for
+  features the sample cannot show (section with a few sentences, e2e
+  test in `e2e/tests/authenticated/` when the WebDAV mock can show
+  it); the e2e test does what the section tells the user and checks
+  what it says happens; every feature that users can see has a plan
+  with a part "Documentation", committed before the code (the line
+  about `plans/` under "Where things are documented" says so too);
+  options that organice leaves out are mentioned only when users would
+  lose data or be misled, in one sentence in the feature's section in
+  `README.org`. This replaces the reference to "Current
+  restrictions/expectations of organice", which covers only in-buffer
+  settings and content before the first headline.
+- `sample.org`: undo in the sample. Checked in the app: signed in, the
+  sample at `/sample` has undo and redo buttons, which undo and redo
+  archiving; the sample that the help button opens has none (the
+  header bar shows "Done"), and `Ctrl+/` undoes there. The tutorial
+  says when the button appears, and how to get the examples back on a
+  phone (reload, or reopen it from the help button, which parses the
+  sample again).
+- `README.org`: says that the subtree always moves to
+  `<file>_archive`, so that users of `org-archive-location` are not
+  misled; a header changed during the upload stays an unsaved change of
+  the archive file until the next sync (the code does not save it
+  again at once).
+- e2e: the undo test undoes both archive actions and checks that the
+  subheaders come back.
+
 ## Verification
 
 - Read the new section in the running app (`/sample`): it renders as

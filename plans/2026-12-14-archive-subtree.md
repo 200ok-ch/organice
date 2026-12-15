@@ -197,7 +197,9 @@ Results (unit tests under `archiveHeader` › `undo and redo` in
   still has other objects there.
 - On the sample, the archive file is created once (`ADD_NEW_FILE`) and
   not loaded again, so every archive action there can be undone; in
-  files on a back-end only the last one. The tutorial says so.
+  files on a back-end only the last one. The tutorial no longer says
+  so (see `plans/2026-12-15-tutorial-first-documentation.md`); the e2e
+  test on the sample undoes two archive actions.
 - Undo on the sample has no button without signing in; the e2e test
   and the tutorial use the keyboard shortcut (`Ctrl+/`, with a header
   selected).
