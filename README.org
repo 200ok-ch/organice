@@ -410,9 +410,9 @@ from these links:
 
 Long-press the refile icon in the header action drawer to archive the
 selected header and its subheaders, like =org-archive-subtree-default=
-(=C-c C-x C-a=) in Emacs with the default settings: the subtree moves
-to the end of the archive file of the file it is in, =todo.org_archive=
-for =todo.org=, in the same folder. A short tap still opens the refile
+(=C-c C-x C-a=) in Emacs with the default settings: the subtree always
+moves to the end of =<file>_archive= in the same folder,
+=todo.org_archive= for =todo.org=. A short tap still opens the refile
 dialog. The [[https://organice.200ok.ch/sample][interactive tutorial]] lets you try it.
 
 The archived header becomes a top-level header, and its subheaders keep
@@ -440,7 +440,8 @@ never missing from both files on the server: at worst, when the file it
 came from cannot be saved afterwards (for example because organice was
 closed or went offline), the header is in both files until that file is
 synced. When the header was changed while the archive file was being
-saved, organice saves the archive file again.
+saved, the archive file gets the changed header as an unsaved change,
+which the next sync saves.
 
 Archiving can be undone and redone with the undo and redo buttons, like
 any other change: undo puts the header back into its file and removes
