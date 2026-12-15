@@ -43,12 +43,16 @@ test.describe('Header actions', () => {
     await expect(page.getByTestId('titleLineInput')).toHaveCount(0);
   });
 
-  // The sample keeps its archive file in memory. Archiving into a real
-  // archive file is tested in e2e/tests/authenticated/archive.spec.js.
-  test('long-pressing refile archives the header and its subtree', async ({ page, sample }) => {
-    await sample.select('Tap on any header to open it');
-    await expect(sample.header('This is a subheader too!')).toBeVisible();
+  // sample.org, "Archiving". The sample keeps its archive file in memory.
+  // Archiving into a real archive file is tested in
+  // e2e/tests/authenticated/archive.spec.js.
+  const holiday = 'Plan the summer holiday';
+  const libraryBooks = 'Return the library books';
+  const openArchivingExamples = (sample) => sample.expand('Actions', 'Archiving');
 
+  // Long-presses the refile icon of the selected header with the mouse and
+  // waits until `title` is gone
+  const archiveWithMouse = async (page, sample, title) => {
     // The click catcher overlays the icon, so press that
     const refile = page
       .locator('.header-action-drawer__ff-click-catcher-container', {
@@ -57,39 +61,45 @@ test.describe('Header actions', () => {
       .locator('.header-action-drawer__ff-click-catcher');
     // Wait until no drawer moves anymore: if the icon moved away from under
     // the pointer, mouseleave would cancel the long-press
-    await expect(page.getByTestId('header-action-drawer')).toHaveCount(1);
-    await expect(page.getByTestId('header-action-drawer')).toHaveAttribute('data-at-rest', 'true');
+    await expect(sample.actionDrawer).toHaveCount(1);
+    await expect(sample.actionDrawer).toHaveAttribute('data-at-rest', 'true');
+    await refile.evaluate((icon) => icon.scrollIntoView({ block: 'center' }));
     await refile.hover();
     await page.mouse.down();
     // The header is archived after 600ms while the icon is still held
-    await expect(sample.header('Tap on any header to open it')).toHaveCount(0);
+    await expect(sample.header(title)).toHaveCount(0);
     await page.mouse.up();
+  };
 
-    await expect(sample.header('This is a subheader')).toHaveCount(0);
-    await expect(sample.header('Actions')).toBeVisible();
+  test('long-pressing refile archives the header and its subtree', async ({ page, sample }) => {
+    await openArchivingExamples(sample);
+    await sample.select(holiday);
+    await expect(sample.header('Book the flights')).toBeVisible();
+
+    await archiveWithMouse(page, sample, holiday);
+
+    await expect(sample.header('Book the flights')).toHaveCount(0);
+    await expect(sample.header(libraryBooks)).toBeVisible();
     await expect(page.locator('.agenda__title', { hasText: 'Refile' })).toHaveCount(0);
   });
 
-  test('undo brings back the header archived in the sample', async ({ page, sample }) => {
-    await sample.select('Tap on any header to open it');
-    const refile = page
-      .locator('.header-action-drawer__ff-click-catcher-container', {
-        has: page.getByTestId('org-refile'),
-      })
-      .locator('.header-action-drawer__ff-click-catcher');
-    await expect(page.getByTestId('header-action-drawer')).toHaveCount(1);
-    await expect(page.getByTestId('header-action-drawer')).toHaveAttribute('data-at-rest', 'true');
-    await refile.hover();
-    await page.mouse.down();
-    await expect(sample.header('Tap on any header to open it')).toHaveCount(0);
-    await page.mouse.up();
+  test('archives the examples one after the other, and undo brings back the last', async ({
+    page,
+    sample,
+  }) => {
+    await openArchivingExamples(sample);
+    await sample.select(holiday);
+    await archiveWithMouse(page, sample, holiday);
+    await sample.select(libraryBooks);
+    await archiveWithMouse(page, sample, libraryBooks);
 
     // Without signing in, there are no undo buttons: the keyboard shortcut
     // undoes while a header is selected.
-    await sample.select('Actions');
+    await sample.select('Archiving');
     await page.keyboard.press('Control+/');
 
-    await expect(sample.header('Tap on any header to open it')).toBeVisible();
+    await expect(sample.header(libraryBooks)).toBeVisible();
+    await expect(sample.header(holiday)).toHaveCount(0);
   });
 
   // Touch screens: the browser follows a touch with mouse events and a
@@ -133,10 +143,11 @@ test.describe('Header actions', () => {
       sample,
     }) => {
       const finger = await fingerOn(page);
-      const { x, y } = await iconCenter(page, sample, 'Tables', 'org-refile');
+      await openArchivingExamples(sample);
+      const { x, y } = await iconCenter(page, sample, holiday, 'org-refile');
 
       await finger.down(x, y);
-      await expect(sample.header('Tables')).toHaveCount(0);
+      await expect(sample.header(holiday)).toHaveCount(0);
       await finger.up();
 
       // Give the click that follows the touch time to arrive
@@ -179,7 +190,8 @@ test.describe('Header actions', () => {
 
     test('does not archive when the finger moves away', async ({ page, sample }) => {
       const finger = await fingerOn(page);
-      const { x, y } = await iconCenter(page, sample, 'Tables', 'org-refile');
+      await openArchivingExamples(sample);
+      const { x, y } = await iconCenter(page, sample, holiday, 'org-refile');
 
       await finger.down(x, y);
       for (let step = 1; step <= 5; step++) {
@@ -188,12 +200,13 @@ test.describe('Header actions', () => {
       await page.waitForTimeout(1000);
       await finger.up();
 
-      await expect(sample.header('Tables')).toHaveCount(1);
+      await expect(sample.header(holiday)).toHaveCount(1);
     });
 
     test('does not archive when the finger scrolls the page', async ({ page, sample }) => {
       const finger = await fingerOn(page);
-      const { x, y } = await iconCenter(page, sample, 'Tables', 'org-refile');
+      await openArchivingExamples(sample);
+      const { x, y } = await iconCenter(page, sample, holiday, 'org-refile');
 
       await finger.down(x, y);
       // A slow drag, as when scrolling
@@ -204,7 +217,7 @@ test.describe('Header actions', () => {
       await page.waitForTimeout(600);
       await finger.up();
 
-      await expect(sample.header('Tables')).toHaveCount(1);
+      await expect(sample.header(holiday)).toHaveCount(1);
     });
   });
 
