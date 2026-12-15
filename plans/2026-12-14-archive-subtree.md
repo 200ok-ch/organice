@@ -270,6 +270,11 @@ memory. `README.org` "Archiving" and the changelog entry say that
 archiving needs a connection, saves the archive file first, and can be
 undone and redone with the buttons (only the last archive action).
 
+Superseded by `plans/2026-12-15-tutorial-first-documentation.md`:
+archiving got a section of its own in `sample.org`, with example
+headers that the e2e tests archive, and `README.org` "Archiving" starts
+with a short description.
+
 ## Verification
 
 - Reducer: unit tests against fixtures made by `emacs --batch -Q`
