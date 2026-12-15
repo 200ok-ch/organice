@@ -28,7 +28,7 @@ If you want the "header action drawer" to disappear or to deselect the current h
 8. Calendar 1: [[https://orgmode.org/manual/Deadlines-and-scheduling.html][Set deadline datetime]]
 9. Calendar 2: [[https://orgmode.org/manual/Deadlines-and-scheduling.html][Set scheduled datetime]]
 10. Hourglass: [[https://orgmode.org/manual/Clocking-commands.html][Clock in and out (Start and stop the clock)]]
-11. File Export: [[https://orgmode.org/manual/Refile-and-copy.html][Refile this header to another header]]. Long-pressing this icon [[https://orgmode.org/manual/Moving-subtrees.html][archives]] the header and its subheaders: like =org-archive-subtree-default= in Emacs, it moves them to the end of the archive file, =todo.org_archive= for =todo.org=. Try it on the header "Tap on any header to open it" above: it disappears. Undo brings it back: here in the sample, select any header and press =Ctrl+/=. Once you're signed in, the undo and redo buttons undo an archive action and archive again. In your own files, archiving loads the archive file again, which starts the undo history again: only the last archive action can be undone, and nothing you did before it. In this sample the archive file only exists in memory; in your own files it is a file next to the one you archive from, and archiving needs a connection: organice first saves the archive file with the header, and only then removes the header from your file. Offline, or when the archive file cannot be saved, organice says "Not archived" and leaves the header where it is. Undo and redo save both files like any other change: right away with live sync, otherwise the next time you sync.
+11. File Export: [[https://orgmode.org/manual/Refile-and-copy.html][Refile this header to another header]]. Long-pressing this icon archives the header and its subheaders (see "Archiving" below).
 12. Add a note: Add a time-stamped note to the current header (=org-add-note=).
 
 ** Todos [3/7] [42%]
@@ -110,6 +110,19 @@ Give them a try on these nested headers to get a feel for how they operate:
 ***** Starla
 ***** Rex
 ***** Clooney
+** Archiving
+When you're done with a header, archive it: long-press the refile icon (File Export) in the header action drawer. The header and its subheaders disappear from your file and move to the end of its archive file, like [[https://orgmode.org/manual/Moving-subtrees.html][archiving]] with =org-archive-subtree-default= in Emacs. For =todo.org=, the archive file is =todo.org_archive=.
+
+Changed your mind? Select any header and press =Ctrl+/= to undo: the header you archived last comes back. Here in the sample, this keyboard shortcut is the only way to undo; once you're signed in, the undo button does the same (see "Undo / Redo" below).
+
+In your own files, the archive file is a file next to the one you archive from, and archiving needs a connection. Here in the sample, the archive file only exists in memory.
+
+Try it on these finished headers, one after the other:
+*** DONE Plan the summer holiday
+**** DONE Book the flights
+**** DONE Find a place to stay
+**** DONE Ask the neighbours to water the plants
+*** DONE Return the library books
 ** Syncing
 The "cloud" button in the lower left hand corner syncs changes to your
 chosen sync service (Dropbox, GitLab, Forgejo, or WebDAV).
