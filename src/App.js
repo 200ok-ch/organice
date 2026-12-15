@@ -190,7 +190,7 @@ export default class App extends PureComponent {
 
     listenToBrowserButtons(this.store);
     syncOnBecomingVisible(this.store);
-    listenToNetworkConnectionEvents(this.store);
+    listenToNetworkConnectionEvents(this.store, props.isOnline);
     scheduleNotificationsOnChanges(this.store);
     listenForPendingCaptures(this.store);
 
