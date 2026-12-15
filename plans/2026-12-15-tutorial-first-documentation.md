@@ -23,8 +23,8 @@ reasons:
    the tutorial gets.
 
 `README.org` also says which Org options archiving does not support
-(`#+ARCHIVE:`, the `ARCHIVE` property). "Org mode compatibility" in
-`README.org` already says that organice understands only a few in-buffer
+(`#+ARCHIVE:`, the `ARCHIVE` property). "Current
+restrictions/expectations of organice" in `README.org` already says that organice understands only a few in-buffer
 settings and keeps the others unused.
 
 ## Decisions
@@ -74,8 +74,8 @@ anchors other files link to. New or sharper rules:
    and the changelog entry. It is written, and reviewed, before the
    code.
 5. **Say what organice does.** Don't list the Org options, variables or
-   settings that a feature leaves out. "Org mode compatibility" in
-   `README.org` covers that in general; add to it only when users are
+   settings that a feature leaves out. "Current
+   restrictions/expectations of organice" in `README.org` covers that in general; add to it only when users are
    likely to lose data or be misled otherwise.
 
 Keep the section short: agents read it on every task. Say each rule
@@ -137,8 +137,8 @@ once.
 ### 4. Tests
 
 - `e2e/tests/org-file/header-actions.spec.js`: the archive tests on the
-  sample (mouse long-press, the finger tests that archive, undo) act on
-  the new example headers instead of "Tap on any header to open it" and
+  sample (mouse long-press, the finger tests that archive or must not
+  archive, undo) act on the new example headers instead of "Tap on any header to open it" and
   "Tables". The tests for the short tap and for duplicating stay as
   they are. Check the `sample` fixture and helpers in `e2e/` for
   anything that counts or addresses headers by position and would shift
@@ -164,6 +164,19 @@ once.
 `e2e/tests/org-file/header-actions.spec.js`, snapshots that include the
 sample, `plans/2026-12-14-archive-subtree.md`; `CONTRIBUTING.org` only
 if it contradicts the new rules.
+
+## Changes during implementation
+
+- `README.org` has no section "Org mode compatibility"; the section
+  that says organice understands only a few in-buffer settings is
+  "Current restrictions/expectations of organice" (in "Usage"). The
+  rule in `AGENTS.md` and the context above name that section.
+- The finger tests "does not archive when the finger moves away" and
+  "… scrolls the page" press the refile icon too; they act on the
+  example headers as well, so that all tests of archiving use the
+  tutorial's example.
+- `CONTRIBUTING.org` stays as it is: its definition of done says only
+  "Code has been documented", which does not contradict the new rules.
 
 ## Verification
 
