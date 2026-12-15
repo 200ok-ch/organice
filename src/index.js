@@ -7,6 +7,7 @@ import './fontawesome.css';
 import App from './App';
 import { readCachedFiles } from './util/file_persister';
 import { isNativeApp, listenForOAuthRedirect } from './lib/native_app';
+import { readIsOnline } from './lib/network_status';
 
 const rootElement = document.getElementById('root');
 
@@ -35,13 +36,17 @@ const cachedFilesPromise = Promise.race([
     return { files: [], fileStoreAvailable: false };
   });
 
+// The network status is also needed before rendering: the first syncs
+// start on mount and must not run while offline.
 function render() {
-  cachedFilesPromise.then(({ files, fileStoreAvailable }) => {
-    ReactDOM.render(
-      <App cachedFiles={files} fileStoreAvailable={fileStoreAvailable} />,
-      rootElement
-    );
-  });
+  Promise.all([cachedFilesPromise, readIsOnline()]).then(
+    ([{ files, fileStoreAvailable }, isOnline]) => {
+      ReactDOM.render(
+        <App cachedFiles={files} fileStoreAvailable={fileStoreAvailable} isOnline={isOnline} />,
+        rootElement
+      );
+    }
+  );
 }
 
 listenForOAuthRedirect();

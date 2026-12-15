@@ -7,6 +7,12 @@ All user visible changes to organice will be documented in this file.
 
 When there are updates to the changelog, you will be notified and see a 'gift' icon appear on the top right corner.
 
+* [2026-12-15 Tue]
+** Fixed
+*** The iOS app no longer tries to sync when it is started offline
+    - Started in airplane mode, the iOS app could show "Syncing ..." although there was no connection. It now asks iOS whether there is one, and syncs your changes once you are back online.
+    - PR: https://github.com/200ok-ch/organice/pull/1166
+
 * [2026-12-14 Mon]
 ** Added
 *** Open links to emails in Apple Mail
