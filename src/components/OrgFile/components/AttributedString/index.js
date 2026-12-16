@@ -75,6 +75,23 @@ const AttributedString = ({ org, parts, subPartDataAndHandlers }) => {
       );
     }
 
+    if (uri.startsWith('#')) {
+      const customId = uri.slice(1);
+      return (
+        <span
+          key={id}
+          style={{ textDecoration: 'underline', cursor: 'pointer' }}
+          data-target={uri}
+          onClick={(event) => {
+            event.stopPropagation();
+            org.selectHeaderWithCustomId(customId);
+          }}
+        >
+          {title}
+        </span>
+      );
+    }
+
     return (
       <ExternalLink key={id} href={target}>
         {title}

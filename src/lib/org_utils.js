@@ -1312,3 +1312,33 @@ export const getHabitNextScheduled = (header, afterDate = new Date()) => {
 
   return nextDeadline > afterDate ? nextDeadline : null;
 };
+
+export const headerWithCustomId = (headers, customId) => {
+  if (!headers || !customId) {
+    return null;
+  }
+  const targetId = customId.trim();
+  if (!targetId) {
+    return null;
+  }
+  return (
+    headers.find((header) => {
+      const propertyListItems = header.get('propertyListItems');
+      if (!propertyListItems) {
+        return false;
+      }
+      return propertyListItems.some((item) => {
+        const prop = item.get('property');
+        const value = item.get('value');
+        if (!prop || prop.toLowerCase() !== 'custom_id' || !value) {
+          return false;
+        }
+        const textValue = value
+          .map((v) => v.get('contents') || '')
+          .join('')
+          .trim();
+        return textValue === targetId;
+      });
+    }) || null
+  );
+};
