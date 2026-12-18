@@ -143,7 +143,6 @@ jobs:
       FTP_PASSWD: ${{ secrets.FTP_PASSWD }}
       REACT_APP_DROPBOX_CLIENT_ID: ${{ secrets.REACT_APP_DROPBOX_CLIENT_ID }}
       REACT_APP_GITLAB_CLIENT_ID: ${{ secrets.REACT_APP_GITLAB_CLIENT_ID }}
-      REACT_APP_GITLAB_SECRET: ${{ secrets.REACT_APP_GITLAB_SECRET }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -189,7 +188,6 @@ jobs:
       FTP_PASSWD: ${{ secrets.FTP_PASSWD_STAGE }}
       REACT_APP_DROPBOX_CLIENT_ID: ${{ secrets.REACT_APP_DROPBOX_CLIENT_ID }}
       REACT_APP_GITLAB_CLIENT_ID: ${{ secrets.REACT_APP_GITLAB_CLIENT_ID }}
-      REACT_APP_GITLAB_SECRET: ${{ secrets.REACT_APP_GITLAB_SECRET }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

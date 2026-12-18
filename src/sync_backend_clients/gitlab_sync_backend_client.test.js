@@ -205,7 +205,7 @@ describe('createGitlabOAuth', () => {
     expect(url.searchParams.get('code_challenge_method')).toEqual('S256');
     expect(stored.stateQueryParam).toHaveLength(32);
     expect(url.searchParams.get('state')).toEqual(stored.stateQueryParam);
-    expect(url.searchParams.has('clientSecret')).toBe(true);
+    expect(url.searchParams.has('clientSecret')).toBe(false);
     expect(localStorage.getItem(PENDING_OAUTH_SERVICE_FIELD)).toEqual('GitLab');
   });
 });

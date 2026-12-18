@@ -77,9 +77,6 @@ export const createGitlabOAuth = () => {
     clientId: process.env.REACT_APP_GITLAB_CLIENT_ID,
     redirectUrl: gitlabRedirectUri(),
     scopes: ['api'],
-    extraAuthorizationParams: {
-      clientSecret: process.env.REACT_APP_GITLAB_SECRET,
-    },
     onAccessTokenExpiry: async (refreshToken) => {
       if (!expiryPromise) {
         expiryPromise = refreshToken();

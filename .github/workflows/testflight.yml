@@ -72,7 +72,6 @@ jobs:
           IOS_PROVISIONING_PROFILE: organice CI App Store
           REACT_APP_DROPBOX_CLIENT_ID: ${{ secrets.REACT_APP_DROPBOX_CLIENT_ID }}
           REACT_APP_GITLAB_CLIENT_ID: ${{ secrets.REACT_APP_GITLAB_CLIENT_ID }}
-          REACT_APP_GITLAB_SECRET: ${{ secrets.REACT_APP_GITLAB_SECRET }}
         run: yarn ios:testflight
       - name: Remove the keychain and API key
         if: always()

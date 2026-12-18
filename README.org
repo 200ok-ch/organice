@@ -969,11 +969,10 @@ your profile]] and filling out the form with the following details:
 
 Once filled out, click "save application" and keep this page open.
 Then, create a new ~.env~ file (analogous to ~.env.sample~) and set
-the following variables:
-
-- =REACT_APP_GITLAB_CLIENT_ID=: The value that GitLab provides for
-  =Application ID=
-- =REACT_APP_GITLAB_SECRET=: The value that GitLab provides for =Secret=.
+=REACT_APP_GITLAB_CLIENT_ID= to the value that GitLab provides for
+=Application ID=. organice signs in with PKCE and needs no client
+secret: everything in the build ends up in the JavaScript that every
+visitor downloads, so don't put the =Secret= anywhere in it.
 
 You may also refer to [[https://docs.gitlab.com/ee/integration/oauth_provider.html#user-owned-applications][GitLab's documentation]] for more information
 regarding OAuth applications, if interested.
