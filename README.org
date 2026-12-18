@@ -1132,6 +1132,12 @@ templates. They should be in the format ~captureVariable_<your custom
 variable>~, and should also be URL encoded. In your capture template
 they'd show up as ~%<your custom variable>~.
 
+Before organice saves a capture from a link, it asks you: it shows the
+capture template, the file and the text it will add. Any web page can
+link to organice with these parameters, so nothing is added to your
+files unless you agree. Captures from the [[#ios_app][iOS app]] (Siri, Shortcuts)
+are saved without asking.
+
 organice allows you to specify where the captured content will be
 inserted, via a "header path" which is a list of headers to match.  If
 the list is empty, the content will be inserted at the end of the

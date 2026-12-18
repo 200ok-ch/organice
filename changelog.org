@@ -7,6 +7,13 @@ All user visible changes to organice will be documented in this file.
 
 When there are updates to the changelog, you will be notified and see a 'gift' icon appear on the top right corner.
 
+* [2026-12-18 Fri]
+** Fixed
+*** organice asks before it saves a capture from a link
+    - Capture links (bookmarklets, the URL parameters =captureTemplateName=, =captureFile= and =captureContent=) used to add their text to your file and sync it right away. Any web page could send you such a link. Now organice shows the capture template, the file and the text first, and saves it only when you agree.
+    - Captures from the iOS app (Siri, Shortcuts) are still saved without asking.
+    - Custom capture variables (=captureVariable_...=) are now inserted exactly as written; characters such as =$= or =.= in them no longer change the result.
+
 * [2026-12-14 Mon]
 ** Added
 *** Open links to emails in Apple Mail

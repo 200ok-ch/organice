@@ -78,9 +78,7 @@ test.describe('Capture target sync', () => {
     });
   });
 
-  test('saves capture entries into a startup-synced target file while viewing another file', async ({
-    page,
-  }) => {
+  const signInAndOpenMainFile = async (page) => {
     await page.goto('/');
     await page.evaluate(
       ({ credentials, fileSettings, captureTemplates }) => {
@@ -105,14 +103,27 @@ test.describe('Capture target sync', () => {
     await expect(page).toHaveURL(/\/file\/a\.org$/);
 
     await expect.poll(() => readLocalCopy(page, '/b.org'), { timeout: 10000 }).toContain('* Inbox');
+  };
 
-    const captureParams = new URLSearchParams({
+  const captureUrl = () =>
+    `/?${new URLSearchParams({
       captureTemplateName: 'Inbox to B',
       captureContent: 'Saved from capture',
       captureFile: '/a.org',
+    })}`;
+
+  test('saves capture entries into a startup-synced target file while viewing another file', async ({
+    page,
+  }) => {
+    await signInAndOpenMainFile(page);
+
+    const questions = [];
+    page.on('dialog', async (dialog) => {
+      questions.push(dialog.message());
+      await dialog.accept();
     });
 
-    await page.goto(`/?${captureParams}`, { waitUntil: 'load' });
+    await page.goto(captureUrl(), { waitUntil: 'load' });
 
     await expect(page.locator('.org-file-container')).toBeVisible({ timeout: 20000 });
     await expect
@@ -122,6 +133,29 @@ test.describe('Capture target sync', () => {
     await expect
       .poll(() => webdavMock.mockFiles.get('/b.org') || '', { timeout: 10000 })
       .toContain('Saved from capture');
+    expect(webdavMock.mockFiles.get('/a.org')).not.toContain('Saved from capture');
+
+    expect(questions).toHaveLength(1);
+    expect(questions[0]).toContain('/b.org');
+    expect(questions[0]).toContain('"Inbox to B"');
+    expect(questions[0]).toContain('* TODO Saved from capture');
+  });
+
+  test('saves nothing when the capture from a link is cancelled', async ({ page }) => {
+    await signInAndOpenMainFile(page);
+
+    let asked = false;
+    page.on('dialog', async (dialog) => {
+      asked = true;
+      await dialog.dismiss();
+    });
+
+    await page.goto(captureUrl(), { waitUntil: 'load' });
+
+    await expect(page.getByText('Capture discarded')).toBeVisible({ timeout: 20000 });
+    expect(asked).toBe(true);
+    expect(await readLocalCopy(page, '/b.org')).not.toContain('Saved from capture');
+    expect(webdavMock.mockFiles.get('/b.org')).not.toContain('Saved from capture');
     expect(webdavMock.mockFiles.get('/a.org')).not.toContain('Saved from capture');
   });
 });

@@ -125,7 +125,8 @@ describe('org actions', () => {
   });
 
   describe('insertPendingCapture', () => {
-    it('inserts into the template target file even when another file is open', () => {
+    // A capture from a URL, as a bookmarklet or any other web page sends it.
+    const createUrlCaptureStore = () => {
       const state = readInitialState();
       const template = fromJS({
         description: 'Inbox',
@@ -164,23 +165,52 @@ describe('org actions', () => {
         state.capture.get('captureTemplates').push(template)
       );
 
-      const store = createStore(rootReducer, state, applyMiddleware(thunk));
+      return createStore(rootReducer, state, applyMiddleware(thunk));
+    };
+
+    const titlesIn = (store, path) =>
+      store
+        .getState()
+        .org.present.getIn(['files', path, 'headers'])
+        .map((header) => header.getIn(['titleLine', 'rawTitle']))
+        .toJS();
+
+    afterEach(() => jest.restoreAllMocks());
+
+    it('inserts into the template target file even when another file is open', () => {
+      jest.spyOn(window, 'confirm').mockReturnValue(true);
+      const store = createUrlCaptureStore();
 
       store.dispatch(insertPendingCapture());
 
-      const titlesInA = store
-        .getState()
-        .org.present.getIn(['files', '/a.org', 'headers'])
-        .map((header) => header.getIn(['titleLine', 'rawTitle']))
-        .toJS();
-      const titlesInB = store
-        .getState()
-        .org.present.getIn(['files', '/b.org', 'headers'])
-        .map((header) => header.getIn(['titleLine', 'rawTitle']))
-        .toJS();
+      expect(titlesIn(store, '/a.org')).toEqual(['Main']);
+      expect(titlesIn(store, '/b.org')).toEqual(['Inbox', 'Captured in B']);
+    });
 
-      expect(titlesInA).toEqual(['Main']);
-      expect(titlesInB).toEqual(['Inbox', 'Captured in B']);
+    it('asks before it inserts, naming the template, the target file and the text', () => {
+      const confirm = jest.spyOn(window, 'confirm').mockReturnValue(true);
+      const store = createUrlCaptureStore();
+
+      store.dispatch(insertPendingCapture());
+
+      expect(confirm).toHaveBeenCalledTimes(1);
+      const question = confirm.mock.calls[0][0];
+      expect(question).toContain('"Inbox"');
+      expect(question).toContain('/b.org');
+      expect(question).toContain('* TODO Captured in B');
+    });
+
+    it('leaves all files alone when the capture is cancelled', () => {
+      jest.spyOn(window, 'confirm').mockReturnValue(false);
+      const store = createUrlCaptureStore();
+
+      store.dispatch(insertPendingCapture());
+
+      expect(titlesIn(store, '/a.org')).toEqual(['Main']);
+      expect(titlesIn(store, '/b.org')).toEqual(['Inbox']);
+      expect(store.getState().org.present.getIn(['files', '/b.org', 'isDirty'])).toBeFalsy();
+      expect(store.getState().org.present.get('pendingCapture')).toBeNull();
+      expect(store.getState().base.get('loadingMessage')).toEqual('Capture discarded');
     });
   });
 
@@ -329,6 +359,22 @@ describe('org actions', () => {
 
         expect(titlesIn(store, '/inbox.org')).toEqual(['Inbox', 'Buy milk']);
         expect(removeNativeCapture).toHaveBeenCalledWith('capture-1');
+      });
+
+      it('does not ask, because the capture comes from the phone, not from a link', () => {
+        const confirm = jest.spyOn(window, 'confirm');
+        const store = createStoreWith({
+          template: inboxTemplate('/inbox.org'),
+          path: '/inbox.org',
+          files: Map({ '/inbox.org': parseOrg('* Inbox\n') }),
+        });
+        store.dispatch(captureFromNative(capture));
+
+        store.dispatch(insertPendingCapture());
+
+        expect(confirm).not.toHaveBeenCalled();
+        expect(titlesIn(store, '/inbox.org')).toEqual(['Inbox', 'Buy milk']);
+        confirm.mockRestore();
       });
 
       it('keeps the stored capture when the header path does not exist', () => {

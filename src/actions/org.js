@@ -690,6 +690,16 @@ export const releaseNativeCaptureForFile = (path) => (dispatch, getState) => {
   );
 };
 
+const URL_CAPTURE_PREVIEW_LENGTH = 500;
+
+const urlCaptureQuestion = (templateName, targetPath, content) => {
+  const preview =
+    content.length > URL_CAPTURE_PREVIEW_LENGTH
+      ? `${content.substring(0, URL_CAPTURE_PREVIEW_LENGTH)}…`
+      : content;
+  return `A link wants to add this to ${targetPath} with the "${templateName.trim()}" capture template:\n\n${preview}\n\nAdd it?`;
+};
+
 export const insertPendingCapture = () => (dispatch, getState) => {
   const path = getState().org.present.get('path');
   const pendingCapture = getState().org.present.get('pendingCapture');
@@ -749,6 +759,14 @@ export const insertPendingCapture = () => (dispatch, getState) => {
         initialCursorIndex
       )}${captureContent}${substitutedTemplate.substring(initialCursorIndex)}`
     : `${substitutedTemplate}${captureContent}`;
+
+  // Any web page can link to organice with capture parameters, so a capture
+  // from a URL is only saved once the user agrees. Captures from the iOS app
+  // come from the user's own phone and are saved right away.
+  if (!nativeCaptureId && !window.confirm(urlCaptureQuestion(templateName, targetPath, content))) {
+    dispatch(setDisappearingLoadingMessage('Capture discarded', 3000));
+    return;
+  }
 
   dispatch(insertCapture(template.get('id'), content, template.get('shouldPrepend')));
   if (nativeCaptureId) removeNativeCapture(nativeCaptureId);
