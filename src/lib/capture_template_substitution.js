@@ -21,10 +21,13 @@ export default (templateString, customVariables = Map()) => {
     substitutions[`%${key}`] = value;
   });
 
+  // Variable names and values come from capture URLs. Substitute them as
+  // plain text: a name is not a regular expression, and a value like "$&"
+  // is not a replacement pattern.
   let substitutedString = templateString;
   _.entries(substitutions).forEach(
     ([formatString, value]) =>
-      (substitutedString = substitutedString.replace(RegExp(formatString, 'g'), value))
+      (substitutedString = substitutedString.split(formatString).join(String(value)))
   );
 
   const cursorIndex = substitutedString.includes('%?') ? substitutedString.indexOf('%?') : null;
