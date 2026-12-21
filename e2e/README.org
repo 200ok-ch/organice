@@ -89,21 +89,10 @@ test('should edit a header title', async ({ page, sample }) => {
 
 - =e2e/fixtures.js=: the =sample= fixture (=select=, =deselect=,
   =expand=, =action=, =closeDrawer=, =openSearch=, =header=, =titles=).
-- =helpers/gestures.js=: =swipe(page, locator, 'left' | 'right', {
-  distance, hold, at, touch })= with touch events on mobile projects and
-  the mouse on desktop; =touch: true= dispatches touch events in every
-  project. Without =distance=, a swipe right advances the TODO state and
-  a swipe left deletes; the distances come from
-  =src/lib/swipe_gesture.js=. It scrolls the header into view only when
-  the header is not in the viewport from top to bottom. =openSwipeActions(page, locator, {
-  touch })= opens a header with a short, slow swipe left, so that it
-  shows Archive and Delete. =tap(locator, { touch })= dispatches a tap
-  without scrolling: with =touch=, touchstart and touchend, then the
-  mouse events and the click that browsers send after a tap. Use it
-  instead of =click()= while a row is open: =click()= scrolls its
-  target into view first, and a scroll can close the row.
-  =supportsTouchEvents(page)= tells whether the browser can create
-  touch events (desktop Firefox and WebKit cannot).
+- =helpers/gestures.js=: =swipe=, =openSwipeActions= (a short swipe left
+  that shows Archive and Delete) and =tap=. While these buttons show, use
+  =tap= and not =click()=: =click()= may scroll, which hides them. The
+  options are described in the file.
 - =helpers/firefox-helper.js=: clicks header action drawer icons, which
   Firefox does not click reliably through Playwright.
 - =helpers/webdav-mock-helper.js=: an in-memory WebDAV server (see below).
