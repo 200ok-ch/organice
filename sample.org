@@ -37,7 +37,7 @@ This header has a few TODO items as subheaders.
 *** DONE Follow the organice tutorial
 This interactive tutorial helps you get to know organice really quickly.
 *** TODO Learn how to use TODOs in organice
-To advance the todo state of a header, swipe right on it until the background turns green, then let go. You can start the swipe anywhere on the header.
+To advance the todo state of a header, swipe right on it until the background turns green, then let go.
 
 Try advancing the todo state of this header a few times!
 **** There's also a setting once you're signed in to enable tapping on the TODO label itself to advance the todo state. Its off by default because I thought the behavior would be confusing unless explained, but I recommend turning it on!
