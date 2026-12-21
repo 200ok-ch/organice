@@ -89,8 +89,13 @@ test('should edit a header title', async ({ page, sample }) => {
 
 - =e2e/fixtures.js=: the =sample= fixture (=select=, =deselect=,
   =expand=, =action=, =closeDrawer=, =openSearch=, =header=, =titles=).
-- =helpers/gestures.js=: =swipe(page, locator, 'left' | 'right')= with
-  touch events on mobile projects and the mouse on desktop.
+- =helpers/gestures.js=: =swipe(page, locator, 'left' | 'right', {
+  distance, hold, at })= with touch events on mobile projects and the
+  mouse on desktop. Without =distance=, a swipe right advances the TODO
+  state and a swipe left deletes; the distances come from
+  =src/lib/swipe_gesture.js=. =openSwipeActions(page, locator)= opens a
+  header with a short, slow swipe left, so that it shows Archive and
+  Delete.
 - =helpers/firefox-helper.js=: clicks header action drawer icons, which
   Firefox does not click reliably through Playwright.
 - =helpers/webdav-mock-helper.js=: an in-memory WebDAV server (see below).
