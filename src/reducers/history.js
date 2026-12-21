@@ -1,22 +1,11 @@
-import { ActionCreators, ActionTypes, newHistory } from 'redux-undo';
+import { ActionCreators, ActionTypes, includeAction, newHistory } from 'redux-undo';
 
-// Enhancers around the undoable org reducer. The undo history holds the
-// whole org state, so it also holds what organice knows about the
-// server: `isDirty` and `lastSyncAt` of every file. The server does not
-// travel in time with the user, so these are kept as they are.
-
-const TIME_TRAVEL_ACTIONS = [
-  ActionTypes.UNDO,
-  ActionTypes.REDO,
-  ActionTypes.JUMP,
-  ActionTypes.JUMP_TO_PAST,
-  ActionTypes.JUMP_TO_FUTURE,
-];
+// Enhancers around the undoable org reducer.
 
 // What `exportOrg` writes to the file.
 const CONTENT_FIELDS = ['headers', 'linesBeforeHeadings'];
 
-export const isTimeTravel = (action) => TIME_TRAVEL_ACTIONS.includes(action.type);
+export const isUndoOrRedo = includeAction([ActionTypes.UNDO, ActionTypes.REDO]);
 
 // Paths of the files that are in both org states and whose content
 // differs between them.
@@ -32,7 +21,7 @@ export const filesWithChangedContent = (before, after) =>
     )
     .toArray();
 
-const keepSyncBookkeepingOfFiles = (before, after) => {
+const withSyncStateOf = (before, after) => {
   const changedPaths = filesWithChangedContent(before, after);
   return after.update('files', (files) =>
     files.map((file, path) => {
@@ -47,16 +36,18 @@ const keepSyncBookkeepingOfFiles = (before, after) => {
   );
 };
 
-// Undo, redo and jumps take the sync bookkeeping of every file from the
-// state before, and mark the files whose content they change as dirty.
-export const keepSyncBookkeeping = (reducer) => (history, action) => {
+// Undo and redo restore the whole org state, including `isDirty` and
+// `lastSyncAt` of every file. Those describe the server, which undo does
+// not change: keep their current values, and mark the files whose
+// content changed as dirty.
+export const keepSyncState = (reducer) => (history, action) => {
   const nextHistory = reducer(history, action);
-  if (!isTimeTravel(action) || nextHistory === history) {
+  if (!isUndoOrRedo(action) || nextHistory === history) {
     return nextHistory;
   }
   return newHistory(
     nextHistory.past,
-    keepSyncBookkeepingOfFiles(history.present, nextHistory.present),
+    withSyncStateOf(history.present, nextHistory.present),
     nextHistory.future
   );
 };

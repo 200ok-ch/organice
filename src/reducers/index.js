@@ -5,7 +5,7 @@ import baseReducer from './base';
 import syncBackendReducer from './sync_backend';
 import orgReducer from './org';
 import captureReducer from './capture';
-import { keepSyncBookkeeping, resetHistoryOn } from './history';
+import { keepSyncState, resetHistoryOn } from './history';
 
 const UNDOABLE_ACTIONS = [
   'ADD_HEADER',
@@ -50,15 +50,14 @@ const UNDOABLE_ACTIONS = [
   'MOVE_LIST_SUBTREE_RIGHT',
 ];
 
-// Loading or creating a file starts the undo history again, so that
-// the history only spans states with the same files in the same
-// versions.
+// Loading or creating a file starts the undo history again. Otherwise,
+// undo after a pull would bring back the content from before it.
 const HISTORY_RESETTING_ACTIONS = ['PARSE_FILE', 'ADD_NEW_FILE'];
 
 export default combineReducers({
   base: baseReducer,
   syncBackend: syncBackendReducer,
-  org: keepSyncBookkeeping(
+  org: keepSyncState(
     resetHistoryOn(HISTORY_RESETTING_ACTIONS)(
       undoable(orgReducer, {
         filter: includeAction(UNDOABLE_ACTIONS),

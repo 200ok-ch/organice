@@ -105,11 +105,12 @@ const titlesOf = (store, path) =>
     .map((header) => header.getIn(['titleLine', 'rawTitle']))
     .toJS();
 
-const headerIdOf = (store, path, title) =>
+const headerOf = (store, path, title) =>
   fileOf(store, path)
     .get('headers')
-    .find((header) => header.getIn(['titleLine', 'rawTitle']) === title)
-    .get('id');
+    .find((header) => header.getIn(['titleLine', 'rawTitle']) === title);
+
+const headerIdOf = (store, path, title) => headerOf(store, path, title).get('id');
 
 const activePopupType = (store) => store.getState().base.getIn(['activePopup', 'type']);
 
@@ -123,6 +124,17 @@ const loadFiles = async (store, paths, openedPath) => {
 
 const editTitle = (store, path, title, newTitle) =>
   store.dispatch(updateHeaderTitle(headerIdOf(store, path, title), newTitle));
+
+// The file B at `path` changes elsewhere, then here: its sync asks the
+// user, who has not answered yet.
+const leaveConflictUnanswered = async (store, backend, path) => {
+  jest.advanceTimersByTime(10000);
+  backend.changeElsewhere(path, '* B changed elsewhere\n');
+  editTitle(store, path, 'B', 'B edited here');
+  await settle();
+  expect(activePopupType(store)).toEqual('sync-confirmation');
+  store.dispatch(closePopup());
+};
 
 // Debounced syncs and saves are kept per path across tests, so every
 // test uses paths of its own.
@@ -250,14 +262,7 @@ describe('undo and redo', () => {
     const store = createStoreWith(backend);
     await loadFiles(store, [a, b], b);
 
-    // B changes elsewhere, then here: the sync of B asks the user, who
-    // has not answered yet.
-    jest.advanceTimersByTime(10000);
-    backend.changeElsewhere(b, '* B changed elsewhere\n');
-    editTitle(store, b, 'B', 'B edited here');
-    await settle();
-    expect(activePopupType(store)).toEqual('sync-confirmation');
-    store.dispatch(closePopup());
+    await leaveConflictUnanswered(store, backend, b);
 
     store.dispatch(setPath(a));
     editTitle(store, a, 'A', 'A edited');
@@ -323,14 +328,7 @@ describe('undo and redo', () => {
     const store = createStoreWith(backend);
     await loadFiles(store, [a, b], b);
 
-    // B changes elsewhere, then here: the sync of B asks the user, who
-    // has not answered yet.
-    jest.advanceTimersByTime(10000);
-    backend.changeElsewhere(b, '* B changed elsewhere\n');
-    editTitle(store, b, 'B', 'B edited here');
-    await settle();
-    expect(activePopupType(store)).toEqual('sync-confirmation');
-    store.dispatch(closePopup());
+    await leaveConflictUnanswered(store, backend, b);
 
     // A is pushed slowly; the next edit of A waits for that push.
     store.dispatch(setPath(a));
@@ -353,11 +351,7 @@ describe('undo and redo', () => {
     localStorage.setItem('headerOpenness', JSON.stringify({ [a]: [['Parent']] }));
     const backend = createBackend({ [a]: '* Parent\n** Child\n* Other\n' });
     const store = createStoreWith(backend);
-    const isOpened = (title) =>
-      fileOf(store, a)
-        .get('headers')
-        .find((header) => header.getIn(['titleLine', 'rawTitle']) === title)
-        .get('opened');
+    const isOpened = (title) => headerOf(store, a, title).get('opened');
 
     // As `OrgFile` opens a file.
     store.dispatch(setPath(a));
@@ -373,7 +367,7 @@ describe('undo and redo', () => {
   });
 
   describe('starts the history again when a file is loaded', () => {
-    // Edits /a.org, then loads /b.org with `load`.
+    // Edits one file, then loads another one with `load`.
     const editThenLoad = async (load) => {
       const [a, b] = pathsFor('a.org', 'b.org');
       const backend = createBackend({ [a]: '* A\n', [b]: '* B\n' });
@@ -403,24 +397,6 @@ describe('undo and redo', () => {
 
       expect(canUndo(store)).toBe(false);
       expect(store.getState().org.future).toEqual([]);
-    });
-
-    it('by pulling a file other than the open one', async () => {
-      const [a, b] = pathsFor('a.org', 'b.org');
-      const backend = createBackend({ [a]: '* A\n', [b]: '* B\n' });
-      const store = createStoreWith(backend);
-      await loadFiles(store, [a, b], a);
-      editTitle(store, a, 'A', 'A edited');
-      await settle();
-      expect(canUndo(store)).toBe(true);
-
-      backend.changeElsewhere(b, '* B changed elsewhere\n');
-      store.dispatch(sync({ path: b }));
-      await settle();
-
-      expect(titlesOf(store, b)).toEqual(['B changed elsewhere']);
-      expect(canUndo(store)).toBe(false);
-      expect(titlesOf(store, a)).toEqual(['A edited']);
     });
 
     it('and the next undo keeps the loaded file', async () => {

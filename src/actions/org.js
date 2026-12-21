@@ -139,6 +139,8 @@ const doSync = ({
   // (indicated by `forceAction === 'manual'`). Then, do what the user
   // requests.
   if (getState().base.get('isLoading').includes(path) && forceAction !== 'manual') {
+    // Keep the options: a push that the user did not force must not
+    // become a forced one.
     dispatch(sync({ forceAction, successMessage, shouldSuppressMessages, path }));
     return;
   }

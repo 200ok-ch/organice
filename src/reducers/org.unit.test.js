@@ -4,7 +4,7 @@
 import { Map, fromJS } from 'immutable';
 import { curry, forEach } from 'lodash/fp';
 import generateId from '../lib/id_generator';
-import reducer, { applyOpennessState } from './org';
+import reducer from './org';
 import rootReducer from './index';
 import * as types from '../actions/org';
 import { parseOrg } from '../lib/parse_org';
@@ -13,6 +13,7 @@ import {
   headerWithId,
   headerWithPath,
   indexOfHeaderWithId,
+  openHeaderWithPath,
 } from '../lib/org_utils';
 import { exportOrg } from '../lib/export_org';
 import { dateForTimestamp, timestampForDate } from '../lib/timestamps';
@@ -859,7 +860,11 @@ describe('org reducer', () => {
       });
 
       function openHeaders(state, opennessState) {
-        return applyOpennessState(state.set('opennessState', opennessState), { path });
+        return state.updateIn(['files', path, 'headers'], (headers) =>
+          opennessState
+            .get(path)
+            .reduce((acc, headerPath) => openHeaderWithPath(acc, headerPath), headers)
+        );
       }
 
       describe('SELECT_PREVIOUS_VISIBLE_HEADER', () => {

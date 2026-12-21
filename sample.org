@@ -139,6 +139,8 @@ If you'd like to automatically push changes as you make them, you can enable "Li
 ** Undo / Redo
    When you're signed in, you'll have =undo= and =redo= buttons in the
    headerbar.
+
+Undo and redo are synced like any other edit: if a file was changed elsewhere in the meantime, organice asks whether to pull or push. When any file is opened, pulled or created, the undo history starts again.
 * Tables
 organice has native support for viewing and editing tables.
 

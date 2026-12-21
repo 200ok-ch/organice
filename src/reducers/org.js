@@ -891,7 +891,7 @@ const narrowHeader = (state, action) => {
 
 const widenHeader = (state) => state.set('narrowedHeaderId', null);
 
-export const applyOpennessState = (state, action) => {
+const applyOpennessState = (state, action) => {
   const { path } = action;
   const opennessState = state.get('opennessState');
   if (!opennessState) {

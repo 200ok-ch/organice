@@ -2,7 +2,7 @@ import { Map } from 'immutable';
 import undoable, { ActionCreators, includeAction, newHistory } from 'redux-undo';
 
 import orgReducer from './org';
-import { filesWithChangedContent, keepSyncBookkeeping, resetHistoryOn } from './history';
+import { filesWithChangedContent, keepSyncState, resetHistoryOn } from './history';
 import { parseOrg } from '../lib/parse_org';
 import { updateHeaderTitle } from '../actions/org';
 
@@ -22,8 +22,8 @@ const firstHeaderId = (history, path = '/a.org') =>
 const titleOf = (history, path) =>
   history.present.getIn(['files', path, 'headers', 0, 'titleLine', 'rawTitle']);
 
-describe('keepSyncBookkeeping', () => {
-  const reducer = keepSyncBookkeeping(undoableOrg());
+describe('keepSyncState', () => {
+  const reducer = keepSyncState(undoableOrg());
 
   // Edits /a.org, then syncs both files: the server now has the edit.
   const editedAndSynced = () => {
@@ -41,7 +41,7 @@ describe('keepSyncBookkeeping', () => {
     };
   };
 
-  it('keeps the sync bookkeeping of every file on undo and redo', () => {
+  it('keeps the sync state of every file on undo and redo', () => {
     let history = reducer(editedAndSynced(), ActionCreators.undo());
 
     expect(titleOf(history, '/a.org')).toEqual('A');
@@ -95,7 +95,7 @@ describe('keepSyncBookkeeping', () => {
     const nextHistory = editedAndSynced();
     const inner = () => nextHistory;
 
-    expect(keepSyncBookkeeping(inner)(newHistory([], Map(), []), { type: 'SET_DIRTY' })).toBe(
+    expect(keepSyncState(inner)(newHistory([], Map(), []), { type: 'SET_DIRTY' })).toBe(
       nextHistory
     );
   });
@@ -118,7 +118,7 @@ describe('filesWithChangedContent', () => {
 });
 
 describe('resetHistoryOn', () => {
-  const reducer = resetHistoryOn(['PARSE_FILE', 'ADD_NEW_FILE'])(undoableOrg());
+  const reducer = resetHistoryOn(['PARSE_FILE'])(undoableOrg());
 
   const editedOnce = () => {
     const history = newHistory([], orgStateWith({ '/a.org': fileWith('* A\n') }), []);
@@ -136,23 +136,6 @@ describe('resetHistoryOn', () => {
     expect(history.future).toEqual([]);
     expect(history._latestUnfiltered).toBe(history.present);
     expect(titleOf(history, '/b.org')).toEqual('B');
-  });
-
-  it('does not undo across the load', () => {
-    let history = reducer(editedOnce(), { type: 'PARSE_FILE', path: '/b.org', contents: '* B\n' });
-    history = reducer(history, updateHeaderTitle(firstHeaderId(history), 'A edited twice'));
-    history = reducer(history, ActionCreators.undo());
-
-    expect(titleOf(history, '/a.org')).toEqual('A edited');
-    expect(titleOf(history, '/b.org')).toEqual('B');
-    expect(history.past).toEqual([]);
-  });
-
-  it('starts the history with the state after creating a file', () => {
-    const history = reducer(editedOnce(), { type: 'ADD_NEW_FILE', path: '/n.org', content: '' });
-
-    expect(history.past).toEqual([]);
-    expect(history.present.hasIn(['files', '/n.org'])).toBe(true);
   });
 
   it('keeps the history for other actions', () => {

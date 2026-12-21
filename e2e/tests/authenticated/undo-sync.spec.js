@@ -97,4 +97,26 @@ test.describe('Undo with live sync', () => {
     await expect.poll(remote('/b.org'), { timeout: 10000 }).toEqual('* Target\n');
     await expect(page.getByText('Sync conflict')).toHaveCount(0);
   });
+
+  test('asks when the file was changed elsewhere, and starts the history again after a pull', async ({
+    page,
+  }) => {
+    await select(page, 'Task');
+    await page.getByTitle('Show movement buttons').click();
+    await page.getByTitle('Move header down').click();
+    await expect.poll(remote('/a.org'), { timeout: 10000 }).toEqual('* Other\n* Task\n');
+    webdavMock.addMockFile('/a.org', '* Changed elsewhere\n');
+    // organice sets the time of the last sync a few seconds ahead.
+    webdavMock.lastModified.set('/a.org', new Date(Date.now() + 60000).toISOString());
+
+    await page.getByTitle('Undo').click();
+
+    await expect(page.getByText('Sync conflict')).toBeVisible({ timeout: 10000 });
+    expect(remote('/a.org')()).toEqual('* Changed elsewhere\n');
+
+    await page.getByRole('button', { name: 'Pull latest version from server' }).click();
+
+    await expect(page.locator('.title-line-text', { hasText: 'Changed elsewhere' })).toBeVisible();
+    await expect(page.getByTitle('Undo')).toHaveClass(/header-bar__actions__item--disabled/);
+  });
 });
