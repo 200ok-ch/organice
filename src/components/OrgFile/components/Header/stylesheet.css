@@ -91,11 +91,8 @@
 
 .swipe-action-container__icon {
   position: absolute;
-  transition: transform 120ms ease;
-}
-
-.swipe-action-container__icon--left {
   right: 10px;
+  transition: transform 120ms ease;
 }
 
 .left-swipe-action-container--armed .swipe-action-container__icon {
@@ -111,6 +108,7 @@
   padding: 0;
   border: none;
   border-radius: 0;
+  color: white;
   overflow: hidden;
   white-space: nowrap;
   font-size: 0.8em;
@@ -126,12 +124,10 @@
 
 .swipe-action-button--archive {
   background-color: #5f6b7a;
-  color: white;
 }
 
 .swipe-action-button--delete {
   background-color: #d32f2f;
-  color: white;
 }
 
 .swipe-action-button[aria-disabled='true'] {
