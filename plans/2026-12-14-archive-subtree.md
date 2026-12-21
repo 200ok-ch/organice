@@ -96,7 +96,10 @@ plain action creator `archiveSubtree`):
 3. Bring the archive file up to date with the back-end, without changing
    the opened file: a clean copy is fetched and parsed again; a copy with
    unsynced changes is pushed first, and only if the remote file did not
-   change since its last sync. A file that the back-end reports as
+   change since its last sync. This push stays separate from the one in
+   step 4: if the file still had unsynced changes then, a sync started
+   with the sync button would push it without the header, and could
+   overwrite the archived header (unit test). A file that the back-end reports as
    missing is created (all four clients have `createFile`); "not found"
    is told apart from other errors on each back-end, and any other error
    stops the archiving. An existing archive file is never replaced by a
@@ -156,38 +159,15 @@ history is special to archiving:
   history is not reset; that is correct, the loaded files did not
   change.
 
-To verify, not assumed:
-
-- After a successful archive, `past` has exactly one more entry, and it
-  holds the refreshed archive file (the object the pushed text was
-  computed from) and the source with the header.
-- Undo right after archiving, with live sync: the remote source has the
-  header again, the remote archive file no longer has it, no conflict
-  dialog. `lastSyncAt` of the archive file is the one set in step 5, so
-  the conflict check passes unless the file really changed elsewhere.
-- Undo when the remote archive file changed elsewhere after the archive:
-  the conflict dialog for the archive file; nothing is overwritten.
-- Redo after undo: source without the header, archive file with it, both
-  pushed.
-- An edit after archiving, then two undos: the second undoes the
-  archive.
-- Two archive actions, then undo twice: the second archive's refresh
-  reset the history, so only the last archive can be undone. Say so in
-  the documentation.
-- Undo on the sample: the header is back, the in-memory archive file is
-  without it, nothing is pushed.
-- The guard of step 6 still holds when the user undoes an edit during
-  the upload.
-
 Results (unit tests under `archiveHeader` › `undo and redo` in
-`src/actions/org.unit.test.js`, e2e in `archive.spec.js` and
+`src/actions/archive.unit.test.js`, e2e in `archive.spec.js` and
 `header-actions.spec.js`):
 
-- All points above hold with the history of the undo branch, without
-  changes to it. `past` after archiving has one entry; its archive file
-  has the same `headers` as the one the pushed text was computed from
-  (not the same file object: the refresh sets `lastSyncAt` and
-  `isDirty` after the parse, which are not history steps).
+- Undo and redo need no change to the history of the undo branch.
+  `past` after archiving has one entry; its archive file has the same
+  `headers` as the one the pushed text was computed from (not the same
+  file object: the refresh sets `lastSyncAt` and `isDirty` after the
+  parse, which are not history steps).
 - **The guard of step 6 compared the file object.** Undo of an edit
   during the upload restores the state right after the refresh, and the
   history then sets the current sync bookkeeping on it, so the archive
@@ -266,27 +246,18 @@ Found by the reviews, needed for the guarantees above:
 
 ### Tutorial and documentation
 
-`sample.org` explains the long-press next to refile, and that undo
-brings the header back; the sample archives into an archive file in
-memory. `README.org` "Archiving" and the changelog entry say that
-archiving needs a connection, saves the archive file first, and can be
-undone and redone with the buttons (only the last archive action).
-
-Superseded by `plans/2026-12-15-tutorial-first-documentation.md`:
-archiving got a section of its own in `sample.org`, with example
-headers that the e2e tests archive, and `README.org` "Archiving" starts
-with a short description.
+See `plans/2026-12-15-tutorial-first-documentation.md`.
 
 ## Verification
 
 - Reducer: unit tests against fixtures made by `emacs --batch -Q`
   (`test_helpers/fixtures/archive/generate.sh`).
-- Action: the unit tests in `src/actions/org.unit.test.js` under
+- Action: the unit tests in `src/actions/archive.unit.test.js` under
   `archiveHeader`, with a back-end that updates `lastModifiedAt` on every
   write, plus the undo and redo cases listed above.
 - e2e with the WebDAV mock (`e2e/tests/authenticated/archive.spec.js`):
-  new and existing archive file, failing upload, short tap, and archive
-  followed by undo (remote source has the header again, remote archive
+  new and existing archive file, failing upload, and archive followed by
+  undo (remote source has the header again, remote archive
   file does not). On the sample (`header-actions.spec.js`): long-press
   with mouse and finger, and undo.
 - `CI=true yarn test`, `yarn lint`, `npx prettier --check`, `yarn
