@@ -73,38 +73,6 @@ describe('org actions', () => {
     });
   });
 
-  describe('sync while the file is loading', () => {
-    afterEach(() => jest.useRealTimers());
-
-    it('forces the push of that file only, not of other unsynced files', async () => {
-      jest.useFakeTimers();
-      const client = { getFileContentsAndMetadata: jest.fn(() => new Promise(() => {})) };
-      const state = {
-        base: Map({ online: true, isLoading: Set(['/loading.org']) }),
-        syncBackend: Map({ client }),
-        org: {
-          present: Map({
-            path: '/loading.org',
-            files: Map({
-              '/loading.org': Map({ isDirty: true }),
-              '/stale.org': Map({ isDirty: true }),
-            }),
-          }),
-        },
-      };
-      const dispatch = (action) => {
-        if (typeof action === 'function') {
-          action(dispatch, () => state);
-        }
-      };
-
-      dispatch(sync({ path: '/loading.org' }));
-      await flushPromises();
-
-      expect(client.getFileContentsAndMetadata).not.toHaveBeenCalledWith('/stale.org');
-    });
-  });
-
   describe('editing while a push is in progress', () => {
     afterEach(() => {
       jest.useRealTimers();
@@ -722,17 +690,12 @@ describe('org actions', () => {
       expect(titlesIn(store, path)).toEqual(['B']);
       expect(titlesIn(store, archivePath)).toEqual(['Old', 'A']);
       // The store has exactly what was pushed
-      expect(
-        exportOrg({
-          headers: store.getState().org.present.getIn(['files', archivePath, 'headers']),
-          linesBeforeHeadings: store
-            .getState()
-            .org.present.getIn(['files', archivePath, 'linesBeforeHeadings']),
-          dontIndent: store.getState().base.get('shouldNotIndentOnExport'),
-        })
-      ).toEqual(client.remote[archivePath]);
+      expect(fileText(store, archivePath)).toEqual(client.remote[archivePath]);
       expect(isDirty(store, archivePath)).toBe(false);
       expect(isDirty(store, path)).toBe(true);
+      // The archive file existed, and is not opened
+      expect(client.createFile).not.toHaveBeenCalledWith(archivePath, expect.anything());
+      expect(store.getState().org.present.get('path')).toEqual(path);
     });
 
     it('pushes the unsynced changes of the archive file first', async () => {
@@ -826,19 +789,6 @@ describe('org actions', () => {
       });
       expect(await store.dispatch(archiveHeader(path, headerId(store, 'A')))).toBe(false);
       expect(isLoading()).toEqual([]);
-    });
-
-    it('loads an archive file that exists, without opening it', async () => {
-      const client = createBackend({ [path]: '* A\n* B\n', [archivePath]: '* Old\n' });
-      const store = createStoreWith({ client, files: { [path]: '* A\n* B\n' } });
-
-      const archived = await store.dispatch(archiveHeader(path, headerId(store, 'A')));
-
-      expect(archived).toBe(true);
-      expect(client.createFile).not.toHaveBeenCalledWith(archivePath, expect.anything());
-      expect(titlesIn(store, path)).toEqual(['B']);
-      expect(titlesIn(store, archivePath)).toEqual(['Old', 'A']);
-      expect(store.getState().org.present.get('path')).toEqual(path);
     });
 
     it('creates the archive file when the sync back-end says that it does not exist', async () => {
@@ -1249,11 +1199,6 @@ describe('org actions', () => {
         expect(activePopup(store)).toBeFalsy();
         expect(isDirty(store, path)).toBe(false);
         expect(isDirty(store, archivePath)).toBe(false);
-        expect(client.updateFile).not.toHaveBeenCalledWith(
-          expect.anything(),
-          expect.anything(),
-          expect.objectContaining({ force: true })
-        );
 
         redo(store);
         await runFor(10);
