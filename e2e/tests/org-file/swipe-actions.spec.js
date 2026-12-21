@@ -146,8 +146,6 @@ test.describe('Swipe actions', () => {
   // e2e/tests/authenticated/archive.spec.js.
   test.describe('Archive', () => {
     const swipeAndArchive = async (page, header) => {
-      // Keep the header clear of the sticky header bar
-      await header.evaluate((element) => element.scrollIntoView({ block: 'center' }));
       await openSwipeActions(page, header);
       await expect(archiveButton(header)).toBeVisible();
       await tap(archiveButton(header));
