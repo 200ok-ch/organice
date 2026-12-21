@@ -81,9 +81,13 @@ Example: You can narrow on the "Groceries" list when you go to the grocery store
 ** Adding and removing headers
 To add a new header, press the + button in the header action drawer
 
-Swipe left on a header a little to show the buttons Archive and Delete behind it, then tap one of them. Tap anywhere else to hide the buttons again.
+To remove a header, swipe left on it a little and tap Delete. Tap anywhere else to hide the buttons again.
 
-To remove a header right away, swipe left all the way, until Delete covers the whole gap, then let go.
+Or swipe left all the way, until Delete covers the whole gap, and let go.
+
+Try it on these headers:
+*** Delete me with the button
+*** Delete me with a full swipe
 ** Moving headers
 To move a header, click on the four-way arrows button at the bottom of the screen with a header selected. 6 buttons will appear for moving headers.
 
