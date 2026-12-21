@@ -219,9 +219,20 @@ and label: **Archive** (inner, neutral colour of the theme) and
 - **Pending archive.** The buttons get `aria-disabled` and ignore taps
   instead of `disabled`: disabled buttons swallow the mouse events in
   some browsers, which would bypass the closing logic.
-- **Colours** from the theme: advance `--green` (grey `--base2` before
-  it is armed), Delete `--red`, Archive `--base01` with `--base3` text.
-  The old code had hard-coded green and red.
+- **Colours** are fixed, not from the theme, with white text: Delete
+  `#d32f2f` (contrast 4.98:1), armed advance `#008000` (5.14:1),
+  Archive `#5f6b7a` (5.43:1); before it is armed, the advance
+  background stays grey `--base2`. The theme colours first used (white
+  on `--red` and `--green`, `--base3` on `--base01`) fell to 2.0–4.2:1
+  in Smyck, One Dark, One Light and Code Dark, and Archive to 3.4:1 in
+  One Dark (review).
+- **Taps that start no swipe.** While Archive is pending, a press on
+  the row starts no swipe; its click is swallowed, so the tap does not
+  select or toggle the header and the row stays open until the promise
+  settles. A tap on an open row where no swipe can start (a table, the
+  left screen edge) closes the row and does nothing else, like a tap
+  elsewhere on the row: before, it went to the table and left the row
+  open (review).
 - **README anchor** is `swipe_actions`, like most anchors there.
 - **sample.org** got no new example header: the text points to the
   existing headers, so that other specs that count headers are not
