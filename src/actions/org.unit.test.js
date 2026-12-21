@@ -513,10 +513,7 @@ describe('org actions', () => {
     // it to the current time. `holdNextPushOf(path)` keeps the next push
     // of `path` pending until the function it returns is called; with
     // `arrived`, the file is written at once and only the answer is held.
-    const createBackend = (
-      remote,
-      { modifiedAt = {}, failUpdateOf = null } = {}
-    ) => {
+    const createBackend = (remote, { modifiedAt = {}, failUpdateOf = null } = {}) => {
       const missing = (filePath) => !(filePath in remote);
       const writeRemote = (filePath, contents) => {
         remote[filePath] = contents;
@@ -1066,6 +1063,40 @@ describe('org actions', () => {
         expect(pushedPaths(client)).toEqual([archivePath]);
         expect(client.remote[archivePath]).toMatch(/^\* Old\n\n\* A\n/);
         expect(isDirty(store, archivePath)).toBe(true);
+      });
+
+      // The reason why unsynced changes of the archive file are pushed on
+      // their own before the archive file with the header.
+      it('keeps the header when the user syncs during the push of an archive file that had unsynced changes', async () => {
+        const client = createBackend({ [path]: '* A\n* B\n', [archivePath]: '* Old\n' });
+        const store = createStoreWith({
+          client,
+          withLiveSync: true,
+          files: { [path]: '* A\n* B\n', [archivePath]: { contents: '* Edited\n', isDirty: true } },
+        });
+        // The push with the header, and any push of the archive file
+        // after it, arrive in the order in which they were sent.
+        const heldPushes = [];
+        const updateFile = client.updateFile.getMockImplementation();
+        client.updateFile.mockImplementation((filePath, contents) =>
+          filePath === archivePath && (heldPushes.length || hasRemoteHeader(contents, 'A'))
+            ? new Promise((resolve) =>
+                heldPushes.push(() => resolve(updateFile(filePath, contents)))
+              )
+            : updateFile(filePath, contents)
+        );
+
+        const archiving = store.dispatch(archiveHeader(path, headerId(store, 'A')));
+        await runFor(2);
+        expect(heldPushes).toHaveLength(1);
+        store.dispatch(sync({ forceAction: 'manual' }));
+        await runFor(2);
+        heldPushes.forEach((finishPush) => finishPush());
+        await runFor(10);
+
+        expect(await archiving).toBe(true);
+        expect(client.remote[path]).toEqual('* B\n');
+        expect(client.remote[archivePath]).toMatch(/^\* Edited\n\n\* A\n/);
       });
 
       it('never pushes the source without the header when the archive push fails, also after a restart', async () => {
