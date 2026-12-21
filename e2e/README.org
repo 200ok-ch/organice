@@ -94,11 +94,14 @@ test('should edit a header title', async ({ page, sample }) => {
   the mouse on desktop; =touch: true= dispatches touch events in every
   project. Without =distance=, a swipe right advances the TODO state and
   a swipe left deletes; the distances come from
-  =src/lib/swipe_gesture.js=. =openSwipeActions(page, locator, {
+  =src/lib/swipe_gesture.js=. It scrolls the header into view only when
+  the header is not in the viewport from top to bottom. =openSwipeActions(page, locator, {
   touch })= opens a header with a short, slow swipe left, so that it
   shows Archive and Delete. =tap(locator, { touch })= dispatches a tap
   without scrolling: with =touch=, touchstart and touchend, then the
-  mouse events and the click that browsers send after a tap.
+  mouse events and the click that browsers send after a tap. Use it
+  instead of =click()= while a row is open: =click()= scrolls its
+  target into view first, and a scroll can close the row.
   =supportsTouchEvents(page)= tells whether the browser can create
   touch events (desktop Firefox and WebKit cannot).
 - =helpers/firefox-helper.js=: clicks header action drawer icons, which

@@ -45,6 +45,11 @@ export const MARGIN = 20;
  *
  * Playwright's touchscreen only supports tap(), so touch events are
  * dispatched directly, to the element of `locator`.
+ *
+ * The header is scrolled into view only when it is not in the viewport
+ * from top to bottom. An open row sticks out of the viewport on the left,
+ * which may make browsers scroll it into view (and so close it) when
+ * Playwright asks them to.
  */
 export const swipe = async (
   page,
@@ -52,8 +57,13 @@ export const swipe = async (
   direction,
   { distance, hold = 0, at, touch = isMobileProject() } = {}
 ) => {
-  await locator.scrollIntoViewIfNeeded();
-  const box = await locator.boundingBox();
+  const { height: viewportHeight } = page.viewportSize();
+  const isInView = (box) => !!box && box.y >= 0 && box.y + box.height <= viewportHeight;
+  let box = await locator.boundingBox();
+  if (!isInView(box)) {
+    await locator.scrollIntoViewIfNeeded();
+    box = await locator.boundingBox();
+  }
   expect(box).toBeTruthy();
 
   const y = box.y + Math.min(box.height / 2, 15);
