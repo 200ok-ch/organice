@@ -404,17 +404,48 @@ from these links:
   threads (=notmuch:thread:...=), folders (=gnus:GROUP=) and Gnus
   article numbers (=gnus:GROUP#1234=).
 
+** Swipe actions
+   :PROPERTIES:
+   :CUSTOM_ID: swipe_actions
+   :END:
+
+Headers react to swipes, like the lists of iOS Mail and Reminders. A
+swipe counts from where it starts on the header; the header follows
+the finger or the mouse.
+
+- Swipe right to advance the TODO state: once the header has moved
+  100 px (at most 40 % of its width), the background turns green; let
+  go to advance. Move back before letting go to cancel.
+- Swipe left a little (72 px or more, or a quick flick) to open the
+  header: it stays moved to the left and shows the buttons *Archive*
+  and *Delete*. Tap *Archive* to archive the header (see [[#archiving][Archiving]]),
+  *Delete* to delete it. While archiving runs, the buttons show a
+  spinner and ignore taps.
+- Swipe left all the way (55 % of the width of the header, at least
+  200 px and at most 280 px) and *Delete* covers the whole gap: let go
+  to delete the header. Move back before letting go to cancel.
+- Only one header is open at a time. A tap anywhere else, scrolling,
+  a swipe right on the open header, or a swipe on another header
+  closes it. A tap that closes a header does nothing else.
+
+Deleting and archiving can be undone. A touch that starts within
+20 px of the left edge of the screen does not swipe the header: on
+iOS, it belongs to the gesture that goes back. With "reduce motion"
+enabled in the system settings, headers jump to their place instead of
+sliding.
+
 ** Archiving
    :PROPERTIES:
    :CUSTOM_ID: archiving
    :END:
 
-Long-press the refile icon in the header action drawer to archive the
-selected header and its subheaders, like =org-archive-subtree-default=
+Swipe a header left and tap *Archive* (see [[#swipe_actions][Swipe actions]]), or
+long-press the refile icon in the header action drawer, to archive the
+header and its subheaders, like =org-archive-subtree-default=
 (=C-c C-x C-a=) in Emacs with the default settings: the subtree always
 moves to the end of =<file>_archive= in the same folder,
-=todo.org_archive= for =todo.org=. A short tap still opens the refile
-dialog. The [[https://organice.200ok.ch/sample][interactive tutorial]] lets you try it.
+=todo.org_archive= for =todo.org=. A short tap on the refile icon still
+opens the refile dialog. The [[https://organice.200ok.ch/sample][interactive tutorial]] lets you try it.
 
 The archived header becomes a top-level header; its subheaders move up
 with it. As in Emacs, the properties =ARCHIVE_TIME=, =ARCHIVE_FILE=,
