@@ -345,12 +345,12 @@ const pushFile = (path) => (dispatch, getState) => {
 // Brings the archive file `archivePath` of `sourcePath` up to date with
 // the sync back-end without opening it, so that archiving never works on
 // an outdated copy: unsynced changes are pushed first, else the remote
-// file is loaded. They are not left to the push of the archived header: a
-// sync that the user starts meanwhile would push the file without the
-// header, and could overwrite it. The file is created on the back-end only when the
-// back-end says that it does not exist (it rejects without an error),
-// so an existing archive file is never overwritten. Rejects with a
-// message for the user otherwise.
+// file is loaded. Unsynced changes are not left to the push of the
+// archived header: a sync that the user starts during that push would
+// push the file without the header, and could overwrite it. The file is
+// created on the back-end only when the back-end says that it does not
+// exist (it rejects without an error), so an existing archive file is
+// never overwritten. Rejects with a message for the user otherwise.
 const refreshArchiveFile = (sourcePath, archivePath) => (dispatch, getState) => {
   const client = getState().syncBackend.get('client');
   const isLoaded = () => getState().org.present.hasIn(['files', archivePath, 'headers']);
