@@ -13,6 +13,7 @@ import {
   EDGE_GUARD_WIDTH,
   OPEN_OFFSET,
   OPEN_THRESHOLD,
+  SCROLL_CLOSE_DISTANCE,
   VELOCITY_WINDOW,
   fullSwipeDistance,
 } from '../../../src/lib/swipe_gesture.js';
@@ -20,6 +21,11 @@ import {
 // sample.org, "Todos", "Adding and removing headers" and "Archiving":
 // swipe right advances the TODO state; swipe left shows Archive and
 // Delete, and a full swipe left deletes.
+
+// Taps while a row is open use `tap`, never Playwright's click(): click()
+// first scrolls its target into view, and a scroll may close the row (in
+// Firefox also when the target is in view). `swipe` does not scroll a
+// header that is in view.
 
 // Longer than the time over which the speed at release is measured: the
 // release is no flick.
@@ -92,8 +98,9 @@ test.describe('Swipe actions', () => {
       const header = sample.header('Tap on any header to open it');
       const id = await header.getAttribute('data-header-id');
       await openSwipeActions(page, header);
+      await expect(deleteButton(header)).toBeVisible();
 
-      await deleteButton(header).click();
+      await tap(deleteButton(header));
 
       await expect(page.locator(`.header[data-header-id="${id}"]`)).toHaveCount(0);
       await expect(sample.header('This is a subheader too!')).toHaveCount(0);
@@ -133,8 +140,9 @@ test.describe('Swipe actions', () => {
       await sample.expand('Actions', 'Archiving');
       const header = sample.header('Plan the summer holiday');
       await openSwipeActions(page, header);
+      await expect(archiveButton(header)).toBeVisible();
 
-      await archiveButton(header).click();
+      await tap(archiveButton(header));
 
       await expect(sample.header('Plan the summer holiday')).toHaveCount(0);
       await expect(sample.header('Return the library books')).toBeVisible();
@@ -204,7 +212,7 @@ test.describe('Swipe actions', () => {
       await openSwipeActions(page, header);
       await expect(deleteButton(header)).toBeVisible();
 
-      await sample.header('Actions').locator('.title-line-text').click();
+      await tap(sample.header('Actions').locator('.title-line-text'));
 
       await expect(archiveButton(header)).toHaveCount(0);
       await expect(header).toHaveCSS('margin-left', '0px');
@@ -217,9 +225,10 @@ test.describe('Swipe actions', () => {
       await openSwipeActions(page, header);
       await expect(deleteButton(header)).toBeVisible();
 
-      await header.locator('.title-line-text').click();
+      await tap(header.locator('.title-line-text'));
 
       await expect(archiveButton(header)).toHaveCount(0);
+      await expect(header).toHaveCSS('margin-left', '0px');
       await expect(sample.actionDrawer).toHaveCount(0);
       await expect(sample.header('This is a subheader too!')).toHaveCount(0);
     });
@@ -227,6 +236,9 @@ test.describe('Swipe actions', () => {
     test('closes when another row opens', async ({ page, sample }) => {
       const first = sample.header('Tap on any header to open it');
       const second = sample.header('Actions');
+      // In view, so that swiping it does not scroll, which could close the
+      // first row by itself
+      await expect(second).toBeInViewport({ ratio: 1 });
       await openSwipeActions(page, first);
       await expect(deleteButton(first)).toBeVisible();
 
@@ -254,18 +266,19 @@ test.describe('Swipe actions', () => {
       await openSwipeActions(page, header);
       await expect(deleteButton(header)).toBeVisible();
 
-      // Scroll whatever scrolls the header list
-      const scrolled = await header.evaluate((element) => {
+      // Scroll whatever scrolls the header list, by far more than the
+      // distance a scroll must move the open row to close it
+      const moved = await header.evaluate((element, distance) => {
         let scroller = element.parentElement;
         while (scroller && scroller.scrollHeight <= scroller.clientHeight) {
           scroller = scroller.parentElement;
         }
         scroller = scroller || document.scrollingElement;
-        const before = scroller.scrollTop;
-        scroller.scrollTop = before + 30;
-        return scroller.scrollTop - before;
-      });
-      expect(scrolled).toBeGreaterThan(0);
+        const before = element.getBoundingClientRect().top;
+        scroller.scrollTop += distance;
+        return before - element.getBoundingClientRect().top;
+      }, 10 * SCROLL_CLOSE_DISTANCE);
+      expect(moved).toBeGreaterThan(3 * SCROLL_CLOSE_DISTANCE);
 
       await expect(deleteButton(header)).toHaveCount(0);
       await expect(header).toHaveCSS('margin-left', '0px');
@@ -291,7 +304,7 @@ test.describe('Swipe actions', () => {
 
   // Touch events dispatched like the browser sends them for a finger,
   // also in the desktop projects. The swipes of the mobile projects use
-  // touch already; taps there use the mouse (Playwright's click()).
+  // touch already; taps there use the mouse (`tap` without `touch`).
   test.describe('with touch', () => {
     test.beforeEach(async ({ page }) => {
       test.skip(!(await supportsTouchEvents(page)), 'The browser cannot create touch events');
