@@ -654,22 +654,8 @@ exports[`Render all views Org Functionality Renders everything starting from an 
       >
         <div
           class="left-swipe-action-container"
-          style="width: 0px; background-color: rgba(0, 0, 0, 0);"
-        >
-          <i
-            class="fas fa-check swipe-action-container__icon swipe-action-container__icon--left"
-            style="display: none; color: rgb(0, 0, 0);"
-          />
-        </div>
-        <div
-          class="right-swipe-action-container"
-          style="width: 0px; background-color: rgba(0, 0, 0, 0);"
-        >
-          <i
-            class="fas fa-times swipe-action-container__icon swipe-action-container__icon--right"
-            style="display: none; color: rgb(0, 0, 0);"
-          />
-        </div>
+          style="width: 0px;"
+        />
         <div
           class="header__bullet"
           style="margin-left: -16px;"
@@ -706,22 +692,8 @@ exports[`Render all views Org Functionality Renders everything starting from an 
       >
         <div
           class="left-swipe-action-container"
-          style="width: 0px; background-color: rgba(0, 0, 0, 0);"
-        >
-          <i
-            class="fas fa-check swipe-action-container__icon swipe-action-container__icon--left"
-            style="display: none; color: rgb(0, 0, 0);"
-          />
-        </div>
-        <div
-          class="right-swipe-action-container"
-          style="width: 0px; background-color: rgba(0, 0, 0, 0);"
-        >
-          <i
-            class="fas fa-times swipe-action-container__icon swipe-action-container__icon--right"
-            style="display: none; color: rgb(0, 0, 0);"
-          />
-        </div>
+          style="width: 0px;"
+        />
         <div
           class="header__bullet"
           style="margin-left: -16px;"
@@ -758,22 +730,8 @@ exports[`Render all views Org Functionality Renders everything starting from an 
       >
         <div
           class="left-swipe-action-container"
-          style="width: 0px; background-color: rgba(0, 0, 0, 0);"
-        >
-          <i
-            class="fas fa-check swipe-action-container__icon swipe-action-container__icon--left"
-            style="display: none; color: rgb(0, 0, 0);"
-          />
-        </div>
-        <div
-          class="right-swipe-action-container"
-          style="width: 0px; background-color: rgba(0, 0, 0, 0);"
-        >
-          <i
-            class="fas fa-times swipe-action-container__icon swipe-action-container__icon--right"
-            style="display: none; color: rgb(0, 0, 0);"
-          />
-        </div>
+          style="width: 0px;"
+        />
         <div
           class="header__bullet"
           style="margin-left: -16px;"
@@ -822,22 +780,8 @@ exports[`Render all views Org Functionality Renders everything starting from an 
       >
         <div
           class="left-swipe-action-container"
-          style="width: 0px; background-color: rgba(0, 0, 0, 0);"
-        >
-          <i
-            class="fas fa-check swipe-action-container__icon swipe-action-container__icon--left"
-            style="display: none; color: rgb(0, 0, 0);"
-          />
-        </div>
-        <div
-          class="right-swipe-action-container"
-          style="width: 0px; background-color: rgba(0, 0, 0, 0);"
-        >
-          <i
-            class="fas fa-times swipe-action-container__icon swipe-action-container__icon--right"
-            style="display: none; color: rgb(0, 0, 0);"
-          />
-        </div>
+          style="width: 0px;"
+        />
         <div
           class="header__bullet"
           style="margin-left: -16px;"
@@ -881,22 +825,8 @@ exports[`Render all views Org Functionality Renders everything starting from an 
       >
         <div
           class="left-swipe-action-container"
-          style="width: 0px; background-color: rgba(0, 0, 0, 0);"
-        >
-          <i
-            class="fas fa-check swipe-action-container__icon swipe-action-container__icon--left"
-            style="display: none; color: rgb(0, 0, 0);"
-          />
-        </div>
-        <div
-          class="right-swipe-action-container"
-          style="width: 0px; background-color: rgba(0, 0, 0, 0);"
-        >
-          <i
-            class="fas fa-times swipe-action-container__icon swipe-action-container__icon--right"
-            style="display: none; color: rgb(0, 0, 0);"
-          />
-        </div>
+          style="width: 0px;"
+        />
         <div
           class="header__bullet"
           style="margin-left: -16px;"
@@ -933,22 +863,8 @@ exports[`Render all views Org Functionality Renders everything starting from an 
       >
         <div
           class="left-swipe-action-container"
-          style="width: 0px; background-color: rgba(0, 0, 0, 0);"
-        >
-          <i
-            class="fas fa-check swipe-action-container__icon swipe-action-container__icon--left"
-            style="display: none; color: rgb(0, 0, 0);"
-          />
-        </div>
-        <div
-          class="right-swipe-action-container"
-          style="width: 0px; background-color: rgba(0, 0, 0, 0);"
-        >
-          <i
-            class="fas fa-times swipe-action-container__icon swipe-action-container__icon--right"
-            style="display: none; color: rgb(0, 0, 0);"
-          />
-        </div>
+          style="width: 0px;"
+        />
         <div
           class="header__bullet"
           style="margin-left: -16px;"
@@ -985,22 +901,8 @@ exports[`Render all views Org Functionality Renders everything starting from an 
       >
         <div
           class="left-swipe-action-container"
-          style="width: 0px; background-color: rgba(0, 0, 0, 0);"
-        >
-          <i
-            class="fas fa-check swipe-action-container__icon swipe-action-container__icon--left"
-            style="display: none; color: rgb(0, 0, 0);"
-          />
-        </div>
-        <div
-          class="right-swipe-action-container"
-          style="width: 0px; background-color: rgba(0, 0, 0, 0);"
-        >
-          <i
-            class="fas fa-times swipe-action-container__icon swipe-action-container__icon--right"
-            style="display: none; color: rgb(0, 0, 0);"
-          />
-        </div>
+          style="width: 0px;"
+        />
         <div
           class="header__bullet"
           style="margin-left: -16px;"
@@ -1037,22 +939,8 @@ exports[`Render all views Org Functionality Renders everything starting from an 
       >
         <div
           class="left-swipe-action-container"
-          style="width: 0px; background-color: rgba(0, 0, 0, 0);"
-        >
-          <i
-            class="fas fa-check swipe-action-container__icon swipe-action-container__icon--left"
-            style="display: none; color: rgb(0, 0, 0);"
-          />
-        </div>
-        <div
-          class="right-swipe-action-container"
-          style="width: 0px; background-color: rgba(0, 0, 0, 0);"
-        >
-          <i
-            class="fas fa-times swipe-action-container__icon swipe-action-container__icon--right"
-            style="display: none; color: rgb(0, 0, 0);"
-          />
-        </div>
+          style="width: 0px;"
+        />
         <div
           class="header__bullet"
           style="margin-left: -16px;"

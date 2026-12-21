@@ -61,9 +61,19 @@
   right: 100%;
   height: 100%;
   position: absolute;
+  overflow: hidden;
 
   display: flex;
   align-items: center;
+
+  background-color: var(--base2);
+  color: var(--base00);
+}
+
+/* Armed: a release advances the TODO state. Snaps, no fade. */
+.left-swipe-action-container--armed {
+  background-color: var(--green);
+  color: white;
 }
 
 .right-swipe-action-container {
@@ -71,22 +81,79 @@
   right: 0;
   height: 100%;
   position: absolute;
+  z-index: 1;
+  overflow: hidden;
 
   display: flex;
-  align-items: center;
 }
 
 .swipe-action-container__icon {
   position: absolute;
-  color: var(--base00);
+  transition: transform 120ms ease;
 }
 
 .swipe-action-container__icon--left {
   right: 10px;
 }
 
-.swipe-action-container__icon--right {
-  left: 10px;
+.left-swipe-action-container--armed .swipe-action-container__icon {
+  transform: scale(1.5);
+}
+
+/* Archive (inner) and Delete (outer) share the uncovered width. */
+.swipe-action-button {
+  flex: 0 0 50%;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 0.8em;
+  cursor: pointer;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  transition: flex-basis 120ms ease;
+}
+
+.swipe-action-button--archive {
+  background-color: var(--base01);
+  color: var(--base3);
+}
+
+.swipe-action-button--delete {
+  background-color: var(--red);
+  color: white;
+}
+
+.swipe-action-button[aria-disabled='true'] {
+  cursor: default;
+}
+
+.swipe-action-button__label {
+  margin-top: 4px;
+}
+
+/* Full swipe: Delete covers the whole uncovered width. */
+.right-swipe-action-container--delete-armed .swipe-action-button--archive {
+  flex-basis: 0;
+}
+
+.right-swipe-action-container--delete-armed .swipe-action-button--delete {
+  flex-basis: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swipe-action-container__icon,
+  .swipe-action-button {
+    transition: none;
+  }
 }
 
 .header-deadline {
