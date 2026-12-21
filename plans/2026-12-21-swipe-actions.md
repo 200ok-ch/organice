@@ -188,6 +188,49 @@ and label: **Archive** (inner, neutral colour of the theme) and
   scroll during a horizontal swipe on iOS. That needs a TestFlight
   build.
 
+## Changes during implementation
+
+- **State names for the haptic tick.** `SWIPE_STATES` in
+  `src/lib/swipe_gesture.js`: `pending`, `scrolling`, `swiping`,
+  `advance-armed`, `delete-armed`. `becameArmed(previous, next)` is true
+  each time a gesture enters one of the armed states.
+- **Direction lock.** Locks once `max(|dx|, |dy|)` reaches 10 px; a
+  diagonal movement (`|dx| = |dy|`) counts as vertical.
+- **Distances** of the advance and the full swipe are rounded to whole
+  px (0.55 × 400 is 220.00000000000003, which made 220 px not arm).
+- **Flick** speed is measured over the last 100 ms before the release.
+  A pointer held still for longer is no flick.
+- **Swipe right on an open row** closes it on release whenever the net
+  movement is to the right, however short.
+- **A swipe can start on the buttons** of an open row and moves the
+  row, as in iOS Mail; only a tap on a button runs it. Without this, a
+  full swipe that started near the right edge of an open row did
+  nothing and selected the header.
+- **The click after a mouse swipe is swallowed**, so a swipe no longer
+  selects the header. Otherwise the selection change would close a row
+  right after it opened with the mouse. `HeaderList` swallows the click
+  that follows the end of the gesture (within 1 s, reset by the next
+  real press); the mouse events that browsers emulate after a tap do
+  not reset it (`sourceCapabilities.firesTouchEvents`, otherwise 1 s
+  after the last touch).
+- **Closing on scrolling** is any `scroll` event (capture on `window`)
+  while a row is open, plus a touch on the open row that locks
+  vertical.
+- **Pending archive.** The buttons get `aria-disabled` and ignore taps
+  instead of `disabled`: disabled buttons swallow the mouse events in
+  some browsers, which would bypass the closing logic.
+- **Colours** from the theme: advance `--green` (grey `--base2` before
+  it is armed), Delete `--red`, Archive `--base01` with `--base3` text.
+  The old code had hard-coded green and red.
+- **README anchor** is `swipe_actions`, like most anchors there.
+- **sample.org** got no new example header: the text points to the
+  existing headers, so that other specs that count headers are not
+  affected.
+- **e2e: "Archived"** is not asserted after tapping Archive in the
+  sample. The sample does not show the loading message, neither for
+  the swipe nor for the long-press on the refile icon (existing
+  behaviour); the spec checks that the header is gone.
+
 ## Follow-up: haptic feedback (PR #1168)
 
 After this branch is reviewed:
