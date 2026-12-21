@@ -2,6 +2,7 @@ import { test, expect } from '../../fixtures.js';
 import { swipe, openSwipeActions } from '../../helpers/gestures.js';
 import {
   ADVANCE_DISTANCE,
+  OPEN_OFFSET,
   OPEN_THRESHOLD,
   VELOCITY_WINDOW,
 } from '../../../src/lib/swipe_gesture.js';
@@ -117,6 +118,22 @@ test.describe('Swipe actions', () => {
 
       await expect(sample.header('Plan the summer holiday')).toHaveCount(0);
       await expect(sample.header('Return the library books')).toBeVisible();
+    });
+  });
+
+  test.describe('with reduced motion', () => {
+    test.beforeEach(({ page }) => page.emulateMedia({ reducedMotion: 'reduce' }));
+
+    test('a row opens, and a full swipe deletes', async ({ page, sample }) => {
+      const header = sample.header('Tap on any header to open it');
+      const id = await header.getAttribute('data-header-id');
+
+      await openSwipeActions(page, header);
+      await expect(deleteButton(header)).toBeVisible();
+      await expect(header).toHaveCSS('margin-left', `-${OPEN_OFFSET}px`);
+
+      await swipe(page, header, 'left', SLOW);
+      await expect(page.locator(`.header[data-header-id="${id}"]`)).toHaveCount(0);
     });
   });
 
