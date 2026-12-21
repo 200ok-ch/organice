@@ -20,7 +20,6 @@ import HeaderActionDrawer from './components/HeaderActionDrawer';
 
 import { headerWithId } from '../../../../lib/org_utils';
 import {
-  DIRECTION_LOCK_DISTANCE,
   SWIPE_ACTIONS,
   SWIPE_STATES,
   isSwiping,
@@ -164,29 +163,21 @@ class Header extends PureComponent {
 
   handlePointerStart(x, y, target, isTouch) {
     this.isPressOnSwipeActionButton = this.isOnSwipeActionButton(target);
-    // A press that cannot swipe, e.g. on a table, still closes an open row
-    this.press = {
-      x,
-      y,
-      isOpen: !!this.props.isSwipeOpen,
-      isArchivePending: this.state.isArchivePending,
-    };
     if (!this.isInActionDrawer(target) && !this.isPressOnSwipeActionButton) {
       this.props.onLongPressPointerStart(this.props.header.get('id'), x, y);
     }
     this.addGlobalDragHandlers();
 
     this.setGesture(
-      this.canSwipe(target)
-        ? startGesture({
-            x,
-            y,
-            time: Date.now(),
-            rowWidth: this.rowWidth(),
-            isOpen: !!this.props.isSwipeOpen,
-            isTouch,
-          })
-        : null
+      startGesture({
+        x,
+        y,
+        time: Date.now(),
+        rowWidth: this.rowWidth(),
+        isOpen: !!this.props.isSwipeOpen,
+        isTouch,
+        canSwipe: this.canSwipe(target),
+      })
     );
   }
 
@@ -207,6 +198,12 @@ class Header extends PureComponent {
       return;
     }
 
+    // A press that cannot swipe, e.g. on a table, does nothing once it moves
+    if (gesture.state === SWIPE_STATES.SCROLLING && !gesture.canSwipe) {
+      this.setGesture(null);
+      return;
+    }
+
     // Scrolling closes an open row
     if (gesture.state === SWIPE_STATES.SCROLLING && gesture.isOpen) {
       this.props.onSwipeClose(this.props.header.get('id'));
@@ -221,14 +218,16 @@ class Header extends PureComponent {
     this.props.onLongPressPointerEnd();
 
     const gesture = this.gesture;
-    const press = this.press;
-    this.press = null;
     this.setGesture(null);
     if (wasReordering) {
       return;
     }
+    // While Archive is pending, a press on the row does nothing at all
+    if (this.state.isArchivePending) {
+      this.props.onSwallowNextClick();
+      return;
+    }
     if (!gesture) {
-      this.handlePressWithoutGesture(press, x, y);
       return;
     }
 
@@ -269,26 +268,7 @@ class Header extends PureComponent {
     }
   }
 
-  // A press on the row that started no swipe. While Archive is pending,
-  // it does nothing at all. A tap on an open row (also on a table in it,
-  // or at the left screen edge) closes the row and does nothing else.
-  handlePressWithoutGesture(press, x, y) {
-    if (!press) {
-      return;
-    }
-    if (press.isArchivePending) {
-      this.props.onSwallowNextClick();
-      return;
-    }
-    const isTap = Math.max(Math.abs(x - press.x), Math.abs(y - press.y)) < DIRECTION_LOCK_DISTANCE;
-    if (press.isOpen && isTap && this.props.isSwipeOpen) {
-      this.props.onSwallowNextClick();
-      this.props.onSwipeClose(this.props.header.get('id'));
-    }
-  }
-
   handlePointerCancel() {
-    this.press = null;
     this.removeGlobalDragHandlers();
     this.props.onLongPressPointerEnd();
     this.setGesture(null);

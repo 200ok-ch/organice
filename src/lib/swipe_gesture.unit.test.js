@@ -92,17 +92,24 @@ describe('swipe_gesture', () => {
 
   describe('left edge', () => {
     test('a touch within 20 px of the left edge does not start a swipe', () => {
-      expect(start({ x: EDGE_GUARD_WIDTH - 1, isTouch: true })).toBeNull();
-      expect(start({ x: EDGE_GUARD_WIDTH, isTouch: true })).not.toBeNull();
+      expect(start({ x: EDGE_GUARD_WIDTH - 1, isTouch: true }).canSwipe).toBe(false);
+      expect(start({ x: EDGE_GUARD_WIDTH, isTouch: true }).canSwipe).toBe(true);
     });
 
     test('the mouse can start a swipe at the edge', () => {
-      expect(start({ x: 0 })).not.toBeNull();
+      expect(start({ x: 0 }).canSwipe).toBe(true);
+    });
+  });
+
+  describe('a press that cannot swipe', () => {
+    test('never moves the row', () => {
+      const gesture = moveBy(start({ canSwipe: false }), -200);
+      expect(gesture.state).toBe(SWIPE_STATES.SCROLLING);
+      expect(gesture.offset).toBe(0);
     });
 
-    test('nothing happens without a gesture', () => {
-      expect(moveGesture(null, { x: 0, y: 0, time: 0 })).toBeNull();
-      expect(releaseGesture(null, { x: 0, y: 0, time: 0 })).toBe(SWIPE_ACTIONS.NONE);
+    test('closes an open row with a tap', () => {
+      expect(release(start({ canSwipe: false, isOpen: true }))).toBe(SWIPE_ACTIONS.CLOSE);
     });
   });
 

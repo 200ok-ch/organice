@@ -10,7 +10,8 @@
 //   const moved = moveGesture(gesture, { x, y, time });
 //   const action = releaseGesture(moved, { x, y, time });
 //
-// `startGesture` returns null when the pointer may not start a swipe.
+// A press that cannot swipe (`canSwipe: false`, or a touch at the left
+// edge) is a gesture too, but never moves the row: it is a tap or scrolling.
 
 // Nothing happens until the pointer has moved this far, in px. Then the
 // gesture locks to horizontal (a swipe) or vertical (scrolling).
@@ -105,21 +106,24 @@ export const isSwiping = (gesture) =>
 // The offset of the row in px (positive: to the right) when it is at rest.
 export const restingOffset = (isOpen) => (isOpen ? -OPEN_OFFSET : 0);
 
-export const startGesture = ({ x, y, time, rowWidth, isOpen = false, isTouch = false }) => {
-  if (isTouch && x < EDGE_GUARD_WIDTH) {
-    return null;
-  }
-
-  return {
-    startX: x,
-    startY: y,
-    rowWidth,
-    isOpen,
-    state: SWIPE_STATES.PENDING,
-    offset: restingOffset(isOpen),
-    samples: [{ x, time }],
-  };
-};
+export const startGesture = ({
+  x,
+  y,
+  time,
+  rowWidth,
+  isOpen = false,
+  isTouch = false,
+  canSwipe = true,
+}) => ({
+  startX: x,
+  startY: y,
+  rowWidth,
+  isOpen,
+  canSwipe: canSwipe && !(isTouch && x < EDGE_GUARD_WIDTH),
+  state: SWIPE_STATES.PENDING,
+  offset: restingOffset(isOpen),
+  samples: [{ x, time }],
+});
 
 const offsetFor = (gesture, dx) => {
   const offset = restingOffset(gesture.isOpen) + dx;
@@ -143,7 +147,7 @@ const recentSamples = (samples, time) =>
   samples.filter((sample) => time - sample.time <= VELOCITY_WINDOW);
 
 export const moveGesture = (gesture, { x, y, time }) => {
-  if (!gesture || gesture.state === SWIPE_STATES.SCROLLING) {
+  if (gesture.state === SWIPE_STATES.SCROLLING) {
     return gesture;
   }
 
@@ -155,7 +159,7 @@ export const moveGesture = (gesture, { x, y, time }) => {
     if (Math.max(Math.abs(dx), Math.abs(dy)) < DIRECTION_LOCK_DISTANCE) {
       return { ...gesture, samples };
     }
-    if (Math.abs(dx) <= Math.abs(dy)) {
+    if (!gesture.canSwipe || Math.abs(dx) <= Math.abs(dy)) {
       return { ...gesture, samples, state: SWIPE_STATES.SCROLLING };
     }
   }
@@ -178,10 +182,6 @@ export const velocity = (gesture, time) => {
 };
 
 export const releaseGesture = (gesture, { x, y, time }) => {
-  if (!gesture) {
-    return SWIPE_ACTIONS.NONE;
-  }
-
   const released = moveGesture(gesture, { x, y, time });
   const closedOrNothing = released.isOpen ? SWIPE_ACTIONS.CLOSE : SWIPE_ACTIONS.NONE;
 
