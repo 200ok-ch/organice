@@ -542,14 +542,12 @@ describe('org actions', () => {
 
     // An in-memory sync back-end. `modifiedAt` is the time of the last
     // remote change of each file; like a real back-end, every write sets
-    // it to the current time. `holdUpdateOf` keeps the first push of a
-    // file pending until `release()` is called. `holdNextPushOf(path)`
-    // keeps the next push of `path` pending until the function it
-    // returns is called; with `arrived`, the file is written at once and
-    // only the answer is held.
+    // it to the current time. `holdNextPushOf(path)` keeps the next push
+    // of `path` pending until the function it returns is called; with
+    // `arrived`, the file is written at once and only the answer is held.
     const createBackend = (
       remote,
-      { modifiedAt = {}, failUpdateOf = null, holdUpdateOf = null } = {}
+      { modifiedAt = {}, failUpdateOf = null } = {}
     ) => {
       const missing = (filePath) => !(filePath in remote);
       const writeRemote = (filePath, contents) => {
@@ -562,7 +560,6 @@ describe('org actions', () => {
         changeElsewhere: writeRemote,
         // Contents of both remote files after every push
         snapshots: [],
-        release: () => {},
         holdNextPushOf: (filePath, { arrived = false } = {}) => {
           const held = { arrived, release: null };
           backend.heldPushes[filePath] = held;
@@ -599,16 +596,6 @@ describe('org actions', () => {
                 if (!held.arrived) {
                   write();
                 }
-                resolve();
-              };
-            });
-          }
-          // Only the first push is held
-          if (filePath === holdUpdateOf && !backend.held) {
-            backend.held = true;
-            return new Promise((resolve) => {
-              backend.release = () => {
-                write();
                 resolve();
               };
             });
@@ -988,10 +975,8 @@ describe('org actions', () => {
       });
 
       it('keeps the header on the server when the source is edited during the archive push', async () => {
-        const client = createBackend(
-          { [path]: '* A\n* B\n', [archivePath]: '* Old\n' },
-          { holdUpdateOf: archivePath }
-        );
+        const client = createBackend({ [path]: '* A\n* B\n', [archivePath]: '* Old\n' });
+        const finishArchivePush = client.holdNextPushOf(archivePath);
         const store = createStoreWith({
           client,
           withLiveSync: true,
@@ -1004,7 +989,7 @@ describe('org actions', () => {
         await runFor(5);
         // Live sync pushed the edit, with the header still in it
         expect(client.remote[path]).toEqual('* A\n* B2\n');
-        client.release();
+        finishArchivePush();
         await runFor(10);
 
         expect(await archiving).toBe(true);
@@ -1016,10 +1001,8 @@ describe('org actions', () => {
       });
 
       it('keeps the header on the server when a queued sync fires during the archive push', async () => {
-        const client = createBackend(
-          { [path]: '* A\n* B\n', [archivePath]: '* Old\n' },
-          { holdUpdateOf: archivePath }
-        );
+        const client = createBackend({ [path]: '* A\n* B\n', [archivePath]: '* Old\n' });
+        const finishArchivePush = client.holdNextPushOf(archivePath);
         const store = createStoreWith({
           client,
           withLiveSync: true,
@@ -1037,7 +1020,7 @@ describe('org actions', () => {
         await runFor(5);
         expect(pushedPaths(client)).toEqual([path, archivePath, path]);
         expect(client.remote[path]).toEqual('* A\n* B2\n');
-        client.release();
+        finishArchivePush();
         await runFor(10);
 
         expect(await archiving).toBe(true);
@@ -1047,10 +1030,8 @@ describe('org actions', () => {
       });
 
       it('pushes the archive file again when the header is edited during the archive push', async () => {
-        const client = createBackend(
-          { [path]: '* A\n* B\n', [archivePath]: '* Old\n' },
-          { holdUpdateOf: archivePath }
-        );
+        const client = createBackend({ [path]: '* A\n* B\n', [archivePath]: '* Old\n' });
+        const finishArchivePush = client.holdNextPushOf(archivePath);
         const store = createStoreWith({
           client,
           withLiveSync: true,
@@ -1060,7 +1041,7 @@ describe('org actions', () => {
         const archiving = store.dispatch(archiveHeader(path, headerId(store, 'A')));
         await archivePushStarted(client);
         store.dispatch(updateHeaderTitle(headerId(store, 'A'), 'A2'));
-        client.release();
+        finishArchivePush();
         await runFor(10);
 
         expect(await archiving).toBe(true);
@@ -1072,10 +1053,8 @@ describe('org actions', () => {
       });
 
       it('keeps the pushed archive file when the header is removed during the archive push', async () => {
-        const client = createBackend(
-          { [path]: '* A\n* B\n', [archivePath]: '* Old\n' },
-          { holdUpdateOf: archivePath }
-        );
+        const client = createBackend({ [path]: '* A\n* B\n', [archivePath]: '* Old\n' });
+        const finishArchivePush = client.holdNextPushOf(archivePath);
         const store = createStoreWith({
           client,
           withLiveSync: true,
@@ -1087,7 +1066,7 @@ describe('org actions', () => {
         const shownMessages = [];
         store.subscribe(() => shownMessages.push(loadingMessage(store)));
         store.dispatch(removeHeader(headerId(store, 'A')));
-        client.release();
+        finishArchivePush();
         await runFor(10);
 
         expect(await archiving).toBe(true);
@@ -1101,10 +1080,8 @@ describe('org actions', () => {
       });
 
       it('keeps the header and asks before syncing an archive file edited during the archive push', async () => {
-        const client = createBackend(
-          { [path]: '* A\n* B\n', [archivePath]: '* Old\n' },
-          { holdUpdateOf: archivePath }
-        );
+        const client = createBackend({ [path]: '* A\n* B\n', [archivePath]: '* Old\n' });
+        const finishArchivePush = client.holdNextPushOf(archivePath);
         const store = createStoreWith({
           client,
           withLiveSync: true,
@@ -1120,7 +1097,7 @@ describe('org actions', () => {
         store.dispatch({ type: 'SET_PATH', path });
         const shownMessages = [];
         store.subscribe(() => shownMessages.push(loadingMessage(store)));
-        client.release();
+        finishArchivePush();
         await runFor(10);
 
         expect(await archiving).toBe(true);
@@ -1198,10 +1175,8 @@ describe('org actions', () => {
       };
 
       it('records archiving as one step after the refreshed archive file', async () => {
-        const client = createBackend(
-          { [path]: '* A\n* B\n', [archivePath]: '* Old\n' },
-          { holdUpdateOf: archivePath }
-        );
+        const client = createBackend({ [path]: '* A\n* B\n', [archivePath]: '* Old\n' });
+        const finishArchivePush = client.holdNextPushOf(archivePath);
         const store = createStoreWith({
           client,
           withLiveSync: true,
@@ -1218,7 +1193,7 @@ describe('org actions', () => {
         expect(past(store)).toEqual([]);
         // The archive file that the pushed text is computed from
         const refreshedArchiveHeaders = headersIn(store.getState().org.present, archivePath);
-        client.release();
+        finishArchivePush();
         await runFor(10);
 
         expect(await archiving).toBe(true);
@@ -1293,10 +1268,8 @@ describe('org actions', () => {
       });
 
       it('restores both remote files on an undo right after archiving', async () => {
-        const client = createBackend(
-          { [path]: '* A\n* B\n', [archivePath]: '* Old\n' },
-          { holdUpdateOf: archivePath }
-        );
+        const client = createBackend({ [path]: '* A\n* B\n', [archivePath]: '* Old\n' });
+        const finishArchivePush = client.holdNextPushOf(archivePath);
         const store = createStoreWith({
           client,
           withLiveSync: true,
@@ -1306,7 +1279,7 @@ describe('org actions', () => {
         await archivePushStarted(client);
         let archived = false;
         archiving.then(() => (archived = true));
-        client.release();
+        finishArchivePush();
         // Without running timers: before live sync has pushed the source
         for (let i = 0; i < 10 && !archived; i++) {
           await flushPromises();
@@ -1445,10 +1418,8 @@ describe('org actions', () => {
       });
 
       it('archives into the pushed archive file when an edit is undone during the push', async () => {
-        const client = createBackend(
-          { [path]: '* A\n* B\n', [archivePath]: '* Old\n' },
-          { holdUpdateOf: archivePath }
-        );
+        const client = createBackend({ [path]: '* A\n* B\n', [archivePath]: '* Old\n' });
+        const finishArchivePush = client.holdNextPushOf(archivePath);
         const store = createStoreWith({
           client,
           withLiveSync: true,
@@ -1464,7 +1435,7 @@ describe('org actions', () => {
         await runFor(5);
         const shownMessages = [];
         store.subscribe(() => shownMessages.push(loadingMessage(store)));
-        client.release();
+        finishArchivePush();
         await runFor(10);
 
         expect(await archiving).toBe(true);
