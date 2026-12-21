@@ -90,10 +90,7 @@ export default class HeaderActionDrawer extends PureComponent {
           const touch = e.touches[0];
           this.touchStart = touch && { x: touch.clientX, y: touch.clientY };
           // After a long-press, cancel the end of the touch, so that the
-          // browser emulates no mouse events and no click for it. This
-          // listener is on the touched element itself: the touchend would
-          // still reach it if the long-press removed it from the page, but
-          // no longer the listeners of React.
+          // browser emulates no mouse events and no click for it.
           e.target.addEventListener(
             'touchend',
             (event) => {
