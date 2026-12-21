@@ -1,11 +1,11 @@
 import { combineReducers } from 'redux';
-import undoable, { includeAction, ActionCreators, ActionTypes } from 'redux-undo';
+import undoable, { includeAction } from 'redux-undo';
 
 import baseReducer from './base';
 import syncBackendReducer from './sync_backend';
 import orgReducer from './org';
 import captureReducer from './capture';
-import { setDirty, sync } from '../actions/org';
+import { keepSyncState, resetHistoryOn } from './history';
 
 const UNDOABLE_ACTIONS = [
   'ADD_HEADER',
@@ -49,41 +49,19 @@ const UNDOABLE_ACTIONS = [
   'MOVE_LIST_SUBTREE_RIGHT',
 ];
 
-// INFO: An `undo` in organice is always related to changing the Org
-// file structure. Hence, it is necessary to trigger a `sync` action.
-// This needs a little extra work, because this `sync` would result in
-// a conflict: The state is now in the `past` the Org file has been
-// synchronized in the `future`. Hence the `lastModifiedAt` timestamp
-// will be in the future and organice won't see a reason to push. Even
-// if we wanted to push, organice would show the 'conflict' modal,
-// because the remote file is newer. For this reason, when doing an
-// 'undo', organice will suppress this modal and 'force' a push. We
-// don't want the user to need to understand that an 'undo' means
-// moving to the past and the conflict has been created by herself in
-// the future (which in real life might have been seconds ago).
-
-// Implementation: Override the redux-undo `undo` and `redo` action creators. Additionally to the redux `undo`, they will force a sync, always.
-ActionCreators.undo = function () {
-  return (dispatch) => {
-    dispatch({ type: ActionTypes.UNDO });
-    dispatch(setDirty(true));
-    dispatch(sync({ forceAction: 'push' }));
-  };
-};
-
-ActionCreators.redo = function () {
-  return (dispatch) => {
-    dispatch({ type: ActionTypes.REDO });
-    dispatch(setDirty(true));
-    dispatch(sync({ forceAction: 'push' }));
-  };
-};
+// Loading or creating a file starts the undo history again. Otherwise,
+// undo after a pull would bring back the content from before it.
+const HISTORY_RESETTING_ACTIONS = ['PARSE_FILE', 'ADD_NEW_FILE'];
 
 export default combineReducers({
   base: baseReducer,
   syncBackend: syncBackendReducer,
-  org: undoable(orgReducer, {
-    filter: includeAction(UNDOABLE_ACTIONS),
-  }),
+  org: keepSyncState(
+    resetHistoryOn(HISTORY_RESETTING_ACTIONS)(
+      undoable(orgReducer, {
+        filter: includeAction(UNDOABLE_ACTIONS),
+      })
+    )
+  ),
   capture: captureReducer,
 });

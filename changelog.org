@@ -7,6 +7,16 @@ All user visible changes to organice will be documented in this file.
 
 When there are updates to the changelog, you will be notified and see a 'gift' icon appear on the top right corner.
 
+* [2026-12-21 Mon]
+** Changed
+*** Undo and redo sync every file they change, like any other edit
+    - If a file was changed elsewhere, organice asks instead of overwriting it.
+    - The undo history starts again when any file is loaded, pulled or created.
+    - PR: https://github.com/200ok-ch/organice/pull/1165
+** Fixed
+*** Edits during a sync no longer overwrite changes made elsewhere
+    - PR: https://github.com/200ok-ch/organice/pull/1165
+
 * [2026-12-14 Mon]
 ** Added
 *** Open links to emails in Apple Mail
