@@ -69,31 +69,26 @@ tutorial cannot show: setup, sync back-ends, limits, and what happens
 when something fails. A feature that is only in `README.org` counts as
 undocumented.
 
-Every feature that users can see has a plan in `plans/` with a part
-"Documentation": the section in `sample.org` (its header, where it
-goes, its example content), the section in `README.org`, and the
-changelog entry. Commit the plan before the code.
+Every feature that users can see, also a variation of an existing one,
+has a plan in `plans/` with a part "Documentation": the section in
+`sample.org` (its header, where it goes, its example content), the
+section in `README.org`, and the changelog entry. Commit the plan before
+the code.
 
 The pull request of the feature documents it in these places:
 
 1. `sample.org`:
-   - A feature of its own gets its own header next to related features,
-     with example content made for it and a sentence that tells the
-     user what to do.
-   - When the sample cannot show the feature (it needs signing in, a
-     sync back-end or the iOS app), its section says in a few sentences
-     what it does and where to find it, with an example header where
-     one helps. Its e2e test goes to `e2e/tests/authenticated/` when
-     the WebDAV mock can show it.
-   - A variation of an existing feature extends that feature's section,
-     with an example of its own under it (a new subheader, or a line in
-     the existing example made for it).
-   - In every case, the examples are there to be used up: trying the
-     feature must not change a header that the rest of the tutorial or
-     another test relies on.
-   - An entry in a list of icons or shortcuts names the action in a few
-     words and points to the section. It is never the documentation
-     itself.
+   - A new feature gets its own header next to related features. A
+     variation of a feature extends the section of that feature.
+   - Both get example content of their own and a sentence that tells
+     the user what to do with it. Users change or delete the examples,
+     so nothing else in the tutorial or the tests may depend on them.
+   - If the sample cannot show the feature (it needs signing in, a sync
+     back-end or the iOS app), say in a few sentences what it does and
+     where to find it, with an example header where one helps. Test it
+     in `e2e/tests/authenticated/` if the WebDAV mock can show it.
+   - Lists of icons and shortcuts only name the action and point to the
+     section.
    - Don't hard-wrap the text; organice doesn't reflow it.
 2. An e2e test in `e2e/tests/` that does what the section tells the
    user to do, on its example content, and checks what the section
