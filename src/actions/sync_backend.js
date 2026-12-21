@@ -345,7 +345,9 @@ const pushFile = (path) => (dispatch, getState) => {
 // Brings the archive file `archivePath` of `sourcePath` up to date with
 // the sync back-end without opening it, so that archiving never works on
 // an outdated copy: unsynced changes are pushed first, else the remote
-// file is loaded. The file is created on the back-end only when the
+// file is loaded. They are not left to the push of the archived header: a
+// sync that the user starts meanwhile would push the file without the
+// header, and could overwrite it. The file is created on the back-end only when the
 // back-end says that it does not exist (it rejects without an error),
 // so an existing archive file is never overwritten. Rejects with a
 // message for the user otherwise.
@@ -393,18 +395,12 @@ const refreshArchiveFile = (sourcePath, archivePath) => (dispatch, getState) => 
 // pushed by the next sync, so store and server never differ unnoticed.
 //
 // `archiveFileBefore` is the archive file in the store that the pushed
-// contents were computed from. Other syncs of the archive file wait for
-// the archive action, but the store can still have other contents of it
-// by now: it was edited, a sync the user started pulled it, or undo went
-// back to a version from before its unsynced changes were pushed.
-// Moving the header into it would not give what was pushed: the header
-// stays in the source file. The server has a version that the store
-// doesn't, so `lastSyncAt` is set to before the push (with the same 5
-// seconds of tolerance for the clocks as `doSync`): the next sync of the
-// archive file sees the pushed version as a change on the server and
-// pulls it, or asks the user when the archive file has unsynced changes,
-// instead of overwriting it. Only the contents count: undo of another
-// edit restores the same contents with the current sync bookkeeping.
+// contents were computed from. If it changed during the push (edited,
+// pulled or undone), the header stays in the source file. `lastSyncAt`
+// then goes back to before the push (minus the 5 seconds of tolerance of
+// `doSync`), so that the next sync sees the pushed version as a change on
+// the server instead of overwriting it. Contents are compared, not the
+// file object: undo of another edit creates a new object.
 const applyArchive = (action, pushedContents, archiveFileBefore, pushStartedAt) => (
   dispatch,
   getState
