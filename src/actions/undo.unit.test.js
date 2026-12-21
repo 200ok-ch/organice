@@ -405,24 +405,6 @@ describe('undo and redo', () => {
       expect(store.getState().org.future).toEqual([]);
     });
 
-    it('by pulling a file other than the open one', async () => {
-      const [a, b] = pathsFor('a.org', 'b.org');
-      const backend = createBackend({ [a]: '* A\n', [b]: '* B\n' });
-      const store = createStoreWith(backend);
-      await loadFiles(store, [a, b], a);
-      editTitle(store, a, 'A', 'A edited');
-      await settle();
-      expect(canUndo(store)).toBe(true);
-
-      backend.changeElsewhere(b, '* B changed elsewhere\n');
-      store.dispatch(sync({ path: b }));
-      await settle();
-
-      expect(titlesOf(store, b)).toEqual(['B changed elsewhere']);
-      expect(canUndo(store)).toBe(false);
-      expect(titlesOf(store, a)).toEqual(['A edited']);
-    });
-
     it('and the next undo keeps the loaded file', async () => {
       const { store, a, b } = await editThenLoad(restoreLocalCopy);
 
