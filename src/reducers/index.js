@@ -49,9 +49,8 @@ const UNDOABLE_ACTIONS = [
   'MOVE_LIST_SUBTREE_RIGHT',
 ];
 
-// Loading or creating a file starts the undo history again, so that
-// the history only spans states with the same files in the same
-// versions.
+// Loading or creating a file starts the undo history again. Otherwise,
+// undo after a pull would bring back the content from before it.
 const HISTORY_RESETTING_ACTIONS = ['PARSE_FILE', 'ADD_NEW_FILE'];
 
 export default combineReducers({

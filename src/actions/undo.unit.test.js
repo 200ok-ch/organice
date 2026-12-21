@@ -373,7 +373,7 @@ describe('undo and redo', () => {
   });
 
   describe('starts the history again when a file is loaded', () => {
-    // Edits /a.org, then loads /b.org with `load`.
+    // Edits one file, then loads another one with `load`.
     const editThenLoad = async (load) => {
       const [a, b] = pathsFor('a.org', 'b.org');
       const backend = createBackend({ [a]: '* A\n', [b]: '* B\n' });

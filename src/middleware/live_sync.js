@@ -31,7 +31,8 @@ export default (store) => (next) => (action) => {
     ? filesWithChangedContent(stateBefore, stateAfter)
     : determineAffectedFiles(stateBefore, action);
 
-  // Save and sync after the dispatch that is running now has returned.
+  // Wait until the caller is done: it may dispatch more edits, and the
+  // first save and sync run without a delay.
   setTimeout(() => {
     const onFailure = (path) => warnAboutFailedLocalSave(store, path);
     editedFiles.forEach((path) => saveEditedFileDebounced(store.getState, path, onFailure));
