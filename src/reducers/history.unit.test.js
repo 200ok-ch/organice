@@ -2,7 +2,7 @@ import { Map } from 'immutable';
 import undoable, { ActionCreators, includeAction, newHistory } from 'redux-undo';
 
 import orgReducer from './org';
-import { filesWithChangedContent, keepSyncBookkeeping, resetHistoryOn } from './history';
+import { filesWithChangedContent, keepSyncState, resetHistoryOn } from './history';
 import { parseOrg } from '../lib/parse_org';
 import { updateHeaderTitle } from '../actions/org';
 
@@ -22,8 +22,8 @@ const firstHeaderId = (history, path = '/a.org') =>
 const titleOf = (history, path) =>
   history.present.getIn(['files', path, 'headers', 0, 'titleLine', 'rawTitle']);
 
-describe('keepSyncBookkeeping', () => {
-  const reducer = keepSyncBookkeeping(undoableOrg());
+describe('keepSyncState', () => {
+  const reducer = keepSyncState(undoableOrg());
 
   // Edits /a.org, then syncs both files: the server now has the edit.
   const editedAndSynced = () => {
@@ -41,7 +41,7 @@ describe('keepSyncBookkeeping', () => {
     };
   };
 
-  it('keeps the sync bookkeeping of every file on undo and redo', () => {
+  it('keeps the sync state of every file on undo and redo', () => {
     let history = reducer(editedAndSynced(), ActionCreators.undo());
 
     expect(titleOf(history, '/a.org')).toEqual('A');
@@ -95,7 +95,7 @@ describe('keepSyncBookkeeping', () => {
     const nextHistory = editedAndSynced();
     const inner = () => nextHistory;
 
-    expect(keepSyncBookkeeping(inner)(newHistory([], Map(), []), { type: 'SET_DIRTY' })).toBe(
+    expect(keepSyncState(inner)(newHistory([], Map(), []), { type: 'SET_DIRTY' })).toBe(
       nextHistory
     );
   });

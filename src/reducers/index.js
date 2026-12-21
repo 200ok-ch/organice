@@ -5,7 +5,7 @@ import baseReducer from './base';
 import syncBackendReducer from './sync_backend';
 import orgReducer from './org';
 import captureReducer from './capture';
-import { keepSyncBookkeeping, resetHistoryOn } from './history';
+import { keepSyncState, resetHistoryOn } from './history';
 
 const UNDOABLE_ACTIONS = [
   'ADD_HEADER',
@@ -57,7 +57,7 @@ const HISTORY_RESETTING_ACTIONS = ['PARSE_FILE', 'ADD_NEW_FILE'];
 export default combineReducers({
   base: baseReducer,
   syncBackend: syncBackendReducer,
-  org: keepSyncBookkeeping(
+  org: keepSyncState(
     resetHistoryOn(HISTORY_RESETTING_ACTIONS)(
       undoable(orgReducer, {
         filter: includeAction(UNDOABLE_ACTIONS),
