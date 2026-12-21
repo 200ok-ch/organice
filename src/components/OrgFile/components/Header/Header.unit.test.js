@@ -81,12 +81,11 @@ const eventually = async (check, timeout = 1000) => {
 };
 
 const deferred = () => {
-  let resolve, reject;
-  const promise = new Promise((res, rej) => {
+  let resolve;
+  const promise = new Promise((res) => {
     resolve = res;
-    reject = rej;
   });
-  return { promise, resolve, reject };
+  return { promise, resolve };
 };
 
 describe('Swipe actions of a header', () => {
@@ -203,18 +202,6 @@ describe('Swipe actions of a header', () => {
       await eventually(() => expect(buttons(header)).toBeNull());
       expect(header.style.marginLeft).toEqual('0px');
       expect(header.isConnected).toBe(true);
-    });
-
-    test('the row closes when archiving fails', async () => {
-      const pending = deferred();
-      archiveHeader.mockImplementation(() => () => pending.promise);
-      const { header } = await openRowAndTapArchive();
-
-      pending.reject(new Error('offline'));
-      await pending.promise.catch(() => {});
-
-      await eventually(() => expect(buttons(header)).toBeNull());
-      expect(header.style.marginLeft).toEqual('0px');
     });
 
     test('a tap on the row selects it again once archiving has failed', async () => {

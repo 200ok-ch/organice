@@ -334,7 +334,8 @@ class Header extends PureComponent {
       return;
     }
     const headerId = this.props.header.get('id');
-    const finish = (isArchived) => {
+    this.setState({ isArchivePending: true });
+    this.props.syncBackend.archiveHeader(this.props.path, headerId).then((isArchived) => {
       if (this.isUnmounted) {
         return;
       }
@@ -342,13 +343,7 @@ class Header extends PureComponent {
       if (!isArchived) {
         this.props.onSwipeClose(headerId);
       }
-    };
-
-    this.setState({ isArchivePending: true });
-    Promise.resolve(this.props.syncBackend.archiveHeader(this.props.path, headerId)).then(
-      finish,
-      () => finish(false)
-    );
+    });
   }
 
   handleHeaderClick(event) {
