@@ -40,10 +40,7 @@ const restingBox = async (locator) => {
       async () => {
         const current = await locator.boundingBox();
         const isResting =
-          !!previous &&
-          !!current &&
-          current.y === previous.y &&
-          current.height === previous.height;
+          !!previous && !!current && current.y === previous.y && current.height === previous.height;
         previous = current;
         return isResting;
       },
