@@ -99,11 +99,11 @@ plain action creator `archiveSubtree`):
    change since its last sync. This push stays separate from the one in
    step 4: if the file still had unsynced changes then, a sync started
    with the sync button would push it without the header, and could
-   overwrite the archived header (unit test). A file that the back-end reports as
-   missing is created (all four clients have `createFile`); "not found"
-   is told apart from other errors on each back-end, and any other error
-   stops the archiving. An existing archive file is never replaced by a
-   new one.
+   overwrite the archived header (unit test). A file that the back-end
+   reports as missing is created (all four clients have `createFile`);
+   "not found" is told apart from other errors on each back-end, and any
+   other error stops the archiving. An existing archive file is never
+   replaced by a new one.
 4. Compute the archive file after the move without changing the store
    (the org reducer on the current state) and push that text, only if
    the remote archive file did not change since its last sync.
