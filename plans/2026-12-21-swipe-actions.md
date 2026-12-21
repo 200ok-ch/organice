@@ -216,6 +216,23 @@ and label: **Archive** (inner, neutral colour of the theme) and
 - **Closing on scrolling** is any `scroll` event (capture on `window`)
   while a row is open, plus a touch on the open row that locks
   vertical.
+- **Closing on scrolling, narrowed (CI).** Firefox failed and flaked on
+  taps on an open row (#1168 "tapping Archive does not tick", #1169
+  "closes on a tap on the row"): Playwright's `click()` scrolls its
+  target into view first, Firefox sends a `scroll` event for it even
+  when little or nothing moves, and the row closed before the click, so
+  the click went to the closed row. Now a `scroll` event closes the row
+  only when the row's viewport top (`getBoundingClientRect().top`,
+  remembered when it opens) has moved by more than
+  `SCROLL_CLOSE_DISTANCE` (10 px, `src/lib/swipe_gesture.js`). Scroll
+  events of elements that do not move the row, sideways scrolling and
+  sub-pixel jitter leave it open. The remembered top is cleared
+  whenever the row closes; a row without element closes. The vertical
+  lock of a touch on the open row still closes it at once. The e2e
+  specs tap an open row, its buttons and other headers with `tap`
+  (dispatched events, no scrolling) instead of `click()`, and `swipe`
+  scrolls a header into view only when it is not in the viewport from
+  top to bottom (an open row sticks out on the left).
 - **Pending archive.** The buttons get `aria-disabled` and ignore taps
   instead of `disabled`: disabled buttons swallow the mouse events in
   some browsers, which would bypass the closing logic.
