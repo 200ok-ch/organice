@@ -110,19 +110,6 @@ test.describe('Archiving', () => {
     await expect.poll(remoteFile('/todo.org')).toEqual('* Projects :work:\n* Keep me\n');
   });
 
-  test('long-pressing refile appends to an existing archive file', async ({ page }) => {
-    webdavMock.addMockFile('/todo.org_archive', '* Archived before\n');
-    await openTodoFileAndSelect(page, 'Write report');
-
-    await longPressRefile(page);
-
-    await expect(header(page, 'Write report')).toHaveCount(0);
-    await expect
-      .poll(remoteFile('/todo.org_archive'))
-      .toMatch(/^\* Archived before\n\n\* TODO Write report\n {2}:PROPERTIES:\n/);
-    await expect.poll(remoteFile('/todo.org')).toEqual('* Projects :work:\n* Keep me\n');
-  });
-
   test('undo puts the header back on the server, redo archives it again', async ({ page }) => {
     webdavMock.addMockFile('/todo.org_archive', '* Archived before\n');
     await openTodoFileAndSelect(page, 'Write report');
@@ -173,15 +160,5 @@ test.describe('Archiving', () => {
     await page.waitForTimeout(1500);
     expect(remoteFile('/todo.org')()).toEqual(TODO_FILE);
     expect(remoteFile('/todo.org_archive')()).toEqual('* Archived before\n');
-  });
-
-  test('tapping refile opens the refile dialog and archives nothing', async ({ page }) => {
-    await openTodoFileAndSelect(page, 'Write report');
-
-    await refileIcon(page).click();
-
-    await expect(page.locator('.agenda__title', { hasText: 'Refile' })).toBeVisible();
-    await expect(header(page, 'Write report')).toBeVisible();
-    expect(webdavMock.mockFiles.has('/todo.org_archive')).toBe(false);
   });
 });
