@@ -419,8 +419,8 @@ the finger or the mouse.
 - Swipe left a little (72 px or more, or a quick flick) to open the
   header: it stays moved to the left and shows the buttons *Archive*
   and *Delete*. Tap *Archive* to archive the header (see [[#archiving][Archiving]]),
-  *Delete* to delete it. While archiving runs, the buttons show a
-  spinner and ignore taps.
+  *Delete* to delete it. While archiving runs, *Archive* shows a
+  spinner, and taps on the header and its buttons do nothing.
 - Swipe left all the way (55 % of the width of the header, at least
   200 px and at most 280 px) and *Delete* covers the whole gap: let go
   to delete the header. Move back before letting go to cancel.
