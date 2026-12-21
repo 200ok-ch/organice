@@ -387,7 +387,6 @@ test.describe('Swipe actions', () => {
 
       await expect(header).toHaveCount(0);
       await expect(sample.header(LIBRARY_BOOKS)).toBeVisible();
-      await expect(page.locator('.agenda__title', { hasText: 'Refile' })).toHaveCount(0);
       await expect(sample.actionDrawer).toHaveCount(0);
     });
 

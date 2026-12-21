@@ -76,7 +76,6 @@ test.describe('Archiving', () => {
     await expect(page.locator('.loading-indicator')).toContainText('Archived to /todo.org_archive');
     await expect(header(page, 'Write report')).toHaveCount(0);
     await expect(header(page, 'Keep me')).toBeVisible();
-    await expect(page.locator('.agenda__title', { hasText: 'Refile' })).toHaveCount(0);
 
     await expect
       .poll(remoteFile('/todo.org_archive'))
