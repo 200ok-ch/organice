@@ -2,6 +2,7 @@
 
 import { Map, List, fromJS } from 'immutable';
 import _ from 'lodash';
+import pathParse from 'path-parse';
 
 import headline_filter_parser from '../lib/headline_filter_parser';
 import { isMatch, computeCompletionsForDatalist, timeFilter } from '../lib/headline_filter';
@@ -671,12 +672,13 @@ const refileSubtree = (state, action) => {
 // for `#+CATEGORY:`.
 const lastFileKeywordValue = (file, keyword) => {
   const regexp = new RegExp(`^#\\+${keyword}:(.*)$`, 'i');
-  const line = (file.get('fileConfigLines') || List()).findLast((line) => regexp.test(line));
+  const line = file.get('fileConfigLines').findLast((line) => regexp.test(line));
   return line ? line.match(regexp)[1].trim() : null;
 };
 
 const fileTags = (file) =>
-  (file.get('fileConfigLines') || List())
+  file
+    .get('fileConfigLines')
     .filter((line) => /^#\+FILETAGS:/i.test(line))
     .flatMap((line) => line.replace(/^#\+FILETAGS:/i, '').split(/[\s:]+/))
     .filter((tag) => tag !== '');
@@ -704,9 +706,7 @@ const archiveCategory = (file, headerIndex, path) => {
   if (keywordValue) {
     return keywordValue;
   }
-  const fileName = path.substring(path.lastIndexOf('/') + 1);
-  const extensionIndex = fileName.lastIndexOf('.');
-  return extensionIndex > 0 ? fileName.substring(0, extensionIndex) : fileName;
+  return pathParse(path).name;
 };
 
 // The context that archiving loses, as the properties Emacs
@@ -784,7 +784,7 @@ const changeNestingLevelAndAlignTags = (header, levelShift) => {
 const appendBlankLine = (file) => {
   const headers = file.get('headers');
   if (headers.isEmpty()) {
-    const lines = file.get('linesBeforeHeadings') || List();
+    const lines = file.get('linesBeforeHeadings');
     // Like Emacs, an empty archive file gets the mode line.
     const linesWithModeLine = lines.isEmpty() ? List([ARCHIVE_FILE_MODE_LINE, '']) : lines;
     return file.set('linesBeforeHeadings', linesWithModeLine.push(''));
@@ -825,7 +825,6 @@ const archiveSubtree = (state, action) => {
     return state;
   }
   const subtreeSize = 1 + numSubheadersOfHeaderWithId(sourceHeaders, sourceHeaderId);
-  const parentHeaderId = parentIdOfHeaderWithId(sourceHeaders, sourceHeaderId);
   const levelShift = 1 - sourceHeaders.getIn([headerIndex, 'nestingLevel']);
   const properties = archiveContextProperties(sourceFile, headerIndex, sourcePath, archiveTime);
 
@@ -837,10 +836,7 @@ const archiveSubtree = (state, action) => {
     );
   const archivedHeaderIds = archivedHeaders.map((header) => header.get('id')).toSet();
 
-  sourceFile = sourceFile.set('headers', sourceHeaders.splice(headerIndex, subtreeSize));
-  if (parentHeaderId) {
-    sourceFile = updateCookiesOfHeaderWithId(sourceFile, parentHeaderId);
-  }
+  sourceFile = removeHeader(sourceFile, { headerId: sourceHeaderId });
   ['selectedHeaderId', 'narrowedHeaderId'].forEach((key) => {
     if (archivedHeaderIds.has(sourceFile.get(key))) {
       sourceFile = sourceFile.set(key, null);
