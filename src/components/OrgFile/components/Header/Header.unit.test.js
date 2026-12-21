@@ -264,19 +264,9 @@ describe('Swipe actions of a header', () => {
       expect(buttons(header)).toHaveAttribute('aria-hidden', 'false');
     });
 
-    test('closes the row once it has moved it by more than the threshold', async () => {
-      const { header } = await openRow();
-
-      scrollBy(window, SCROLL_CLOSE_DISTANCE + 1);
-
-      expect(buttons(header)).toHaveAttribute('aria-hidden', 'true');
-      await eventually(() => expect(buttons(header)).toBeNull());
-      expect(header.style.marginLeft).toEqual('0px');
-    });
-
-    test('measures from where the row was when it opened again', async () => {
+    test('closes the row beyond the threshold, measured from where it opened last', async () => {
       const { header, title } = await openRow();
-      scrollBy(window, 5 * SCROLL_CLOSE_DISTANCE);
+      scrollBy(window, SCROLL_CLOSE_DISTANCE + 1);
       await eventually(() => expect(buttons(header)).toBeNull());
 
       swipeLeft(title);

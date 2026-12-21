@@ -168,7 +168,7 @@ export const moveGesture = (gesture, { x, y, time }) => {
 
 // Velocity of the pointer over the last VELOCITY_WINDOW ms, in px/ms
 // (negative: to the left).
-export const velocity = (gesture, time) => {
+const velocity = (gesture, time) => {
   const samples = recentSamples(gesture.samples, time);
   if (samples.length < 2) {
     return 0;
