@@ -10,10 +10,8 @@ const LONG_PRESS_MOVE_TOLERANCE = 10;
 // within this time after a touch are taken as such, in ms.
 const EMULATED_MOUSE_EVENT_WINDOW = 1000;
 
-const FEEDBACK_CLASSES = [
-  'header-action-drawer__long-press-feedback',
-  'header-action-drawer__long-press-success',
-];
+const FEEDBACK_CLASS = 'header-action-drawer__long-press-feedback';
+const SUCCESS_CLASS = 'header-action-drawer__long-press-success';
 
 export default class HeaderActionDrawer extends PureComponent {
   constructor(props) {
@@ -37,7 +35,7 @@ export default class HeaderActionDrawer extends PureComponent {
     this.isLongPressing = false;
     this.longPressElement = element;
     // Visual feedback right away
-    element.classList.add(FEEDBACK_CLASSES[0]);
+    element.classList.add(FEEDBACK_CLASS);
 
     // Scrolling the page (or any container in it) is not a long-press
     const onScroll = () => this.cancelLongPress();
@@ -50,7 +48,7 @@ export default class HeaderActionDrawer extends PureComponent {
       this.stopWatchingScroll = null;
       this.isLongPressing = true;
       onLongPress(event);
-      element.classList.add(FEEDBACK_CLASSES[1]);
+      element.classList.add(SUCCESS_CLASS);
     }, LONG_PRESS_DELAY);
   }
 
@@ -64,7 +62,7 @@ export default class HeaderActionDrawer extends PureComponent {
       this.stopWatchingScroll = null;
     }
     if (this.longPressElement) {
-      this.longPressElement.classList.remove(...FEEDBACK_CLASSES);
+      this.longPressElement.classList.remove(FEEDBACK_CLASS, SUCCESS_CLASS);
       this.longPressElement = null;
     }
   }
