@@ -255,9 +255,7 @@ describe('Swipe actions of a header', () => {
     const openRow = async () => {
       const rendered = renderFile();
       swipeLeft(rendered.title);
-      await eventually(() =>
-        expect(rendered.header.style.marginLeft).toEqual(`-${OPEN_OFFSET}px`)
-      );
+      await eventually(() => expect(rendered.header.style.marginLeft).toEqual(`-${OPEN_OFFSET}px`));
       return rendered;
     };
 
