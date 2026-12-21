@@ -34,6 +34,10 @@ const SLOW = { hold: VELOCITY_WINDOW + 100 };
 const HOLIDAY = 'Plan the summer holiday';
 const LIBRARY_BOOKS = 'Return the library books';
 
+// The examples in sample.org, "Adding and removing headers"
+const DELETE_WITH_BUTTON = 'Delete me with the button';
+const DELETE_WITH_FULL_SWIPE = 'Delete me with a full swipe';
+
 const archiveButton = (header) => header.getByRole('button', { name: 'Archive' });
 const deleteButton = (header) => header.getByRole('button', { name: 'Delete' });
 
@@ -98,24 +102,26 @@ test.describe('Swipe actions', () => {
     });
 
     test('tapping Delete deletes the header', async ({ page, sample }) => {
-      const header = sample.header('Tap on any header to open it');
-      const id = await header.getAttribute('data-header-id');
+      await sample.expand('Actions', 'Adding and removing headers');
+      const header = sample.header(DELETE_WITH_BUTTON);
       await openSwipeActions(page, header);
       await expect(deleteButton(header)).toBeVisible();
 
       await tap(deleteButton(header));
 
-      await expect(page.locator(`.header[data-header-id="${id}"]`)).toHaveCount(0);
-      await expect(sample.header('This is a subheader too!')).toHaveCount(0);
+      await expect(header).toHaveCount(0);
+      await expect(sample.header(DELETE_WITH_FULL_SWIPE)).toBeVisible();
+      await expect(sample.actionDrawer).toHaveCount(0);
     });
 
     test('a full swipe deletes the header', async ({ page, sample }) => {
-      const header = sample.header('Tap on any header to open it');
-      const id = await header.getAttribute('data-header-id');
+      await sample.expand('Actions', 'Adding and removing headers');
+      const header = sample.header(DELETE_WITH_FULL_SWIPE);
 
-      await swipe(page, header, 'left', SLOW);
+      await swipe(page, header, 'left');
 
-      await expect(page.locator(`.header[data-header-id="${id}"]`)).toHaveCount(0);
+      await expect(header).toHaveCount(0);
+      await expect(sample.header(DELETE_WITH_BUTTON)).toBeVisible();
     });
 
     test('a full swipe on an open row deletes the header', async ({ page, sample }) => {
