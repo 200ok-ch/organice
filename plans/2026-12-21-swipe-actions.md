@@ -259,6 +259,14 @@ and label: **Archive** (inner, neutral colour of the theme) and
   sample. The sample does not show the loading message, neither for
   the swipe nor for the long-press on the refile icon (existing
   behaviour); the spec checks that the header is gone.
+- **Archiving only through the swipe** (owner, 2026-12-21). The
+  long-press on the refile icon that #1164 added is removed; the icon
+  only opens the refile dialog. The first point of "Unchanged" and the
+  "second way" under "Documentation" no longer hold. The long-press code
+  of the action drawer stays for the plus icon (duplicate), with the
+  fixes of #1164. The tests that archived through the long-press now
+  swipe left and tap Archive; those of the long-press itself use the
+  plus icon. The changelog entry of #1164 names the swipe.
 
 ## Follow-up: haptic feedback (PR #1168)
 
