@@ -85,10 +85,10 @@ class HeaderList extends PureComponent {
     window.addEventListener('scroll', this.handleGlobalScroll, true);
   }
 
-  componentDidUpdate(prevProps, prevState) {
-    // However the row closed (also when a reorder starts), forget its top
-    if (prevState.openSwipeHeaderId !== null && this.state.openSwipeHeaderId === null) {
-      this.openRowTop = null;
+  componentDidUpdate(prevProps) {
+    // The open row is gone, e.g. archived, or in a header that was closed
+    if (!this.headerRefs[this.state.openSwipeHeaderId]) {
+      this.closeSwipeActions();
     }
 
     if (prevProps.selectedHeaderId !== this.props.selectedHeaderId) {
@@ -107,7 +107,6 @@ class HeaderList extends PureComponent {
   }
 
   componentWillUnmount() {
-    this.isUnmounting = true;
     window.removeEventListener('mousedown', this.handleGlobalPointerDown, true);
     window.removeEventListener('touchstart', this.handleGlobalPointerDown, true);
     window.removeEventListener('mouseup', this.handleGlobalPointerUp, true);
@@ -154,15 +153,13 @@ class HeaderList extends PureComponent {
     this.setState({ openSwipeHeaderId: headerId });
   }
 
-  // The viewport top of the row of a header, or null without its element
+  // The viewport top of the row of a header
   rowTop(headerId) {
-    const row = this.headerRefs[headerId];
-    return row ? row.getBoundingClientRect().top : null;
+    return this.headerRefs[headerId].getBoundingClientRect().top;
   }
 
   handleSwipeClose(headerId) {
-    // Headers close their row when they unmount, also with the list
-    if (!this.isUnmounting && this.state.openSwipeHeaderId === headerId) {
+    if (this.state.openSwipeHeaderId === headerId) {
       this.closeSwipeActions();
     }
   }
@@ -254,12 +251,7 @@ class HeaderList extends PureComponent {
     if (openSwipeHeaderId === null) {
       return;
     }
-    const top = this.rowTop(openSwipeHeaderId);
-    if (
-      top === null ||
-      this.openRowTop === null ||
-      Math.abs(top - this.openRowTop) > SCROLL_CLOSE_DISTANCE
-    ) {
+    if (Math.abs(this.rowTop(openSwipeHeaderId) - this.openRowTop) > SCROLL_CLOSE_DISTANCE) {
       this.closeSwipeActions();
     }
   }
