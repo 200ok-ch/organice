@@ -2,7 +2,7 @@
 // Reminders). Pure functions: the component feeds pointer positions in
 // and renders the offset and the state that come out. Colour, icon and
 // the action on release all follow the same state, so they cannot
-// disagree.
+// disagree. "Armed": letting go now runs the action.
 //
 // A gesture is a plain object:
 //
@@ -32,10 +32,8 @@ export const ACTION_BUTTON_WIDTH = 72;
 export const OPEN_OFFSET = 2 * ACTION_BUTTON_WIDTH;
 // A release from this distance to the left opens the row, in px.
 export const OPEN_THRESHOLD = ACTION_BUTTON_WIDTH;
-// A scroll closes an open row once it has moved the row up or down by
-// more than this, in px. Smaller moves (sub-pixel jitter, a browser that
-// scrolls an element into view that is in view already) and scrolling
-// that does not move the row (sideways, another element) leave it open.
+// A scroll closes an open row once the row has moved up or down by more
+// than this, in px.
 export const SCROLL_CLOSE_DISTANCE = 10;
 
 // A flick to the left opens the row although it is released before
@@ -52,9 +50,7 @@ export const FULL_SWIPE_FRACTION = 0.55;
 export const FULL_SWIPE_MIN = 200;
 export const FULL_SWIPE_MAX = 280;
 
-// The state of a gesture. These names are stable: the component renders
-// them, and feedback such as a haptic tick hooks into them (see
-// `becameArmed`).
+// The state of a gesture.
 export const SWIPE_STATES = {
   // The pointer has moved less than DIRECTION_LOCK_DISTANCE: nothing is
   // decided yet. A release in this state is a tap.
