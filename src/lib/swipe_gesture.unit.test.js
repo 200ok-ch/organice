@@ -74,7 +74,7 @@ describe('swipe_gesture', () => {
       expect(gesture.state).toBe(SWIPE_STATES.SCROLLING);
       expect(gesture.offset).toBe(0);
       expect(releaseGesture(gesture, { x: START_X + 300, y: START_Y, time: 1000 })).toBe(
-        SWIPE_ACTIONS.NONE
+        SWIPE_ACTIONS.CLOSE
       );
     });
 
@@ -125,8 +125,8 @@ describe('swipe_gesture', () => {
   });
 
   describe('a tap', () => {
-    test('does nothing on a closed row', () => {
-      expect(release(start())).toBe(SWIPE_ACTIONS.NONE);
+    test('leaves a closed row closed', () => {
+      expect(release(start())).toBe(SWIPE_ACTIONS.CLOSE);
     });
 
     test('closes an open row', () => {

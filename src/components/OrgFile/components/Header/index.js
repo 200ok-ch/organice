@@ -136,8 +136,7 @@ class Header extends PureComponent {
       !this.props.shouldDisableActions &&
       !targetElement?.closest('.table-part') &&
       !this.state.isPlayingRemoveAnimation &&
-      !this.state.isArchivePending &&
-      !!this.containerDiv
+      !this.state.isArchivePending
     );
   }
 
@@ -255,20 +254,10 @@ class Header extends PureComponent {
           this.props.onSwipeOpen(headerId);
         }
         break;
-      case SWIPE_ACTIONS.CLOSE:
-        if (this.props.isSwipeOpen) {
-          this.props.onSwipeClose(headerId);
-        }
-        break;
       default:
-        break;
+        // Does nothing when the row is not open
+        this.props.onSwipeClose(headerId);
     }
-  }
-
-  handlePointerCancel() {
-    this.removeGlobalDragHandlers();
-    this.props.onLongPressPointerEnd();
-    this.setGesture(null);
   }
 
   handleMouseDown(event) {
@@ -304,7 +293,9 @@ class Header extends PureComponent {
   }
 
   handleTouchCancel() {
-    this.handlePointerCancel();
+    this.removeGlobalDragHandlers();
+    this.props.onLongPressPointerEnd();
+    this.setGesture(null);
   }
 
   startRemoveAnimation() {
@@ -615,9 +606,7 @@ class Header extends PureComponent {
                 })}
                 style={{ width: advanceWidth }}
               >
-                {advanceWidth > 30 && (
-                  <i className="fas fa-check swipe-action-container__icon swipe-action-container__icon--left" />
-                )}
+                {advanceWidth > 30 && <i className="fas fa-check swipe-action-container__icon" />}
               </div>
               {(buttonsWidth > 0 || isSwipeOpen) && (
                 <div

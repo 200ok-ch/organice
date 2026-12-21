@@ -71,13 +71,11 @@ export const SWIPE_STATES = {
 
 // What a release does.
 export const SWIPE_ACTIONS = {
-  // Nothing: a tap or scrolling on a closed row.
-  NONE: 'none',
   ADVANCE: 'advance',
   DELETE: 'delete',
   // The row stays open at OPEN_OFFSET and shows Archive and Delete.
   OPEN: 'open',
-  // The row goes back to its closed position.
+  // The row goes back to its closed position, or stays there.
   CLOSE: 'close',
 };
 
@@ -183,12 +181,11 @@ export const velocity = (gesture, time) => {
 
 export const releaseGesture = (gesture, { x, y, time }) => {
   const released = moveGesture(gesture, { x, y, time });
-  const closedOrNothing = released.isOpen ? SWIPE_ACTIONS.CLOSE : SWIPE_ACTIONS.NONE;
 
   switch (released.state) {
     case SWIPE_STATES.PENDING:
     case SWIPE_STATES.SCROLLING:
-      return closedOrNothing;
+      return SWIPE_ACTIONS.CLOSE;
     case SWIPE_STATES.ADVANCE_ARMED:
       return SWIPE_ACTIONS.ADVANCE;
     case SWIPE_STATES.DELETE_ARMED:
