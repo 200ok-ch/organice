@@ -30,14 +30,22 @@ export const MARGIN = 20;
 // The box of an element once it rests. A header below a section that was
 // just expanded still moves down, and a scroll that moves an open row
 // closes it.
-const restingBox = async (locator) => {
-  let previous = await locator.boundingBox();
+//
+// expect.poll reads for the first time at once: `previous` starts empty,
+// so that the two reads that are compared are 100 ms apart. A scroll may
+// arrive late; `isExpected` tells whether the box is where it should be.
+const restingBox = async (locator, isExpected = () => true) => {
+  let previous = null;
   await expect
     .poll(
       async () => {
         const current = await locator.boundingBox();
         const isResting =
-          !!previous && !!current && current.y === previous.y && current.height === previous.height;
+          !!previous &&
+          !!current &&
+          current.y === previous.y &&
+          current.height === previous.height &&
+          isExpected(current);
         previous = current;
         return isResting;
       },
@@ -82,7 +90,8 @@ export const swipe = async (
   let box = await restingBox(locator);
   if (!isInView(box)) {
     await locator.scrollIntoViewIfNeeded();
-    box = await restingBox(locator);
+    // A header taller than the viewport never fits into it
+    box = await restingBox(locator, ({ y, height }) => y < viewportHeight && y + height > 0);
   }
   expect(box).toBeTruthy();
 
