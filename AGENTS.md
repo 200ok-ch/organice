@@ -92,3 +92,30 @@ Also, where it applies:
 
 A bug fix needs the `changelog.org` entry and a test, usually nothing
 more.
+
+## Changelog entries
+
+Start with the title (`***`) alone; add points (`-`) only when it is not
+enough. Limits for title and points together, not counting the lines
+with links to the pull request or issue and with thanks:
+
+- Fix, or feature of up to 100 changed lines: 25 words, 1 point.
+- Larger feature, or a change users have to react to: 40 words, 2 points.
+- New sync back-end, view or app: 60 words, 3 points.
+
+Changed lines are code without tests and documentation. Don't split a
+change into several entries to stay within the limits.
+
+The entry says what users can do now or what works again. How to use it
+belongs in `sample.org`; setup, limits and failures in `README.org`; the
+cause of a bug and how the change works in the pull request.
+
+Two entries of the maintainer, a fix and a larger feature:
+
+```org
+*** When opening an Org file, show it from the top
+    - PR: https://github.com/200ok-ch/organice/pull/878
+*** Add 'dark mode' next to 'light mode' as a setting.
+    - Both themes are based on the popular Solarized color palette.
+    - PR: https://github.com/200ok-ch/organice/pull/527
+```
