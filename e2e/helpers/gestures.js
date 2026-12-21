@@ -2,14 +2,30 @@ import { test, expect } from '@playwright/test';
 import {
   ADVANCE_DISTANCE,
   EDGE_GUARD_WIDTH,
+  FULL_SWIPE_MIN,
+  OPEN_THRESHOLD,
   VELOCITY_WINDOW,
   fullSwipeDistance,
 } from '../../src/lib/swipe_gesture.js';
 
 const isMobileProject = () => ['Mobile Chrome', 'Mobile Safari'].includes(test.info().project.name);
 
+// Whether the browser can create touch events (desktop Firefox and
+// WebKit cannot).
+export const supportsTouchEvents = (page) =>
+  page.evaluate(() => typeof TouchEvent === 'function' && typeof Touch === 'function');
+
+const touchAt = (x, y) => [{ identifier: 0, clientX: x, clientY: y }];
+
+const dispatchTouch = (locator, type, x, y) =>
+  locator.dispatchEvent(type, {
+    touches: type === 'touchend' ? [] : touchAt(x, y),
+    changedTouches: touchAt(x, y),
+    targetTouches: type === 'touchend' ? [] : touchAt(x, y),
+  });
+
 // How far past a threshold the default swipes go, in px
-const MARGIN = 20;
+export const MARGIN = 20;
 
 /**
  * Swipes a header horizontally.
@@ -24,11 +40,18 @@ const MARGIN = 20;
  * - `hold`: how long to hold the pointer still before the release, in ms.
  *   Longer than VELOCITY_WINDOW, a short swipe is no flick.
  * - `at`: where to start, as a fraction of the width of the header.
+ * - `touch`: use touch events, also in desktop projects. Without it,
+ *   mobile projects get touch events and desktop projects the mouse.
  *
- * Mobile projects get touch events; Playwright's touchscreen only supports
- * tap(), so they are dispatched directly. Desktop projects use the mouse.
+ * Playwright's touchscreen only supports tap(), so touch events are
+ * dispatched directly, to the element of `locator`.
  */
-export const swipe = async (page, locator, direction, { distance, hold = 0, at } = {}) => {
+export const swipe = async (
+  page,
+  locator,
+  direction,
+  { distance, hold = 0, at, touch = isMobileProject() } = {}
+) => {
   await locator.scrollIntoViewIfNeeded();
   const box = await locator.boundingBox();
   expect(box).toBeTruthy();
@@ -51,27 +74,14 @@ export const swipe = async (page, locator, direction, { distance, hold = 0, at }
   expect(endX).toBeLessThanOrEqual(page.viewportSize().width);
 
   const steps = 10;
-  if (isMobileProject()) {
-    const touchAt = (x) => [{ identifier: 0, clientX: x, clientY: y }];
-    await locator.dispatchEvent('touchstart', {
-      touches: touchAt(startX),
-      changedTouches: touchAt(startX),
-      targetTouches: touchAt(startX),
-    });
+  if (touch) {
+    await dispatchTouch(locator, 'touchstart', startX, y);
     for (let i = 1; i <= steps; i++) {
       const x = startX + (endX - startX) * (i / steps);
-      await locator.dispatchEvent('touchmove', {
-        touches: touchAt(x),
-        changedTouches: touchAt(x),
-        targetTouches: touchAt(x),
-      });
+      await dispatchTouch(locator, 'touchmove', x, y);
     }
     if (hold) await page.waitForTimeout(hold);
-    await locator.dispatchEvent('touchend', {
-      touches: [],
-      changedTouches: touchAt(endX),
-      targetTouches: [],
-    });
+    await dispatchTouch(locator, 'touchend', endX, y);
   } else {
     await page.mouse.move(startX, y);
     await page.mouse.down();
@@ -81,7 +91,37 @@ export const swipe = async (page, locator, direction, { distance, hold = 0, at }
   }
 };
 
+// Halfway between the distance that opens a row and the shortest full
+// swipe, in px.
+export const OPEN_DISTANCE = Math.round((OPEN_THRESHOLD + FULL_SWIPE_MIN) / 2);
+
 // Swipes a header left by less than the full swipe and slowly, so that it
 // opens and shows Archive and Delete.
-export const openSwipeActions = (page, locator) =>
-  swipe(page, locator, 'left', { distance: 110, hold: VELOCITY_WINDOW + 100 });
+export const openSwipeActions = (page, locator, options = {}) =>
+  swipe(page, locator, 'left', {
+    distance: OPEN_DISTANCE,
+    hold: VELOCITY_WINDOW + 100,
+    ...options,
+  });
+
+/**
+ * Taps the middle of the element of `locator`, without scrolling (that
+ * would close an open row). With `touch`, touchstart and touchend first,
+ * then the mouse events and the click that browsers send after a tap;
+ * without, only the mouse events and the click. The events are dispatched
+ * directly, as in `swipe`.
+ */
+export const tap = async (locator, { touch = false } = {}) => {
+  const box = await locator.boundingBox();
+  expect(box).toBeTruthy();
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+
+  if (touch) {
+    await dispatchTouch(locator, 'touchstart', x, y);
+    await dispatchTouch(locator, 'touchend', x, y);
+  }
+  for (const type of ['mousedown', 'mouseup', 'click']) {
+    await locator.dispatchEvent(type, { clientX: x, clientY: y, button: 0 });
+  }
+};
