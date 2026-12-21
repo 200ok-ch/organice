@@ -10,7 +10,7 @@ import { Map, Set, fromJS, List } from 'immutable';
 import OrgFile from '../../';
 import readFixture from '../../../../../test_helpers/index';
 import rootReducer from '../../../../reducers/';
-import { setPath, parseFile } from '../../../../actions/org';
+import { openHeader, parseFile, setPath, toggleHeaderOpened } from '../../../../actions/org';
 import { archiveHeader } from '../../../../actions/sync_backend';
 import { STATIC_FILE_PREFIX } from '../../../../lib/org_utils';
 import { OPEN_OFFSET, SCROLL_CLOSE_DISTANCE } from '../../../../lib/swipe_gesture';
@@ -285,6 +285,26 @@ describe('Swipe actions of a header', () => {
 
       expect(buttons(header)).toHaveAttribute('aria-hidden', 'false');
     });
+  });
+
+  test('a row that disappears while it is open comes back closed', async () => {
+    const { store, getByText, queryByText } = renderFile();
+    const parentId = store
+      .getState()
+      .org.present.getIn(['files', PATH, 'headers'])
+      .find((header) => header.getIn(['titleLine', 'rawTitle']) === 'Top level header')
+      .get('id');
+    store.dispatch(openHeader(parentId));
+    swipeLeft(getByText('A nested header'));
+    const nestedHeader = () => getByText('A nested header').closest('.header');
+    expect(buttons(nestedHeader())).toHaveAttribute('aria-hidden', 'false');
+
+    store.dispatch(toggleHeaderOpened(parentId));
+    expect(queryByText('A nested header')).toBeNull();
+    fireEvent.scroll(window);
+    store.dispatch(toggleHeaderOpened(parentId));
+
+    expect(buttons(nestedHeader())).toBeNull();
   });
 
   test('a disabled header does not swipe', () => {
