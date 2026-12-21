@@ -166,7 +166,7 @@ describe('Swipe actions of a header', () => {
   };
 
   describe('while Archive is pending', () => {
-    test('shows a spinner, and taps on the row and the buttons do nothing', async () => {
+    test('shows a spinner, and taps and swipes do nothing', async () => {
       const pending = deferred();
       archiveHeader.mockImplementation(() => () => pending.promise);
       const { store, title, header, queryByText } = await openRowAndTapArchive();
@@ -179,6 +179,7 @@ describe('Swipe actions of a header', () => {
       tap(header.querySelector('.header__bullet'));
       tap(deleteButton(header));
       tap(archiveButton(header));
+      swipeLeft(title);
       // Let a row that moves (it should not) reach its position
       await wait(100);
 
