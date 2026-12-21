@@ -19,6 +19,7 @@ import {
   getTodoKeywordSetsAsFlattenedArray,
   STATIC_FILE_PREFIX,
   ARCHIVE_FILE_MODE_LINE,
+  replaceLinksWithDescription,
 } from '../lib/org_utils';
 
 import {
@@ -668,14 +669,6 @@ const refileSubtree = (state, action) => {
   return state;
 };
 
-// The value of the last `#+KEYWORD:` line of a file, like Emacs does
-// for `#+CATEGORY:`.
-const lastFileKeywordValue = (file, keyword) => {
-  const regexp = new RegExp(`^#\\+${keyword}:(.*)$`, 'i');
-  const line = file.get('fileConfigLines').findLast((line) => regexp.test(line));
-  return line ? line.match(regexp)[1].trim() : null;
-};
-
 const fileTags = (file) =>
   file
     .get('fileConfigLines')
@@ -687,12 +680,9 @@ const fileTags = (file) =>
 // `org-get-outline-path`: without priority, statistics cookies and the
 // COMMENT keyword; links show their description.
 const outlinePathTitle = (rawTitle) =>
-  rawTitle
-    .replace(/^\[#.\]\s*/, '')
-    .replace(/\[[0-9]+%\]|\[[0-9]+\/[0-9]+\]/g, '')
-    .replace(/\[\[([^\]]*)\](?:\[([^\]]*)\])?\]/g, (_match, link, description) =>
-      description === undefined ? link : description
-    )
+  replaceLinksWithDescription(
+    rawTitle.replace(/^\[#.\]\s*/, '').replace(/\[[0-9]+%\]|\[[0-9]+\/[0-9]+\]/g, '')
+  )
     .trim()
     .replace(/^COMMENT(\s+|$)/, '');
 
@@ -702,11 +692,10 @@ const archiveCategory = (file, headerIndex, path) => {
   if (propertyValue) {
     return propertyValue;
   }
-  const keywordValue = lastFileKeywordValue(file, 'CATEGORY');
-  if (keywordValue) {
-    return keywordValue;
-  }
-  return pathParse(path).name;
+  // Like in Emacs, the last `#+CATEGORY:` line counts.
+  const regexp = /^#\+CATEGORY:(.*)$/i;
+  const line = file.get('fileConfigLines').findLast((line) => regexp.test(line));
+  return (line && line.match(regexp)[1].trim()) || pathParse(path).name;
 };
 
 // The context that archiving loses, as the properties Emacs

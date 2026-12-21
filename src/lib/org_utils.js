@@ -828,6 +828,12 @@ export const getTodoKeywordSetsAsFlattenedArray = (state) => {
 /** Regular expression of file extensions to validate a filename. */
 export const orgFileExtensions = /\.org(_archive)?$/;
 
+/** '[[https://example.com][Bob]]' -> 'Bob'; a link without a description becomes its target. */
+export const replaceLinksWithDescription = (text) =>
+  text.replace(/\[\[([^\]]*)\](?:\[([^\]]*)\])?\]/g, (_match, link, description) =>
+    description === undefined ? link : description
+  );
+
 /** The archive file of `path`, like the Emacs default `org-archive-location` (`%s_archive::`). */
 export const archivePathFor = (path) => `${path}_archive`;
 
