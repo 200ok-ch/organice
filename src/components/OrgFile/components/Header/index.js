@@ -113,9 +113,6 @@ class Header extends PureComponent {
   componentWillUnmount() {
     this.isUnmounted = true;
     this.removeGlobalDragHandlers();
-    if (this.props.isSwipeOpen) {
-      this.props.onSwipeClose(this.props.header.get('id'));
-    }
   }
 
   handleRef(containerDiv) {
