@@ -2,7 +2,7 @@ import { debounce } from 'lodash';
 
 import { setPath, sync } from '../actions/org';
 import { setIsOnline } from '../actions/base';
-import { STATIC_FILE_PREFIX } from './org_utils';
+import { STATIC_FILE_PREFIX, unsyncedFilePaths } from './org_utils';
 
 // When offline, don't sync and don't enable sync button. When online,
 // enable sync button. When newly online, force sync of all things
@@ -70,16 +70,9 @@ const dispatchSync = (store) => {
     ) {
       filesToLoadOnStartup = filesToLoadOnStartup.push(path);
     }
-    // Loaded files with unsynced edits are pushed too, e.g. an archive
-    // file that is not open.
-    const dirtyFiles = store
-      .getState()
-      .org.present.get('files')
-      .filter((file, path) => file.get('isDirty') && !path.startsWith(STATIC_FILE_PREFIX))
-      .keySeq();
     filesToLoadOnStartup
       .toOrderedSet()
-      .union(dirtyFiles)
+      .union(unsyncedFilePaths(store.getState().org.present.get('files')))
       .forEach((path) => {
         sync({ path, shouldSuppressMessages: true })(store.dispatch, store.getState);
       });

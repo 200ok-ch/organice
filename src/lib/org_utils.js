@@ -11,6 +11,12 @@ import { dateForTimestamp } from './timestamps';
 
 export const STATIC_FILE_PREFIX = 'organice_internal_';
 
+/** The paths of the loaded files with unsynced edits, e.g. an archive file that is not open. */
+export const unsyncedFilePaths = (files) =>
+  files
+    .filter((file, path) => file.get('isDirty') && !path.startsWith(STATIC_FILE_PREFIX))
+    .keySeq();
+
 function generateHash(list) {
   return new Promise((resolve, reject) => {
     if (crypto.subtle) {

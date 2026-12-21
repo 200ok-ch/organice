@@ -10,7 +10,7 @@ import { List, Set } from 'immutable';
 import _ from 'lodash';
 import classNames from 'classnames';
 
-import { changelogHash, STATIC_FILE_PREFIX } from '../../lib/org_utils';
+import { changelogHash, STATIC_FILE_PREFIX, unsyncedFilePaths } from '../../lib/org_utils';
 import PrivacyPolicy from '../PrivacyPolicy';
 import HeaderBar from '../HeaderBar';
 import FileBrowser from '../FileBrowser';
@@ -216,16 +216,10 @@ const mapStateToProps = (state) => {
   const loadedFiles = Set.fromKeys(files);
   const fileIsLoaded = (path) => loadedFiles.includes(path);
   const filesToLoad = filesToLoadOnStartup.filter((path) => !fileIsLoaded(path));
-  // Loaded files with unsynced edits are pushed too, e.g. an archive file
-  // that is not open.
-  const dirtyFiles = files
-    .filter((file, path) => file.get('isDirty') && !path.startsWith(STATIC_FILE_PREFIX))
-    .keySeq()
-    .toList();
   const filesToSync = filesToLoadOnStartup
     .filter((path) => fileIsLoaded(path))
     .toOrderedSet()
-    .union(dirtyFiles)
+    .union(unsyncedFilePaths(files))
     .toList();
   const hasDirtyFiles = !!files.find((file) => file.get('isDirty'));
   return {
