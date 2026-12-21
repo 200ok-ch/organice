@@ -13,12 +13,13 @@ import rootReducer from '../../../../reducers/';
 import { setPath, parseFile } from '../../../../actions/org';
 import { archiveHeader } from '../../../../actions/sync_backend';
 import { STATIC_FILE_PREFIX } from '../../../../lib/org_utils';
-import { OPEN_OFFSET } from '../../../../lib/swipe_gesture';
+import { OPEN_OFFSET, SCROLL_CLOSE_DISTANCE } from '../../../../lib/swipe_gesture';
 
 // The swipe actions of a header (src/lib/swipe_gesture.js), with the
 // mouse. The e2e spec swipe-actions.spec.js covers them in a browser; this
 // test covers what the sample cannot show: an Archive that is pending or
-// fails, and a file whose headers are disabled.
+// fails, scrolling that moves the open row only a little, and a file whose
+// headers are disabled.
 
 jest.mock('../../../../actions/sync_backend', () => ({
   ...jest.requireActual('../../../../actions/sync_backend'),
@@ -225,6 +226,78 @@ describe('Swipe actions of a header', () => {
       tap(title);
 
       expect(selectedHeaderId(store)).toBeTruthy();
+    });
+  });
+
+  describe('scrolling', () => {
+    // jsdom does no layout: every element has its top at `rowTop`
+    let rowTop;
+    let boundingClientRect;
+
+    beforeEach(() => {
+      rowTop = 100;
+      boundingClientRect = jest
+        .spyOn(Element.prototype, 'getBoundingClientRect')
+        .mockImplementation(() => ({
+          top: rowTop,
+          bottom: rowTop + 20,
+          left: 0,
+          right: ROW_WIDTH,
+          width: ROW_WIDTH,
+          height: 20,
+          x: 0,
+          y: rowTop,
+        }));
+    });
+
+    afterEach(() => boundingClientRect.mockRestore());
+
+    const openRow = async () => {
+      const rendered = renderFile();
+      swipeLeft(rendered.title);
+      await eventually(() =>
+        expect(rendered.header.style.marginLeft).toEqual(`-${OPEN_OFFSET}px`)
+      );
+      return rendered;
+    };
+
+    // A scroll event of some element: the list listens to all of them
+    const scrollBy = (element, distance) => {
+      rowTop -= distance;
+      fireEvent.scroll(element);
+    };
+
+    test('leaves the row open while it has moved it by up to the threshold', async () => {
+      const { header, container } = await openRow();
+
+      // Sideways, or another element: the row does not move
+      scrollBy(container, 0);
+      scrollBy(window, SCROLL_CLOSE_DISTANCE);
+      scrollBy(document, -2 * SCROLL_CLOSE_DISTANCE);
+
+      expect(buttons(header)).toHaveAttribute('aria-hidden', 'false');
+    });
+
+    test('closes the row once it has moved it by more than the threshold', async () => {
+      const { header } = await openRow();
+
+      scrollBy(window, SCROLL_CLOSE_DISTANCE + 1);
+
+      expect(buttons(header)).toHaveAttribute('aria-hidden', 'true');
+      await eventually(() => expect(buttons(header)).toBeNull());
+      expect(header.style.marginLeft).toEqual('0px');
+    });
+
+    test('measures from where the row was when it opened again', async () => {
+      const { header, title } = await openRow();
+      scrollBy(window, 5 * SCROLL_CLOSE_DISTANCE);
+      await eventually(() => expect(buttons(header)).toBeNull());
+
+      swipeLeft(title);
+      await eventually(() => expect(header.style.marginLeft).toEqual(`-${OPEN_OFFSET}px`));
+      scrollBy(window, SCROLL_CLOSE_DISTANCE);
+
+      expect(buttons(header)).toHaveAttribute('aria-hidden', 'false');
     });
   });
 
