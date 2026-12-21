@@ -27,6 +27,26 @@ const dispatchTouch = (locator, type, x, y) =>
 // How far past a threshold the default swipes go, in px
 export const MARGIN = 20;
 
+// The box of an element once it rests. A header below a section that was
+// just expanded still moves down, and a scroll that moves an open row
+// closes it.
+const restingBox = async (locator) => {
+  let previous = await locator.boundingBox();
+  await expect
+    .poll(
+      async () => {
+        const current = await locator.boundingBox();
+        const isResting =
+          !!previous && !!current && current.y === previous.y && current.height === previous.height;
+        previous = current;
+        return isResting;
+      },
+      { intervals: [100] }
+    )
+    .toBe(true);
+  return previous;
+};
+
 /**
  * Swipes a header horizontally.
  *
@@ -59,10 +79,10 @@ export const swipe = async (
 ) => {
   const { height: viewportHeight } = page.viewportSize();
   const isInView = (box) => !!box && box.y >= 0 && box.y + box.height <= viewportHeight;
-  let box = await locator.boundingBox();
+  let box = await restingBox(locator);
   if (!isInView(box)) {
     await locator.scrollIntoViewIfNeeded();
-    box = await locator.boundingBox();
+    box = await restingBox(locator);
   }
   expect(box).toBeTruthy();
 
