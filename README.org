@@ -409,30 +409,20 @@ from these links:
    :CUSTOM_ID: swipe_actions
    :END:
 
-Headers react to swipes, like the lists of iOS Mail and Reminders. A
-swipe counts from where it starts on the header; the header follows
-the finger or the mouse.
+Swipe a header sideways, with the finger or the mouse:
 
-- Swipe right to advance the TODO state: once the header has moved
-  100 px (at most 40 % of its width), the background turns green; let
-  go to advance. Move back before letting go to cancel.
-- Swipe left a little (72 px or more, or a quick flick) to open the
-  header: it stays moved to the left and shows the buttons *Archive*
-  and *Delete*. Tap *Archive* to archive the header (see [[#archiving][Archiving]]),
-  *Delete* to delete it. While archiving runs, *Archive* shows a
-  spinner, and taps on the header and its buttons do nothing.
-- Swipe left all the way (55 % of the width of the header, at least
-  200 px and at most 280 px) and *Delete* covers the whole gap: let go
-  to delete the header. Move back before letting go to cancel.
-- Only one header is open at a time. A tap anywhere else, scrolling,
-  a swipe right on the open header, or a swipe on another header
-  closes it. A tap that closes a header does nothing else.
+- *Right*, until the background turns green: advances the TODO state.
+- *Left, a little*: shows the buttons *Archive* (see [[#archiving][Archiving]]) and
+  *Delete*. Tap anywhere else, scroll, or swipe right to hide them.
+- *Left, all the way*, until *Delete* covers the whole gap: deletes the
+  header.
 
-Deleting and archiving can be undone. A touch that starts within
-20 px of the left edge of the screen does not swipe the header: on
-iOS, it belongs to the gesture that goes back. With "reduce motion"
-enabled in the system settings, headers jump to their place instead of
-sliding.
+The action runs when you let go; move back first to cancel. Deleting and
+archiving can be undone.
+
+On a touch screen, don't start at the very left edge of the screen:
+swipes from there are left to the back gesture of iOS. With "reduce
+motion" enabled in the system settings, headers don't slide.
 
 ** Archiving
    :PROPERTIES:
