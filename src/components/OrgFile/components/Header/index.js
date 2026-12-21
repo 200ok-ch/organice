@@ -59,7 +59,6 @@ class Header extends PureComponent {
       'handleScheduledClick',
       'handleShareHeaderClick',
       'handleRefileHeaderRequest',
-      'handleArchiveHeader',
       'handleActionDrawerRest',
       'handleAddNoteClick',
       'handleDuplicateHeader',
@@ -351,8 +350,8 @@ class Header extends PureComponent {
     this.startRemoveAnimation();
   }
 
-  // Archives like the long-press on the refile icon. The action shows its
-  // own messages; when it does not archive, the row closes.
+  // The action shows its own messages; when it does not archive, the row
+  // closes.
   handleArchiveSwipeAction() {
     if (this.state.isArchivePending || this.state.isPlayingRemoveAnimation) {
       return;
@@ -523,10 +522,6 @@ class Header extends PureComponent {
   // The action drawer has finished opening (or closing).
   handleActionDrawerRest() {
     this.markActionDrawerAtRest(true);
-  }
-
-  handleArchiveHeader() {
-    this.props.syncBackend.archiveHeader(this.props.path, this.props.header.get('id'));
   }
 
   render() {
@@ -726,7 +721,6 @@ class Header extends PureComponent {
                   hasActiveClock={hasActiveClock}
                   onShareHeader={this.handleShareHeaderClick}
                   onRefileHeader={this.handleRefileHeaderRequest}
-                  onArchiveHeader={this.handleArchiveHeader}
                   onAddNote={this.handleAddNoteClick}
                   onDuplicateHeader={this.handleDuplicateHeader}
                 />

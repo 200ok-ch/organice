@@ -43,74 +43,6 @@ test.describe('Header actions', () => {
     await expect(page.getByTestId('titleLineInput')).toHaveCount(0);
   });
 
-  // sample.org, "Archiving". The sample keeps its archive file in memory.
-  // Archiving into a real archive file is tested in
-  // e2e/tests/authenticated/archive.spec.js.
-  const holiday = 'Plan the summer holiday';
-  const libraryBooks = 'Return the library books';
-  const openArchivingExamples = (sample) => sample.expand('Actions', 'Archiving');
-
-  // Long-presses the refile icon of the selected header with the mouse and
-  // waits until `title` is gone
-  const archiveWithMouse = async (page, sample, title) => {
-    // The click catcher overlays the icon, so press that
-    const refile = page
-      .locator('.header-action-drawer__ff-click-catcher-container', {
-        has: page.getByTestId('org-refile'),
-      })
-      .locator('.header-action-drawer__ff-click-catcher');
-    // Wait until no drawer moves anymore: if the icon moved away from under
-    // the pointer, mouseleave would cancel the long-press
-    await expect(sample.actionDrawer).toHaveCount(1);
-    await expect(sample.actionDrawer).toHaveAttribute('data-at-rest', 'true');
-    await refile.evaluate((icon) => icon.scrollIntoView({ block: 'center' }));
-    await refile.hover();
-    await page.mouse.down();
-    // The header is archived after 600ms while the icon is still held
-    await expect(sample.header(title)).toHaveCount(0);
-    await page.mouse.up();
-  };
-
-  test('long-pressing refile archives the header and its subtree', async ({ page, sample }) => {
-    await openArchivingExamples(sample);
-    await sample.select(holiday);
-    await expect(sample.header('Book the flights')).toBeVisible();
-
-    await archiveWithMouse(page, sample, holiday);
-
-    await expect(sample.header('Book the flights')).toHaveCount(0);
-    await expect(sample.header(libraryBooks)).toBeVisible();
-    await expect(page.locator('.agenda__title', { hasText: 'Refile' })).toHaveCount(0);
-  });
-
-  test('archives the examples one after the other, and undo brings them back', async ({
-    page,
-    sample,
-  }) => {
-    await openArchivingExamples(sample);
-    await sample.select(holiday);
-    await archiveWithMouse(page, sample, holiday);
-    await sample.select(libraryBooks);
-    await archiveWithMouse(page, sample, libraryBooks);
-
-    // Without signing in, there are no undo buttons: the keyboard shortcut
-    // undoes while a header is selected.
-    await sample.select('Archiving');
-    await page.keyboard.press('Control+/');
-
-    await expect(sample.header(libraryBooks)).toBeVisible();
-    await expect(sample.header(holiday)).toHaveCount(0);
-
-    // The sample keeps every archive action in the history. Undo deselects
-    // the header, so select one again.
-    await sample.select('Archiving');
-    await page.keyboard.press('Control+/');
-
-    // The header comes back opened, as it was archived
-    await expect(sample.header(holiday)).toBeVisible();
-    await expect(sample.header('Book the flights')).toBeVisible();
-  });
-
   // Touch screens: the browser follows a touch with mouse events and a
   // click, which must not also run the tap action after a long-press.
   // Chromium only: touches that are held need the DevTools protocol.
@@ -145,47 +77,27 @@ test.describe('Header actions', () => {
       return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     };
 
-    const refileDialog = (page) => page.locator('.agenda__title', { hasText: 'Refile' });
-
-    test('archives without opening the refile dialog or selecting another header', async ({
-      page,
-      sample,
-    }) => {
-      const finger = await fingerOn(page);
-      await openArchivingExamples(sample);
-      const { x, y } = await iconCenter(page, sample, holiday, 'org-refile');
-
-      await finger.down(x, y);
-      await expect(sample.header(holiday)).toHaveCount(0);
-      await finger.up();
-
-      // Give the click that follows the touch time to arrive
-      await page.waitForTimeout(500);
-      await expect(refileDialog(page)).toHaveCount(0);
-      await expect(sample.actionDrawer).toHaveCount(0);
-    });
+    const count = async (sample) => (await sample.titles()).filter((t) => t === 'Tables').length;
 
     test('duplicates without also adding a new header', async ({ page, sample }) => {
       const finger = await fingerOn(page);
       const { x, y } = await iconCenter(page, sample, 'Tables', 'header-action-plus');
-      const count = async () => (await sample.titles()).filter((t) => t === 'Tables').length;
 
       await finger.down(x, y);
-      await expect.poll(count).toBe(2);
+      await expect.poll(() => count(sample)).toBe(2);
       await finger.up();
 
       await page.waitForTimeout(500);
-      expect(await count()).toBe(2);
+      expect(await count(sample)).toBe(2);
       await expect(page.getByTestId('titleLineInput')).toHaveCount(0);
     });
 
     test('runs the action of the next icon that is tapped', async ({ page, sample }) => {
       const finger = await fingerOn(page);
       const { x, y } = await iconCenter(page, sample, 'Tables', 'header-action-plus');
-      const count = async () => (await sample.titles()).filter((t) => t === 'Tables').length;
 
       await finger.down(x, y);
-      await expect.poll(count).toBe(2);
+      await expect.poll(() => count(sample)).toBe(2);
       await finger.up();
       await page.waitForTimeout(500);
 
@@ -197,25 +109,25 @@ test.describe('Header actions', () => {
       await expect(page.getByTestId('tags-editor-modal-title')).toBeVisible();
     });
 
-    test('does not archive when the finger moves away', async ({ page, sample }) => {
+    test('does not duplicate when the finger moves away', async ({ page, sample }) => {
       const finger = await fingerOn(page);
-      await openArchivingExamples(sample);
-      const { x, y } = await iconCenter(page, sample, holiday, 'org-refile');
+      const { x, y } = await iconCenter(page, sample, 'Tables', 'header-action-plus');
 
       await finger.down(x, y);
       for (let step = 1; step <= 5; step++) {
-        await finger.move(x + step * 30, y);
+        await finger.move(x - step * 30, y);
       }
       await page.waitForTimeout(1000);
       await finger.up();
 
-      await expect(sample.header(holiday)).toHaveCount(1);
+      expect(await count(sample)).toBe(1);
     });
 
-    test('does not archive when the finger scrolls the page', async ({ page, sample }) => {
+    test('does not duplicate when the finger scrolls the page', async ({ page, sample }) => {
       const finger = await fingerOn(page);
-      await openArchivingExamples(sample);
-      const { x, y } = await iconCenter(page, sample, holiday, 'org-refile');
+      // Opened, so that the page is long enough to scroll
+      await sample.expand('Actions');
+      const { x, y } = await iconCenter(page, sample, 'Tables', 'header-action-plus');
 
       await finger.down(x, y);
       // A slow drag, as when scrolling
@@ -226,7 +138,7 @@ test.describe('Header actions', () => {
       await page.waitForTimeout(600);
       await finger.up();
 
-      await expect(sample.header(holiday)).toHaveCount(1);
+      expect(await count(sample)).toBe(1);
     });
   });
 

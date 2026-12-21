@@ -31,6 +31,10 @@ import {
 // release is no flick.
 const SLOW = { hold: VELOCITY_WINDOW + 100 };
 
+// The examples in sample.org, "Archiving"
+const HOLIDAY = 'Plan the summer holiday';
+const LIBRARY_BOOKS = 'Return the library books';
+
 const archiveButton = (header) => header.getByRole('button', { name: 'Archive' });
 const deleteButton = (header) => header.getByRole('button', { name: 'Delete' });
 
@@ -135,17 +139,56 @@ test.describe('Swipe actions', () => {
 
       await expect(page.locator(`.header[data-header-id="${id}"]`)).toHaveCount(0);
     });
+  });
 
-    test('tapping Archive archives the header', async ({ page, sample }) => {
-      await sample.expand('Actions', 'Archiving');
-      const header = sample.header('Plan the summer holiday');
+  // sample.org, "Archiving". The sample keeps its archive file in memory.
+  // Archiving into a real archive file is tested in
+  // e2e/tests/authenticated/archive.spec.js.
+  test.describe('Archive', () => {
+    const swipeAndArchive = async (page, header) => {
+      // Keep the header clear of the sticky header bar
+      await header.evaluate((element) => element.scrollIntoView({ block: 'center' }));
       await openSwipeActions(page, header);
       await expect(archiveButton(header)).toBeVisible();
-
       await tap(archiveButton(header));
+      await expect(header).toHaveCount(0);
+    };
 
-      await expect(sample.header('Plan the summer holiday')).toHaveCount(0);
-      await expect(sample.header('Return the library books')).toBeVisible();
+    test('archives the header and its subtree', async ({ page, sample }) => {
+      await sample.expand('Actions', 'Archiving', HOLIDAY);
+      await expect(sample.header('Book the flights')).toBeVisible();
+
+      await swipeAndArchive(page, sample.header(HOLIDAY));
+
+      await expect(sample.header('Book the flights')).toHaveCount(0);
+      await expect(sample.header(LIBRARY_BOOKS)).toBeVisible();
+      await expect(sample.actionDrawer).toHaveCount(0);
+    });
+
+    test('archives the examples one after the other, and undo brings them back', async ({
+      page,
+      sample,
+    }) => {
+      await sample.expand('Actions', 'Archiving', HOLIDAY);
+      await swipeAndArchive(page, sample.header(HOLIDAY));
+      await swipeAndArchive(page, sample.header(LIBRARY_BOOKS));
+
+      // Without signing in, there are no undo buttons: the keyboard shortcut
+      // undoes while a header is selected.
+      await sample.select('Archiving');
+      await page.keyboard.press('Control+/');
+
+      await expect(sample.header(LIBRARY_BOOKS)).toBeVisible();
+      await expect(sample.header(HOLIDAY)).toHaveCount(0);
+
+      // The sample keeps every archive action in the history. Undo deselects
+      // the header, so select one again.
+      await sample.select('Archiving');
+      await page.keyboard.press('Control+/');
+
+      // The header comes back opened, as it was archived
+      await expect(sample.header(HOLIDAY)).toBeVisible();
+      await expect(sample.header('Book the flights')).toBeVisible();
     });
   });
 
@@ -334,6 +377,20 @@ test.describe('Swipe actions', () => {
       await tap(deleteButton(header), TOUCH);
 
       await expect(page.locator(`.header[data-header-id="${id}"]`)).toHaveCount(0);
+    });
+
+    test('a tap on Archive archives the header and does nothing else', async ({ page, sample }) => {
+      await sample.expand('Actions', 'Archiving');
+      const header = sample.header(HOLIDAY);
+      await openSwipeActions(page, header, TOUCH);
+      await expect(archiveButton(header)).toBeVisible();
+
+      await tap(archiveButton(header), TOUCH);
+
+      await expect(header).toHaveCount(0);
+      await expect(sample.header(LIBRARY_BOOKS)).toBeVisible();
+      await expect(page.locator('.agenda__title', { hasText: 'Refile' })).toHaveCount(0);
+      await expect(sample.actionDrawer).toHaveCount(0);
     });
 
     test('a swipe that starts on a button moves the row', async ({ page, sample }) => {

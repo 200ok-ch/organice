@@ -91,9 +91,9 @@ export default class HeaderActionDrawer extends PureComponent {
           this.touchStart = touch && { x: touch.clientX, y: touch.clientY };
           // After a long-press, cancel the end of the touch, so that the
           // browser emulates no mouse events and no click for it. This
-          // listener is on the touched element itself: the touchend still
-          // reaches it when the long-press removed it from the page (e.g.
-          // the archived header), but no longer the listeners of React.
+          // listener is on the touched element itself: the touchend would
+          // still reach it if the long-press removed it from the page, but
+          // no longer the listeners of React.
           e.target.addEventListener(
             'touchend',
             (event) => {
@@ -188,7 +188,6 @@ export default class HeaderActionDrawer extends PureComponent {
       hasActiveClock,
       onShareHeader,
       onRefileHeader,
-      onArchiveHeader,
       onAddNote,
       onDuplicateHeader,
     } = this.props;
@@ -293,9 +292,8 @@ export default class HeaderActionDrawer extends PureComponent {
           {this.iconWithFFClickCatcher({
             className: 'fas fa-file-export fa-lg',
             onClick: onRefileHeader,
-            onLongPress: onArchiveHeader,
             testId: 'org-refile',
-            title: 'Refile this header to another header (long-press to archive)',
+            title: 'Refile this header to another header',
           })}
           {this.iconWithFFClickCatcher({
             className: 'far fa-sticky-note fa-lg',
