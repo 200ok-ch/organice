@@ -7,13 +7,8 @@ All user visible changes to organice will be documented in this file.
 
 When there are updates to the changelog, you will be notified and see a 'gift' icon appear on the top right corner.
 
-* [2026-12-14 Mon]
+* [2026-12-21 Mon]
 ** Added
-*** Open links to emails in Apple Mail
-    - On iPhone, iPad and Mac, links that Emacs mail clients store to an email, such as =mu4e:msgid:...=, open the email in Apple Mail. organice understands the links of mu4e, notmuch, Gnus, Wanderlust, MH-E, Rmail, Mew and VM, as well as =mid:= and ThunderLink links.
-    - Apple Mail has to have the email on that device. On other devices, the links stay as they are.
-    - See "Links to emails" in the documentation.
-    - PR: https://github.com/200ok-ch/organice/pull/1162
 *** Archive a header with a long-press on the refile icon
     - Long-press the refile icon in the header action drawer to move the header and its subheaders to the archive file, like =org-archive-subtree-default= (=C-c C-x C-a=) in Emacs: =todo.org= archives to =todo.org_archive=, with the =ARCHIVE_*= properties Emacs adds.
     - A short tap still opens the refile dialog.
@@ -49,6 +44,14 @@ When there are updates to the changelog, you will be notified and see a 'gift' i
 *** Unsaved changes in files that are not open are saved again
     - When organice starts or comes back to the foreground, it now also syncs every loaded file with unsaved changes, not only the open file and the files loaded on startup.
     - PR: https://github.com/200ok-ch/organice/pull/1164
+
+* [2026-12-14 Mon]
+** Added
+*** Open links to emails in Apple Mail
+    - On iPhone, iPad and Mac, links that Emacs mail clients store to an email, such as =mu4e:msgid:...=, open the email in Apple Mail. organice understands the links of mu4e, notmuch, Gnus, Wanderlust, MH-E, Rmail, Mew and VM, as well as =mid:= and ThunderLink links.
+    - Apple Mail has to have the email on that device. On other devices, the links stay as they are.
+    - See "Links to emails" in the documentation.
+    - PR: https://github.com/200ok-ch/organice/pull/1162
 
 * [2026-12-13 Sun]
 ** Added
