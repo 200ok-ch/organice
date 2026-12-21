@@ -31,6 +31,11 @@ export const ACTION_BUTTON_WIDTH = 72;
 export const OPEN_OFFSET = 2 * ACTION_BUTTON_WIDTH;
 // A release from this distance to the left opens the row, in px.
 export const OPEN_THRESHOLD = ACTION_BUTTON_WIDTH;
+// A scroll closes an open row once it has moved the row up or down by
+// more than this, in px. Smaller moves (sub-pixel jitter, a browser that
+// scrolls an element into view that is in view already) and scrolling
+// that does not move the row (sideways, another element) leave it open.
+export const SCROLL_CLOSE_DISTANCE = 10;
 
 // A flick to the left opens the row although it is released before
 // OPEN_THRESHOLD: faster than FLICK_VELOCITY (px/ms) and at least

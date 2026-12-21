@@ -13,6 +13,8 @@ import _ from 'lodash';
 import classNames from 'classnames';
 import { List, Map } from 'immutable';
 
+import { SCROLL_CLOSE_DISTANCE } from '../../../../lib/swipe_gesture';
+
 class HeaderList extends PureComponent {
   LONG_PRESS_DELAY_MS = 350;
   LONG_PRESS_CANCEL_DISTANCE = 8;
@@ -38,6 +40,8 @@ class HeaderList extends PureComponent {
     this.swallowClicksUntil = 0;
     this.lastTouchAt = 0;
     this.touchStart = null;
+    // The viewport top of the open row when it opened, in px
+    this.openRowTop = null;
 
     this.state = {
       // The header whose swipe actions (Archive, Delete) are open
@@ -81,7 +85,12 @@ class HeaderList extends PureComponent {
     window.addEventListener('scroll', this.handleGlobalScroll, true);
   }
 
-  componentDidUpdate(prevProps) {
+  componentDidUpdate(prevProps, prevState) {
+    // However the row closed (also when a reorder starts), forget its top
+    if (prevState.openSwipeHeaderId !== null && this.state.openSwipeHeaderId === null) {
+      this.openRowTop = null;
+    }
+
     if (prevProps.selectedHeaderId !== this.props.selectedHeaderId) {
       this.closeSwipeActions();
 
@@ -141,7 +150,14 @@ class HeaderList extends PureComponent {
   }
 
   handleSwipeOpen(headerId) {
+    this.openRowTop = this.rowTop(headerId);
     this.setState({ openSwipeHeaderId: headerId });
+  }
+
+  // The viewport top of the row of a header, or null without its element
+  rowTop(headerId) {
+    const row = this.headerRefs[headerId];
+    return row ? row.getBoundingClientRect().top : null;
   }
 
   handleSwipeClose(headerId) {
@@ -231,8 +247,21 @@ class HeaderList extends PureComponent {
     }
   }
 
+  // A scroll of any element closes the open row once it has moved the row
+  // up or down by more than SCROLL_CLOSE_DISTANCE since it opened.
   handleGlobalScroll() {
-    this.closeSwipeActions();
+    const { openSwipeHeaderId } = this.state;
+    if (openSwipeHeaderId === null) {
+      return;
+    }
+    const top = this.rowTop(openSwipeHeaderId);
+    if (
+      top === null ||
+      this.openRowTop === null ||
+      Math.abs(top - this.openRowTop) > SCROLL_CLOSE_DISTANCE
+    ) {
+      this.closeSwipeActions();
+    }
   }
 
   pointerCoordinatesFromEvent(event) {
