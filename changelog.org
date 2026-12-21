@@ -10,11 +10,8 @@ When there are updates to the changelog, you will be notified and see a 'gift' i
 * [2026-12-21 Mon]
 ** Added
 *** Archive a header with a long-press on the refile icon
-    - Long-press the refile icon in the header action drawer to move the header and its subheaders to the archive file, like =org-archive-subtree-default= (=C-c C-x C-a=) in Emacs: =todo.org= archives to =todo.org_archive=, with the =ARCHIVE_*= properties Emacs adds.
-    - A short tap still opens the refile dialog.
-    - Archiving needs a connection: organice saves the archive file with the header first, and only then removes the header from its file. If something fails, the header stays where it is; at worst, it is in both files.
-    - Undo puts the archived header back into its file and removes it from the archive file; redo archives it again. Like after any other change, organice saves both files right away with live sync, and the next time you sync with live sync off. Archiving loads the archive file again, which starts the undo history again: only the last archive action can be undone, and nothing before it.
-    - See "Archiving" in the documentation.
+    - Long-press the icon to move the header and its subheaders from =todo.org= to =todo.org_archive=, like =org-archive-subtree-default= in Emacs.
+    - Undo brings back the header you archived last.
     - PR: https://github.com/200ok-ch/organice/pull/1164
 ** Changed
 *** Undo and redo sync every file they change, like any other edit
@@ -24,18 +21,13 @@ When there are updates to the changelog, you will be notified and see a 'gift' i
 ** Fixed
 *** Edits during a sync no longer overwrite changes made elsewhere
     - PR: https://github.com/200ok-ch/organice/pull/1165
-*** GitLab: a refused save is reported
-    - When GitLab refused to save a file, organice marked the file as saved anyway. Now it shows the error and keeps the changes to save them again.
+*** GitLab and WebDAV: a save that fails shows an error
+    - organice no longer takes the changes for saved, and tries to save them again.
     - PR: https://github.com/200ok-ch/organice/pull/1164
-*** WebDAV: a failed upload is reported
-    - When a WebDAV server refused to save a file, organice marked the file as saved anyway. Now it shows the error and keeps the changes to save them again.
+*** Long-pressing an icon with a finger no longer also taps it
+    - Moving the finger or scrolling no longer counts as a long-press.
     - PR: https://github.com/200ok-ch/organice/pull/1164
-*** Long-pressing an icon with a finger runs only the long-press action
-    - Long-pressing the plus icon with a finger to duplicate a header also added a new header when the finger lifted, or selected the header below. Now only the long-press action runs.
-    - Moving the finger or scrolling while holding an icon no longer counts as a long-press.
-    - PR: https://github.com/200ok-ch/organice/pull/1164
-*** Unsaved changes in files that are not open are saved again
-    - When organice starts or comes back to the foreground, it now also syncs every loaded file with unsaved changes, not only the open file and the files loaded on startup.
+*** Unsaved changes in files that are not open are saved when organice starts or returns to the foreground
     - PR: https://github.com/200ok-ch/organice/pull/1164
 
 * [2026-12-14 Mon]
