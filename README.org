@@ -174,7 +174,8 @@ Turn on "Notifications" in the settings.
   (configurable). Tapping the notification opens the heading.
 - Items without a time are summarised once a day at 08:00
   (configurable), together with overdue TODOs.
-- Done items and files excluded from the agenda are left out.
+- Done items and files excluded from the agenda are left out, and so are
+  archive files, unless you turn on "Include in Agenda?" for them.
 
 Notifications are planned while organice is open, from the files
 loaded on the device. A task changed elsewhere keeps its old
