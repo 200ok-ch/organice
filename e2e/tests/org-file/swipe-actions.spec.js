@@ -1,10 +1,20 @@
 import { test, expect } from '../../fixtures.js';
-import { swipe, openSwipeActions } from '../../helpers/gestures.js';
 import {
+  MARGIN,
+  OPEN_DISTANCE,
+  openSwipeActions,
+  supportsTouchEvents,
+  swipe,
+  tap,
+} from '../../helpers/gestures.js';
+import {
+  ACTION_BUTTON_WIDTH,
   ADVANCE_DISTANCE,
+  EDGE_GUARD_WIDTH,
   OPEN_OFFSET,
   OPEN_THRESHOLD,
   VELOCITY_WINDOW,
+  fullSwipeDistance,
 } from '../../../src/lib/swipe_gesture.js';
 
 // sample.org, "Todos", "Adding and removing headers" and "Archiving":
@@ -101,10 +111,20 @@ test.describe('Swipe actions', () => {
     test('a full swipe on an open row deletes the header', async ({ page, sample }) => {
       const header = sample.header('Tap on any header to open it');
       const id = await header.getAttribute('data-header-id');
+      // Measured while closed: an open row is wider by OPEN_OFFSET
+      const { width: rowWidth } = await header.boundingBox();
       await openSwipeActions(page, header);
       await expect(deleteButton(header)).toBeVisible();
+      await expect(header).toHaveCSS('margin-left', `-${OPEN_OFFSET}px`);
 
-      await swipe(page, header, 'left', SLOW);
+      // Only as far as an open row needs; a closed row would just open.
+      // Start in the middle of the visible row, not on the buttons.
+      const distance = fullSwipeDistance(rowWidth) - OPEN_OFFSET + MARGIN;
+      const box = await header.boundingBox();
+      const rowLeft = Math.max(box.x, EDGE_GUARD_WIDTH);
+      const rowRight = box.x + box.width - OPEN_OFFSET;
+      const at = ((rowLeft + rowRight) / 2 - box.x) / box.width;
+      await swipe(page, header, 'left', { distance, at, ...SLOW });
 
       await expect(page.locator(`.header[data-header-id="${id}"]`)).toHaveCount(0);
     });
@@ -124,15 +144,56 @@ test.describe('Swipe actions', () => {
   test.describe('with reduced motion', () => {
     test.beforeEach(({ page }) => page.emulateMedia({ reducedMotion: 'reduce' }));
 
-    test('a row opens, and a full swipe deletes', async ({ page, sample }) => {
+    // Swipes the header left by `distance` with the mouse, in the page, and
+    // returns whether the header is still in the document right after the
+    // release, and its margin in the first animation frame that changes it
+    // after the release. Read in the page, nothing is retried: a row that
+    // slides is between its old and its new position in that frame, a row
+    // that jumps is at its new position.
+    const swipeInPage = (header, distance) =>
+      header.evaluate(async (element, distance) => {
+        const { right, top } = element.getBoundingClientRect();
+        const y = top + 10;
+        const startX = right - 10;
+        const mouse = (target, type, x) =>
+          target.dispatchEvent(
+            new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y })
+          );
+
+        mouse(element, 'mousedown', startX);
+        for (let i = 1; i <= 10; i++) {
+          mouse(document, 'mousemove', startX - (distance * i) / 10);
+        }
+        mouse(document, 'mouseup', startX - distance);
+        const isConnected = element.isConnected;
+        const atRelease = element.style.marginLeft;
+
+        const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+        let firstChange = atRelease;
+        for (let frame = 0; frame < 120 && firstChange === atRelease; frame++) {
+          await nextFrame();
+          firstChange = element.style.marginLeft;
+        }
+        return { isConnected, firstChange };
+      }, distance);
+
+    test('a row jumps open, without sliding', async ({ sample }) => {
+      const header = sample.header('Tap on any header to open it');
+
+      const { firstChange } = await swipeInPage(header, OPEN_DISTANCE);
+
+      expect(firstChange).toEqual(`-${OPEN_OFFSET}px`);
+      await expect(deleteButton(header)).toBeVisible();
+    });
+
+    test('a full swipe removes the header at once', async ({ page, sample }) => {
       const header = sample.header('Tap on any header to open it');
       const id = await header.getAttribute('data-header-id');
+      const { width: rowWidth } = await header.boundingBox();
 
-      await openSwipeActions(page, header);
-      await expect(deleteButton(header)).toBeVisible();
-      await expect(header).toHaveCSS('margin-left', `-${OPEN_OFFSET}px`);
+      const { isConnected } = await swipeInPage(header, fullSwipeDistance(rowWidth) + MARGIN);
 
-      await swipe(page, header, 'left', SLOW);
+      expect(isConnected).toBe(false);
       await expect(page.locator(`.header[data-header-id="${id}"]`)).toHaveCount(0);
     });
   });
@@ -186,6 +247,98 @@ test.describe('Swipe actions', () => {
       await expect(deleteButton(header)).toHaveCount(0);
       await expect(header).toHaveCSS('margin-left', '0px');
       await expect(header.locator('.todo-keyword')).toHaveText('TODO');
+    });
+
+    test('closes when the page scrolls', async ({ page, sample }) => {
+      const header = sample.header('Tap on any header to open it');
+      await openSwipeActions(page, header);
+      await expect(deleteButton(header)).toBeVisible();
+
+      // Scroll whatever scrolls the header list
+      const scrolled = await header.evaluate((element) => {
+        let scroller = element.parentElement;
+        while (scroller && scroller.scrollHeight <= scroller.clientHeight) {
+          scroller = scroller.parentElement;
+        }
+        scroller = scroller || document.scrollingElement;
+        const before = scroller.scrollTop;
+        scroller.scrollTop = before + 30;
+        return scroller.scrollTop - before;
+      });
+      expect(scrolled).toBeGreaterThan(0);
+
+      await expect(deleteButton(header)).toHaveCount(0);
+      await expect(header).toHaveCSS('margin-left', '0px');
+    });
+
+    test('closes on a tap on a table in it, which does not select the table', async ({
+      page,
+      sample,
+    }) => {
+      await sample.expand('Tables');
+      const header = sample.header('Tables');
+      await openSwipeActions(page, header);
+      await expect(deleteButton(header)).toBeVisible();
+
+      await tap(header.locator('.table-part__cell').first());
+
+      await expect(deleteButton(header)).toHaveCount(0);
+      await expect(header).toHaveCSS('margin-left', '0px');
+      await expect(page.locator('.drawer-modal__title', { hasText: 'Edit table' })).toHaveCount(0);
+      await expect(sample.actionDrawer).toHaveCount(0);
+    });
+  });
+
+  // Touch events dispatched like the browser sends them for a finger,
+  // also in the desktop projects. The swipes of the mobile projects use
+  // touch already; taps there use the mouse (Playwright's click()).
+  test.describe('with touch', () => {
+    test.beforeEach(async ({ page }) => {
+      test.skip(!(await supportsTouchEvents(page)), 'The browser cannot create touch events');
+    });
+
+    const TOUCH = { touch: true };
+
+    test('a tap on an open row closes it without selecting it', async ({ page, sample }) => {
+      const header = sample.header('Tap on any header to open it');
+      await openSwipeActions(page, header, TOUCH);
+      await expect(deleteButton(header)).toBeVisible();
+
+      await tap(header.locator('.title-line-text'), TOUCH);
+
+      await expect(deleteButton(header)).toHaveCount(0);
+      await expect(header).toHaveCSS('margin-left', '0px');
+      await expect(sample.actionDrawer).toHaveCount(0);
+      await expect(sample.header('This is a subheader too!')).toHaveCount(0);
+    });
+
+    test('a tap on Delete deletes the header', async ({ page, sample }) => {
+      const header = sample.header('Tap on any header to open it');
+      const id = await header.getAttribute('data-header-id');
+      await openSwipeActions(page, header, TOUCH);
+      await expect(deleteButton(header)).toBeVisible();
+
+      await tap(deleteButton(header), TOUCH);
+
+      await expect(page.locator(`.header[data-header-id="${id}"]`)).toHaveCount(0);
+    });
+
+    test('a swipe that starts on a button moves the row', async ({ page, sample }) => {
+      const header = sample.header('Tap on any header to open it');
+      const id = await header.getAttribute('data-header-id');
+      await openSwipeActions(page, header, TOUCH);
+      await expect(deleteButton(header)).toBeVisible();
+
+      // A swipe right closes the open row
+      await swipe(page, archiveButton(header), 'right', {
+        ...TOUCH,
+        at: 0.5,
+        distance: ACTION_BUTTON_WIDTH / 2,
+      });
+
+      await expect(deleteButton(header)).toHaveCount(0);
+      await expect(header).toHaveCSS('margin-left', '0px');
+      await expect(page.locator(`.header[data-header-id="${id}"]`)).toHaveCount(1);
     });
   });
 });
