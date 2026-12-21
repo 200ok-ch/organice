@@ -439,13 +439,12 @@ sliding.
    :CUSTOM_ID: archiving
    :END:
 
-Swipe a header left and tap *Archive* (see [[#swipe_actions][Swipe actions]]), or
-long-press the refile icon in the header action drawer, to archive the
-header and its subheaders, like =org-archive-subtree-default=
-(=C-c C-x C-a=) in Emacs with the default settings: the subtree always
-moves to the end of =<file>_archive= in the same folder,
-=todo.org_archive= for =todo.org=. A short tap on the refile icon still
-opens the refile dialog. The [[https://organice.200ok.ch/sample][interactive tutorial]] lets you try it.
+Swipe a header left and tap *Archive* (see [[#swipe_actions][Swipe actions]]) to
+archive the header and its subheaders, like
+=org-archive-subtree-default= (=C-c C-x C-a=) in Emacs with the default
+settings: the subtree always moves to the end of =<file>_archive= in
+the same folder, =todo.org_archive= for =todo.org=. The
+[[https://organice.200ok.ch/sample][interactive tutorial]] lets you try it.
 
 The archived header becomes a top-level header; its subheaders move up
 with it. As in Emacs, the properties =ARCHIVE_TIME=, =ARCHIVE_FILE=,
