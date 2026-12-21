@@ -7,13 +7,7 @@ All user visible changes to organice will be documented in this file.
 
 When there are updates to the changelog, you will be notified and see a 'gift' icon appear on the top right corner.
 
-* [2026-12-14 Mon]
-** Added
-*** Open links to emails in Apple Mail
-    - On iPhone, iPad and Mac, links that Emacs mail clients store to an email, such as =mu4e:msgid:...=, open the email in Apple Mail. organice understands the links of mu4e, notmuch, Gnus, Wanderlust, MH-E, Rmail, Mew and VM, as well as =mid:= and ThunderLink links.
-    - Apple Mail has to have the email on that device. On other devices, the links stay as they are.
-    - See "Links to emails" in the documentation.
-    - PR: https://github.com/200ok-ch/organice/pull/1162
+* [2026-12-21 Mon]
 ** Changed
 *** Undo and redo are synced like any other edit
     - With live sync on, undo and redo sync the files they change right away. With live sync off, these files are marked as having unsynced changes until you sync, like after any other edit. Before, undo and redo always pushed, even with live sync off.
@@ -29,6 +23,14 @@ When there are updates to the changelog, you will be notified and see a 'gift' i
 *** Edits during a sync no longer overwrite changes made elsewhere
     - An edit made while a sync was still running pushed all files with unsynced changes, without checking whether they had been changed elsewhere, and overwrote those changes. Now such an edit is synced like any other, and organice asks you when a file was changed elsewhere.
     - PR: https://github.com/200ok-ch/organice/pull/1165
+
+* [2026-12-14 Mon]
+** Added
+*** Open links to emails in Apple Mail
+    - On iPhone, iPad and Mac, links that Emacs mail clients store to an email, such as =mu4e:msgid:...=, open the email in Apple Mail. organice understands the links of mu4e, notmuch, Gnus, Wanderlust, MH-E, Rmail, Mew and VM, as well as =mid:= and ThunderLink links.
+    - Apple Mail has to have the email on that device. On other devices, the links stay as they are.
+    - See "Links to emails" in the documentation.
+    - PR: https://github.com/200ok-ch/organice/pull/1162
 
 * [2026-12-13 Sun]
 ** Added
