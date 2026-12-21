@@ -22,6 +22,14 @@ import { getFileRecord } from '../util/file_store';
 import { localStorageAvailable, readOpennessState } from '../util/settings_persister';
 import { removeNativeCapture } from '../lib/native_captures';
 
+// The text of the loaded file `path`, as it is pushed.
+export const exportFile = (state, path) =>
+  exportOrg({
+    headers: state.org.present.getIn(['files', path, 'headers']),
+    linesBeforeHeadings: state.org.present.getIn(['files', path, 'linesBeforeHeadings']),
+    dontIndent: state.base.get('shouldNotIndentOnExport'),
+  });
+
 export const parseFile = (path, contents) => (dispatch, getState) => {
   // Asynchronous, never throws: a failed write of the local copy must
   // not fail the sync.
@@ -160,15 +168,7 @@ const doSync = ({
 
       if (isAfter(lastSyncAt, lastServerModifiedAt) || forceAction === 'push') {
         if (isDirty) {
-          const contents = exportOrg({
-            headers: getState().org.present.getIn(['files', path, 'headers']),
-            linesBeforeHeadings: getState().org.present.getIn([
-              'files',
-              path,
-              'linesBeforeHeadings',
-            ]),
-            dontIndent: getState().base.get('shouldNotIndentOnExport'),
-          });
+          const contents = exportFile(getState(), path);
           client
             .updateFile(path, contents)
             .then(() => {
@@ -181,16 +181,7 @@ const doSync = ({
               dispatch(setLastSyncAt(addSeconds(new Date(), 5), path));
               // Edits made while the push was in progress are not on the
               // server yet: keep the file unsynced and push them next.
-              const editedDuringPush =
-                exportOrg({
-                  headers: getState().org.present.getIn(['files', path, 'headers']),
-                  linesBeforeHeadings: getState().org.present.getIn([
-                    'files',
-                    path,
-                    'linesBeforeHeadings',
-                  ]),
-                  dontIndent: getState().base.get('shouldNotIndentOnExport'),
-                }) !== contents;
+              const editedDuringPush = exportFile(getState(), path) !== contents;
               if (editedDuringPush) {
                 saveSyncedFile(getState(), path);
                 dispatch(sync({ path }));

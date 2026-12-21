@@ -8,6 +8,7 @@ import {
 import {
   addNewFile,
   archiveSubtree,
+  exportFile,
   fileErrorMessage,
   parseFile,
   releaseNativeCaptureForFile,
@@ -34,7 +35,6 @@ import {
 } from '../lib/org_utils';
 
 import { addSeconds, isAfter, parseISO } from 'date-fns';
-import { exportOrg } from '../lib/export_org';
 import { saveSyncedFile } from '../util/file_persister';
 import orgReducer from '../reducers/org';
 
@@ -293,16 +293,6 @@ export const createFile = (path, content) => {
 // Archiving into the same file runs one after the other.
 const archivingInProgress = {};
 
-const exportOrgFile = (orgState, path, dontIndent) =>
-  exportOrg({
-    headers: orgState.getIn(['files', path, 'headers']),
-    linesBeforeHeadings: orgState.getIn(['files', path, 'linesBeforeHeadings']),
-    dontIndent,
-  });
-
-const exportFile = (state, path) =>
-  exportOrgFile(state.org.present, path, state.base.get('shouldNotIndentOnExport'));
-
 const hasHeader = (state, path, headerId) => {
   const headers = state.org.present.getIn(['files', path, 'headers']);
   return !!headers && indexOfHeaderWithId(headers, headerId) !== -1;
@@ -506,10 +496,9 @@ export const archiveHeader = (path, headerId) => (dispatch, getState) => {
     }
     // The archive file after the move, computed without changing the store
     const action = archiveSubtree(path, headerId, archivePath, new Date());
-    const pushedContents = exportOrgFile(
-      orgReducer(state.org.present, action),
-      archivePath,
-      state.base.get('shouldNotIndentOnExport')
+    const pushedContents = exportFile(
+      { ...state, org: { present: orgReducer(state.org.present, action) } },
+      archivePath
     );
     const archiveFileBefore = state.org.present.getIn(['files', archivePath]);
     const pushStartedAt = new Date();
