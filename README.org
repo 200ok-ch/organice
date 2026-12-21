@@ -415,53 +415,33 @@ moves to the end of =<file>_archive= in the same folder,
 =todo.org_archive= for =todo.org=. A short tap still opens the refile
 dialog. The [[https://organice.200ok.ch/sample][interactive tutorial]] lets you try it.
 
-The archived header becomes a top-level header, and its subheaders keep
-their levels relative to it. Like Emacs, organice keeps the context of
-the header in the properties =ARCHIVE_TIME=, =ARCHIVE_FILE=,
+The archived header becomes a top-level header; its subheaders move up
+with it. As in Emacs, the properties =ARCHIVE_TIME=, =ARCHIVE_FILE=,
 =ARCHIVE_OLPATH= (the parent headers), =ARCHIVE_CATEGORY=,
-=ARCHIVE_TODO= and =ARCHIVE_ITAGS= (the inherited tags). The TODO
-keyword stays as it is.
+=ARCHIVE_TODO= and =ARCHIVE_ITAGS= (the inherited tags) record where it
+came from.
 
-Archiving needs a connection to the sync back-end. Before it moves
-anything, organice gets the current archive file from the server, so
-that it never archives into an outdated copy: it loads the archive file
-again, or, when the archive file has changes that are not saved yet,
-saves them first. A copy of the archive file that organice keeps for
-offline use is not enough. When the archive file does not exist yet,
-organice creates it with the same first lines as Emacs. When organice
-is offline, or it cannot load, save or create the archive file, or the
-archive file changed both here and on the server, it shows "Not
-archived" with the reason and changes nothing.
+- Archiving needs a connection, also when organice keeps an offline
+  copy of the archive file. organice creates the archive file when there
+  is none.
+- If the archive file cannot be loaded or saved, or was changed both
+  here and on the server, organice shows "Not archived" with the reason
+  and changes nothing.
+- organice saves the archive file first, then the file the header came
+  from. Until that second file is saved, the header is in both files on
+  the server.
+- Undo puts the header back, redo archives it again. In most cases, only
+  the last archive action can be undone, and no change before it.
+- Undo saves both files at the same time. If the file the header came
+  from cannot be saved, the header is only in organice until the next
+  sync.
 
-organice saves the archive file with the header on the server first,
-and only then moves the header in organice; the file the header came
-from is then synced like after any other change. So the header is
-never missing from both files on the server: at worst, when the file it
-came from cannot be saved afterwards (for example because organice was
-closed or went offline), the header is in both files until that file is
-synced. When the header was changed while the archive file was being
-saved, the archive file gets the changed header as an unsaved change,
-which the next sync saves.
-
-Archiving can be undone and redone with the undo and redo buttons, like
-any other change: undo puts the header back into its file and removes
-it from the archive file, redo archives it again. With live sync,
-organice then saves both files right away; when one of them was
-changed elsewhere in the meantime, it asks whether to pull or push, as
-after any other change. With live sync off, both files have unsaved
-changes until you sync. Undo and redo save the two files at the same
-time, not one after the other: when one of them cannot be saved, the
-header can be missing from both files on the server until that file is
-synced. For example, when the file the header came from was changed
-elsewhere, undo asks whether to pull or push that file, while the
-archive file is already saved without the header; choosing "pull" then
-discards the header.
-
-Archiving loads or creates the archive file, which starts the undo
-history again: after archiving, neither earlier archive actions nor any
-other earlier change can be undone. Only when the archive file has
-unsaved changes, organice saves them instead of loading it, and the
-history stays.
+*Undo can lose the header if the file it came from was changed
+elsewhere in the meantime.* organice then reports a sync conflict for
+that file. "Pull latest version from server" discards the header,
+because undo has already removed it from the archive file. "Overwrite
+server version" keeps the header, but discards the changes made
+elsewhere.
 
 * Customization
   :PROPERTIES:
