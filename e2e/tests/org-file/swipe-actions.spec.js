@@ -10,7 +10,6 @@ import {
 import {
   ACTION_BUTTON_WIDTH,
   ADVANCE_DISTANCE,
-  EDGE_GUARD_WIDTH,
   OPEN_OFFSET,
   OPEN_THRESHOLD,
   SCROLL_CLOSE_DISTANCE,
@@ -129,13 +128,9 @@ test.describe('Swipe actions', () => {
       await expect(header).toHaveCSS('margin-left', `-${OPEN_OFFSET}px`);
 
       // Only as far as an open row needs; a closed row would just open.
-      // Start in the middle of the visible row, not on the buttons.
+      // The swipe starts on the Delete button.
       const distance = fullSwipeDistance(rowWidth) - OPEN_OFFSET + MARGIN;
-      const box = await header.boundingBox();
-      const rowLeft = Math.max(box.x, EDGE_GUARD_WIDTH);
-      const rowRight = box.x + box.width - OPEN_OFFSET;
-      const at = ((rowLeft + rowRight) / 2 - box.x) / box.width;
-      await swipe(page, header, 'left', { distance, at, ...SLOW });
+      await swipe(page, header, 'left', { distance, ...SLOW });
 
       await expect(page.locator(`.header[data-header-id="${id}"]`)).toHaveCount(0);
     });
