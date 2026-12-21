@@ -70,9 +70,11 @@
   color: var(--base00);
 }
 
-/* Armed: a release advances the TODO state. Snaps, no fade. */
+/* Armed: a release advances the TODO state. Snaps, no fade. The
+   colours of the swipe actions are fixed, not from the theme: white on
+   them has a contrast of at least 4.5:1 in every theme. */
 .left-swipe-action-container--armed {
-  background-color: var(--green);
+  background-color: #008000;
   color: white;
 }
 
@@ -123,12 +125,12 @@
 }
 
 .swipe-action-button--archive {
-  background-color: var(--base01);
-  color: var(--base3);
+  background-color: #5f6b7a;
+  color: white;
 }
 
 .swipe-action-button--delete {
-  background-color: var(--red);
+  background-color: #d32f2f;
   color: white;
 }
 
