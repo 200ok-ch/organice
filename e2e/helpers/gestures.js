@@ -32,9 +32,8 @@ export const MARGIN = 20;
 // closes it.
 //
 // expect.poll reads for the first time at once: `previous` starts empty,
-// so that the two reads that are compared are 100 ms apart. A scroll may
-// arrive late; `isExpected` tells whether the box is where it should be.
-const restingBox = async (locator, isExpected = () => true) => {
+// so that the two reads that are compared are 100 ms apart.
+const restingBox = async (locator) => {
   let previous = null;
   await expect
     .poll(
@@ -44,8 +43,7 @@ const restingBox = async (locator, isExpected = () => true) => {
           !!previous &&
           !!current &&
           current.y === previous.y &&
-          current.height === previous.height &&
-          isExpected(current);
+          current.height === previous.height;
         previous = current;
         return isResting;
       },
@@ -74,10 +72,10 @@ const restingBox = async (locator, isExpected = () => true) => {
  * Playwright's touchscreen only supports tap(), so touch events are
  * dispatched directly, to the element of `locator`.
  *
- * The header is scrolled into view only when it is not in the viewport
- * from top to bottom. An open row sticks out of the viewport on the left,
- * which may make browsers scroll it into view (and so close it) when
- * Playwright asks them to.
+ * The header is scrolled to the middle of the viewport only when it is not
+ * in view from top to bottom, clear of the sticky header bar. An open row
+ * sticks out of the viewport on the left, which may make browsers scroll it
+ * into view (and so close it) when Playwright asks them to.
  */
 export const swipe = async (
   page,
@@ -86,14 +84,12 @@ export const swipe = async (
   { distance, hold = 0, at, touch = isMobileProject() } = {}
 ) => {
   const { height: viewportHeight } = page.viewportSize();
-  const isInView = (box) => !!box && box.y >= 0 && box.y + box.height <= viewportHeight;
+  const headerBar = await page.locator('.header-bar').boundingBox();
   let box = await restingBox(locator);
-  if (!isInView(box)) {
-    await locator.scrollIntoViewIfNeeded();
-    // A header taller than the viewport never fits into it
-    box = await restingBox(locator, ({ y, height }) => y < viewportHeight && y + height > 0);
+  if (box.y < headerBar.y + headerBar.height || box.y + box.height > viewportHeight) {
+    await locator.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+    box = await restingBox(locator);
   }
-  expect(box).toBeTruthy();
 
   const y = box.y + Math.min(box.height / 2, 15);
   const rowWidth = box.width;
