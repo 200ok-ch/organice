@@ -219,9 +219,10 @@ and label: **Archive** (inner, neutral colour of the theme) and
 - **Closing on scrolling, narrowed (CI).** Firefox failed and flaked on
   taps on an open row (#1168 "tapping Archive does not tick", #1169
   "closes on a tap on the row"): Playwright's `click()` scrolls its
-  target into view first, Firefox sends a `scroll` event for it even
-  when little or nothing moves, and the row closed before the click, so
-  the click went to the closed row. Now a `scroll` event closes the row
+  target into view first; in Firefox that scrolled something, and the
+  row closed before the click, so the click went to the closed row
+  (read from the code and the Playwright log, not reproduced: Firefox
+  runs only in CI). Now a `scroll` event closes the row
   only when the row's viewport top (`getBoundingClientRect().top`,
   remembered when it opens) has moved by more than
   `SCROLL_CLOSE_DISTANCE` (10 px, `src/lib/swipe_gesture.js`). Scroll
