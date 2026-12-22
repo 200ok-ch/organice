@@ -13,6 +13,7 @@
     "@capacitor/app": "^9.0.2",
     "@capacitor/browser": "^9.0.2",
     "@capacitor/core": "^9.0.0",
+    "@capacitor/haptics": "^9.0.0",
     "@capacitor/ios": "^9.0.0",
     "@capacitor/local-notifications": "^9.0.0",
     "@fortawesome/fontawesome-free": "5.1.1",
