@@ -80,7 +80,11 @@ describe('org actions', () => {
       let remote = '* Synced\n';
       const client = {
         getFileContentsAndMetadata: jest.fn(() =>
-          Promise.resolve({ contents: remote, lastModifiedAt: '2020-01-01T00:00:00.000Z' })
+          Promise.resolve({
+            contents: remote,
+            lastModifiedAt: '2020-01-01T00:00:00.000Z',
+            version: `version of ${remote}`,
+          })
         ),
         updateFile: jest.fn(
           (_, contents) =>
@@ -124,7 +128,8 @@ describe('org actions', () => {
       expect(client.updateFile).toHaveBeenCalledTimes(2);
       expect(client.updateFile).toHaveBeenLastCalledWith(
         '/a.org',
-        expect.stringContaining('Edited during push')
+        expect.stringContaining('Edited during push'),
+        { version: 'version of * Main\n' }
       );
     });
   });

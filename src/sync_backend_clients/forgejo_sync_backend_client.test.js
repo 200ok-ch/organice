@@ -6,6 +6,7 @@ import createForgejoSyncBackendClient, {
   forgejoRepositoriesFromURL,
   unicodeToBase64,
 } from './forgejo_sync_backend_client';
+import FileChangedError from './file_changed_error';
 import { persistField } from '../util/settings_persister';
 
 describe('Parses Forgejo repository from URL', () => {
@@ -152,6 +153,90 @@ describe('Forgejo client', () => {
       expect(error.status).toBeUndefined();
     }
   );
+
+  describe('writing files', () => {
+    const lastRequest = () => {
+      const [url, { method, body }] = globalThis.fetch.mock.calls.slice(-1)[0];
+      return { url, method, body: JSON.parse(body) };
+    };
+
+    test('a download returns the blob SHA as the version, not from the cache', async () => {
+      globalThis.fetch.mockResolvedValue(
+        response(200, {
+          content: unicodeToBase64('* A\n'),
+          last_commit_when: '2026-10-09T10:00:00Z',
+          sha: 'sha-1',
+        })
+      );
+      expect(await createForgejoSyncBackendClient().getFileContentsAndMetadata('/a.org')).toEqual({
+        contents: '* A\n',
+        lastModifiedAt: '2026-10-09T10:00:00Z',
+        version: 'sha-1',
+      });
+      expect(globalThis.fetch.mock.calls[0][1].cache).toEqual('no-store');
+    });
+
+    test('updateFile replaces only the given version, without asking for the current one', async () => {
+      globalThis.fetch.mockResolvedValue(response(200));
+      await createForgejoSyncBackendClient().updateFile('/a.org', '* B\n', { version: 'sha-1' });
+      expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+      expect(lastRequest()).toMatchObject({
+        method: 'PUT',
+        body: { sha: 'sha-1', content: unicodeToBase64('* B\n') },
+      });
+    });
+
+    test('updateFile without a version overwrites the current one', async () => {
+      globalThis.fetch
+        .mockResolvedValueOnce(response(200, { sha: 'current' }))
+        .mockResolvedValueOnce(response(200));
+      await createForgejoSyncBackendClient().updateFile('/a.org', '* B\n');
+      expect(lastRequest()).toMatchObject({ method: 'PUT', body: { sha: 'current' } });
+    });
+
+    test.each([
+      [409, 'sha does not match [given: sha-1, expected: sha-2]'],
+      // Older versions
+      [422, 'sha does not match [given: sha-1, expected: sha-2]'],
+    ])('updateFile rejects with FileChangedError for %i "%s"', async (status, message) => {
+      globalThis.fetch.mockResolvedValue(response(status, { message }));
+      await expect(
+        createForgejoSyncBackendClient().updateFile('/a.org', '* B\n', { version: 'sha-1' })
+      ).rejects.toBeInstanceOf(FileChangedError);
+    });
+
+    test.each([
+      [422, 'branch already exists [name: main]'],
+      [403, 'Access'],
+      [500, ''],
+    ])('updateFile rejects with other errors as they are: %i "%s"', async (status, message) => {
+      globalThis.fetch.mockResolvedValue(response(status, { message }));
+      const error = await createForgejoSyncBackendClient()
+        .updateFile('/a.org', '* B\n', { version: 'sha-1' })
+        .catch((error) => error);
+      expect(error).not.toBeInstanceOf(FileChangedError);
+      expect(error.message).toMatch(`Status code: ${status}`);
+    });
+
+    test('createFile rejects with FileChangedError when the file exists', async () => {
+      globalThis.fetch.mockResolvedValue(
+        response(422, { message: 'repository file already exists [path: a.org]' })
+      );
+      await expect(
+        createForgejoSyncBackendClient().createFile('/a.org', '* A\n')
+      ).rejects.toBeInstanceOf(FileChangedError);
+    });
+
+    test('createFile rejects with other errors as they are', async () => {
+      globalThis.fetch.mockResolvedValue({
+        ...response(502),
+        json: () => Promise.reject(new SyntaxError('Unexpected token <')),
+      });
+      await expect(createForgejoSyncBackendClient().createFile('/a.org', '* A\n')).rejects.toThrow(
+        'Status code: 502'
+      );
+    });
+  });
 
   describe('getFileContents', () => {
     test('rejects without an error when the file does not exist', async () => {

@@ -27,6 +27,7 @@ import {
   putListingRecord,
 } from '../util/file_store';
 import { createGitlabOAuth } from '../sync_backend_clients/gitlab_sync_backend_client';
+import FileChangedError from '../sync_backend_clients/file_changed_error';
 import { cancelAllNotifications } from '../lib/native_notifications';
 import {
   archiveFilePreamble,
@@ -307,13 +308,20 @@ const pushContents = (path, contents, expectedContents = null) => (dispatch, get
     expectedContents === null
       ? hasUnknownChanges(getState().org.present.getIn(['files', path], Map()), serverVersion)
       : contentsOnServer(serverVersion.contents) !== contentsOnServer(expectedContents);
+  const changedElsewhere = `${path} was changed elsewhere.`;
   return client.getFileContentsAndMetadata(path).then(
     (serverVersion) =>
       hasChanged(serverVersion)
-        ? Promise.reject(`${path} was changed elsewhere.`)
+        ? Promise.reject(changedElsewhere)
         : client
-            .updateFile(path, contents)
-            .catch((error) => Promise.reject(`Could not save ${path}: ${error}.`)),
+            .updateFile(path, contents, { version: serverVersion.version })
+            .catch((error) =>
+              Promise.reject(
+                error instanceof FileChangedError
+                  ? changedElsewhere
+                  : `Could not save ${path}: ${error}.`
+              )
+            ),
     (error) =>
       Promise.reject(
         error === undefined

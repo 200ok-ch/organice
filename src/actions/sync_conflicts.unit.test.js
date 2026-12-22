@@ -9,6 +9,7 @@ import { getFileRecord, putFileRecord } from '../util/file_store';
 import { overwriteServerVersion, setPath, sync, updateHeaderTitle } from './org';
 import { closePopup } from './base';
 import { downloadFile } from './sync_backend';
+import FileChangedError from '../sync_backend_clients/file_changed_error';
 
 // Local copies of files, in memory. Plain functions, because the Jest
 // configuration resets mocks before every test.
@@ -29,28 +30,63 @@ jest.mock('../util/file_store', () => {
 });
 
 // A sync back-end with one file. `clockAhead` is how much its clock is
-// ahead of the one of the browser. The next push fails for organice with
-// `loseNextAnswer`, although it arrives.
-const createBackend = (initialContents, { clockAhead = 0 } = {}) => {
+// ahead of the one of the browser. Like a real one, it gives every version
+// a name, and refuses a push that was made from another version unless
+// `hasConditions` is false. The next push
+//  - fails for organice although it arrives, with `loseNextAnswer`,
+//  - fails for organice and only arrives when the function returned by
+//    `delayNextPush` is called,
+//  - finds the text that `changeBeforeNextPush` is called with.
+const createBackend = (initialContents, { clockAhead = 0, hasConditions = true } = {}) => {
   const file = {};
+  let writes = 0;
   const write = (contents) => {
+    writes += 1;
     file.contents = contents;
     file.lastModifiedAt = new Date(Date.now() + clockAhead).toISOString();
+    file.version = hasConditions ? `version ${writes}` : undefined;
   };
   write(initialContents);
 
+  let onNextPush = null;
   const backend = {
     contents: () => file.contents,
     changeElsewhere: write,
-    loseNextAnswer: () => (backend.losesAnswer = true),
-    losesAnswer: false,
+    loseNextAnswer: () => {
+      onNextPush = (push) => {
+        push();
+        throw new TypeError('Load failed');
+      };
+    },
+    delayNextPush: () => {
+      let latePush;
+      onNextPush = (push) => {
+        latePush = push;
+        throw new TypeError('Load failed');
+      };
+      return () => latePush();
+    },
+    changeBeforeNextPush: (contents) => {
+      onNextPush = (push) => {
+        write(contents);
+        push();
+      };
+    },
     getFileContents: jest.fn(async () => file.contents),
     getFileContentsAndMetadata: jest.fn(async () => ({ ...file })),
-    updateFile: jest.fn(async (_, contents) => {
-      write(contents);
-      if (backend.losesAnswer) {
-        backend.losesAnswer = false;
-        throw new TypeError('Load failed');
+    updateFile: jest.fn(async (_, contents, { version } = {}) => {
+      const push = () => {
+        if (version !== file.version) {
+          throw new FileChangedError();
+        }
+        write(contents);
+      };
+      const interfere = onNextPush;
+      onNextPush = null;
+      if (interfere) {
+        interfere(push);
+      } else {
+        push();
       }
     }),
   };
@@ -66,6 +102,13 @@ const createStoreWith = (backend, { shouldLiveSync = true } = {}) => {
 
 const flushPromises = async () => {
   for (let i = 0; i < 20; i++) await Promise.resolve();
+};
+
+// Runs the first sync after an edit, not the debounced ones.
+const runDueTimers = async () => {
+  await flushPromises();
+  jest.advanceTimersByTime(0);
+  await flushPromises();
 };
 
 // Runs everything that is due: debounced saves and syncs, pushes,
@@ -278,6 +321,126 @@ describe('sync conflicts', () => {
     expect(backend.contents()).toEqual('* Whole\n');
   });
 
+  describe('a push that the server refuses', () => {
+    it('asks when the file changed elsewhere between the download and the push', async () => {
+      const backend = createBackend('* A\n');
+      const store = await openFile(backend);
+      const shownMessages = [];
+      store.subscribe(() => shownMessages.push(store.getState().base.get('loadingMessage')));
+      backend.changeBeforeNextPush('* Changed elsewhere\n');
+
+      editTitle(store, path, 'Edited');
+      await settle();
+
+      expect(activePopupType(store)).toEqual('sync-confirmation');
+      expect(activePopup(store).getIn(['data', 'serverContents'])).toEqual('* Changed elsewhere\n');
+      expect(backend.contents()).toEqual('* Changed elsewhere\n');
+      expect(titlesOf(store, path)).toEqual(['Edited']);
+      expect(fileOf(store, path).get('isDirty')).toBe(true);
+      expect(shownMessages.filter((message) => /error/.test(message))).toEqual([]);
+      expect(store.getState().base.get('isLoading').toJS()).toEqual([]);
+
+      await overwrite(store);
+      expect(backend.contents()).toEqual('* Edited\n');
+    });
+
+    it('asks again when the file changes right before it is overwritten', async () => {
+      const backend = createBackend('* A\n');
+      const store = await openFile(backend);
+      backend.changeElsewhere('* Changed elsewhere\n');
+      editTitle(store, path, 'Edited');
+      await settle();
+
+      backend.changeBeforeNextPush('* Changed again\n');
+      await overwrite(store);
+
+      expect(activePopupType(store)).toEqual('sync-confirmation');
+      expect(backend.contents()).toEqual('* Changed again\n');
+    });
+
+    it('is no conflict when the file has the same text now', async () => {
+      const backend = createBackend('* A\n');
+      const store = await openFile(backend);
+      backend.changeBeforeNextPush('* Edited\n');
+
+      editTitle(store, path, 'Edited');
+      await settle();
+
+      expect(activePopupType(store)).toBeUndefined();
+      expect(fileOf(store, path).get('isDirty')).toBe(false);
+    });
+
+    it('shows an error when the server refuses every push', async () => {
+      const backend = createBackend('* A\n');
+      const store = await openFile(backend);
+      const shownMessages = [];
+      store.subscribe(() => shownMessages.push(store.getState().base.get('loadingMessage')));
+      backend.updateFile.mockImplementation(() => Promise.reject(new FileChangedError()));
+
+      editTitle(store, path, 'Edited');
+      await settle();
+
+      expect(shownMessages).toContain(
+        `There was an error pushing the file ${path}: FileChangedError: The file changed on the server.`
+      );
+      expect(fileOf(store, path).get('isDirty')).toBe(true);
+    });
+  });
+
+  describe('a push that arrives after organice gave it up', () => {
+    it('does not overwrite a newer push', async () => {
+      const backend = createBackend('* A\n');
+      const store = await openFile(backend);
+      const arrive = backend.delayNextPush();
+
+      editTitle(store, path, 'Edited');
+      await runDueTimers();
+      editTitle(store, path, 'Edited twice');
+      await settle();
+      expect(backend.contents()).toEqual('* Edited twice\n');
+
+      expect(arrive).toThrow(FileChangedError);
+      expect(backend.contents()).toEqual('* Edited twice\n');
+      expect(activePopupType(store)).toBeUndefined();
+    });
+
+    it('is no conflict when it arrives before the newer push', async () => {
+      const backend = createBackend('* A\n');
+      const store = await openFile(backend);
+      const arrive = backend.delayNextPush();
+
+      editTitle(store, path, 'Edited');
+      await runDueTimers();
+      editTitle(store, path, 'Edited twice');
+      const { getFileContentsAndMetadata } = backend;
+      const download = getFileContentsAndMetadata.getMockImplementation();
+      getFileContentsAndMetadata.mockImplementationOnce(async (...args) => {
+        const downloaded = await download(...args);
+        arrive();
+        return downloaded;
+      });
+      await settle();
+
+      expect(activePopupType(store)).toBeUndefined();
+      expect(backend.contents()).toEqual('* Edited twice\n');
+      expect(fileOf(store, path).get('isDirty')).toBe(false);
+    });
+  });
+
+  it('syncs with a server that has no versions', async () => {
+    const backend = createBackend('* A\n', { hasConditions: false });
+    const store = await openFile(backend);
+
+    editTitle(store, path, 'Edited');
+    await settle();
+    expect(backend.contents()).toEqual('* Edited\n');
+
+    backend.changeElsewhere('* Changed elsewhere\n');
+    editTitle(store, path, 'Edited twice');
+    await settle();
+    expect(activePopupType(store)).toEqual('sync-confirmation');
+  });
+
   // E.g. because iOS stopped the request in the background.
   describe('a push that arrived although it seemed to fail', () => {
     it('counts as synced', async () => {
@@ -304,9 +467,7 @@ describe('sync conflicts', () => {
       backend.loseNextAnswer();
 
       editTitle(store, path, 'Edited');
-      await flushPromises();
-      jest.advanceTimersByTime(0);
-      await flushPromises();
+      await runDueTimers();
       expect(backend.contents()).toEqual('* Edited\n');
       editTitle(store, path, 'Edited twice');
       await settle();
@@ -322,9 +483,7 @@ describe('sync conflicts', () => {
       backend.loseNextAnswer();
 
       editTitle(store, path, 'Edited');
-      await flushPromises();
-      jest.advanceTimersByTime(0);
-      await flushPromises();
+      await runDueTimers();
       store.dispatch(ActionCreators.undo());
       await settle();
 
@@ -338,9 +497,7 @@ describe('sync conflicts', () => {
       backend.loseNextAnswer();
 
       editTitle(store, path, 'Edited');
-      await flushPromises();
-      jest.advanceTimersByTime(0);
-      await flushPromises();
+      await runDueTimers();
       backend.changeElsewhere('* Changed elsewhere\n');
       editTitle(store, path, 'Edited twice');
       await settle();
