@@ -13,6 +13,8 @@ When there are updates to the changelog, you will be notified and see a 'gift' i
     - Swipe a header left and tap Archive to move it and its subheaders from =todo.org= to =todo.org_archive=, like =org-archive-subtree-default= in Emacs.
     - Undo brings back the header you archived last.
     - PR: https://github.com/200ok-ch/organice/pull/1164
+*** iOS app and Chrome on Android: the phone vibrates when a long-press or swipe takes effect
+    - PR: https://github.com/200ok-ch/organice/pull/1168
 ** Changed
 *** Swiping a header left shows Archive and Delete
     - Only a swipe all the way to the left still deletes right away.
