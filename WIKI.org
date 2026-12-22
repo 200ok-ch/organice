@@ -215,6 +215,39 @@
  RewriteCond %{REQUEST_METHOD} !PUT
  #+END_EXAMPLE
 
+***** Protecting changes made during an upload
+      :PROPERTIES:
+      :CUSTOM_ID: webdav_conditional_uploads
+      :END:
+
+  organice uploads a file with the header =If-Match=, and a new file
+  with =If-None-Match=. The server then refuses to overwrite a version
+  that organice has not seen, and organice [[#sync_conflicts][asks you]] what to do.
+
+  If organice and your WebDAV server are on different domains, the
+  server has to allow both headers. Add them to the list that it
+  already sends:
+
+  #+BEGIN_EXAMPLE
+  Access-Control-Allow-Headers: ...,Authorization,Depth,If-Match,If-None-Match
+  #+END_EXAMPLE
+
+  Without them, organice still saves your files, but without this
+  protection: a change that somebody else makes at the same moment as
+  organice uploads can be overwritten. The JavaScript console then
+  shows "organice cannot use the header If-Match". organice tries again
+  the next time it is loaded.
+
+  Changes made elsewhere before a synchronization are found on every
+  server. These servers cannot protect the moment of the upload:
+
+  - nginx with =nginx-dav-ext-module=: it doesn't send ETags in its
+    listings, so organice cannot name the version it knows.
+  - Servers based on Go's =x/net/webdav=, for example =hacdias/webdav=:
+    they ignore =If-Match=.
+  - Apache in the first second after a file was written: its ETag is a
+    weak one then, which =If-Match= never accepts.
+
 ***** Symlinks don't work
 
   Unfortunately, [[https://serverfault.com/questions/453807/best-practice-to-link-with-webdav-as-followsymlinks-doesn-t-allow-to-show-symli][symlink support never made it into Apache's =mod_dav=]].
@@ -690,6 +723,59 @@ We have already migrated from node-sass to sass in the past.
 With parcel, we have sass functionality integrated, once again. In
 case we ever need it, again, here's the commit removing all manual
 sass logic: 26fc36d0
+
+
+*** adr-005-compare-contents-write-conditionally
+:PROPERTIES:
+:CUSTOM_ID: adr-005
+:END:
+**** Compare contents, write conditionally
+
+***** Context
+
+Before an upload, organice has to know whether the file changed on the
+synchronization back-end since the last synchronization. It used to
+compare the modification time on the server with the time of the
+browser. Clocks that differ led to conflicts that didn't exist, and a
+change made between this check and the upload was overwritten.
+
+All back-ends have versions (=rev=, ETag, last commit, blob =sha=) and
+can refuse an upload when the version is not the expected one. But a
+WebDAV server doesn't reliably return the version of an upload, and
+asking for it afterwards can return the version of somebody else.
+
+***** Decision
+
+- organice stores the text of the last synchronization per file
+  (=syncedContents=). The file changed on the back-end if its text
+  differs from that.
+- =getFileContentsAndMetadata= returns the =version= of the text it
+  downloaded. The upload of the same synchronization passes it to
+  =updateFile=, which rejects with =FileChangedError= if the back-end
+  has another version by then. Versions are never stored.
+- =updateFile= without a =version= overwrites. =createFile= never
+  replaces an existing file.
+- organice also remembers the texts that it sent without getting an
+  answer (=unconfirmedPushes=). If one of them turns up on the
+  back-end, it is no conflict.
+
+***** Status
+
+   Accepted
+
+***** Consequences
+
+- Clocks no longer matter, and all back-ends share one comparison.
+- Each file is stored twice in the browser, and every upload needs a
+  download before it.
+- It relies on the back-end returning exactly the text that it was
+  sent.
+- A client for a new back-end has to return a =version= and check it.
+  Without one, only the moment of the upload is unprotected.
+- WebDAV servers that cannot check a version keep working [[#webdav_conditional_uploads][without this
+  protection]].
+- The last common text is known, so organice could merge changes in
+  the future.
 
 
 * Building this documentation

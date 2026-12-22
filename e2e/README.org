@@ -154,6 +154,20 @@ webdavMock.addMockFile('/test.org', '* TODO Test task\n');
 webdavMock.clearMockFiles();
 #+END_SRC
 
+The mock gives every version of a file its own ETag and answers an
+upload with an outdated =If-Match=, or with =If-None-Match= for an
+existing file, with the status 412. For tests of sync conflicts:
+
+#+BEGIN_SRC javascript
+// Somebody else changes the file right before the next upload of it,
+// after organice has checked it.
+webdavMock.changeBeforeNextPut('/test.org', '* Changed elsewhere\n');
+
+// The server's CORS configuration doesn't allow the headers If-Match and
+// If-None-Match: requests with them fail like without network.
+webdavMock.blockConditions = true;
+#+END_SRC
+
 **** Signing in
 
 To sign in without the form, set =authenticatedSyncService=,
