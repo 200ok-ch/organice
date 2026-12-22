@@ -487,6 +487,7 @@ describe('opening a file whose unsynced local copy was not loaded', () => {
       path: '/a.org',
       syncedContents: '* Synced\n',
       lastSyncAt: new Date('2026-01-01T00:00:00.000Z'),
+      unconfirmedPushes: [],
     });
     expect(await fileStore.getFileRecord('/a.org')).toMatchObject({
       contents: '* Unsynced edits\n',

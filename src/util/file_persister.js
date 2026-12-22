@@ -1,5 +1,6 @@
 import { debounce } from 'lodash';
-import { parseISO, addSeconds } from 'date-fns';
+import { List } from 'immutable';
+import { parseISO } from 'date-fns';
 import { localStorageAvailable } from '../util/settings_persister';
 import { exportOrg } from '../lib/export_org';
 import { parseFile } from '../reducers/org';
@@ -78,7 +79,7 @@ export const saveFileContents = async (state, path, contents) => {
       contents,
       isDirty: false,
       syncedContents: contentsOnServer(contents),
-      lastSyncAt: addSeconds(new Date(), 5).toISOString(),
+      lastSyncAt: new Date().toISOString(),
     };
     await putFileRecord(record, { protectedPaths: protectedPathsOf(state) });
   } catch (error) {
@@ -105,6 +106,9 @@ const saveFileFromState = (state, path, onFailure) => {
     contents,
     isDirty,
     syncedContents: state.org.present.getIn(['files', path, 'syncedContents']),
+    unconfirmedPushes: state.org.present
+      .getIn(['files', path, 'unconfirmedPushes'], List())
+      .toArray(),
     lastSyncAt: lastSyncAt && !isNaN(lastSyncAt) ? lastSyncAt.toISOString() : null,
   };
   persistLegacyIsDirty(isDirty, path);
@@ -218,7 +222,8 @@ export const readCachedFiles = async () => {
 };
 
 export const loadCachedFiles = (state, files = []) => {
-  files.forEach(({ path, contents, isDirty, syncedContents, lastSyncAt }) => {
+  files.forEach((record) => {
+    const { path, contents, isDirty, syncedContents, unconfirmedPushes, lastSyncAt } = record;
     if (!contents) return;
     state.org.present = state.org.present.update((org) => parseFile(org, { path, contents }));
     state.org.present = state.org.present.setIn(
@@ -226,6 +231,10 @@ export const loadCachedFiles = (state, files = []) => {
       lastSyncAt ? parseISO(lastSyncAt) : undefined
     );
     state.org.present = state.org.present.setIn(['files', path, 'syncedContents'], syncedContents);
+    state.org.present = state.org.present.setIn(
+      ['files', path, 'unconfirmedPushes'],
+      List(unconfirmedPushes)
+    );
     state.org.present = state.org.present.setIn(['files', path, 'isDirty'], !!isDirty);
   });
   return state;

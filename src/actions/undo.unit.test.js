@@ -38,8 +38,7 @@ jest.mock('../util/file_store', () => {
 });
 
 // A sync back-end in memory. Like a real one, it sets the modification
-// time of a file on every write, so that the conflict check of `sync`
-// compares real times. With `holdPushes`, pushes only arrive on the
+// time of a file on every write. With `holdPushes`, pushes only arrive on the
 // server when `finishPushes` is called.
 const createBackend = (initialFiles, { holdPushes = false } = {}) => {
   const files = {};
