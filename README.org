@@ -464,6 +464,22 @@ because undo has already removed it from the archive file. "Overwrite
 server version" keeps the header, but discards the changes made
 elsewhere.
 
+** Haptic feedback
+   :PROPERTIES:
+   :CUSTOM_ID: haptic_feedback
+   :END:
+
+In the [[#ios_app][iOS app]] and in Chrome on Android, the phone vibrates briefly when
+
+- a long-press picks up a header, and when you drop it in a new place,
+- a long-press on the plus icon duplicates a header,
+- a [[#swipe_actions][swipe]] has gone far enough that letting go advances the TODO state
+  or deletes the header.
+
+Chrome vibrates only after your first tap on the page. Safari on iOS
+can't vibrate, also when organice is on the home screen. To turn the
+vibration off, use the settings of your phone.
+
 * Customization
   :PROPERTIES:
   :CUSTOM_ID: customization

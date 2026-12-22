@@ -129,6 +129,11 @@ Try it on these finished headers, one after the other:
 **** DONE Find a place to stay
 **** DONE Ask the neighbours to water the plants
 *** DONE Return the library books
+** Vibration for gestures
+In the iOS app and in Chrome on Android, your phone vibrates briefly when a gesture takes effect: when you pick up a header and when you drop it in a new place, when a long-press on the plus icon duplicates a header, and when you have swiped far enough to advance the todo state or delete the header.
+
+Try it on your phone: swipe right slowly on the header below. When you feel the vibration, let go to advance the todo state, or move back first to cancel.
+*** TODO Swipe me until you feel a vibration
 ** Syncing
 The "cloud" button in the lower left hand corner syncs changes to your
 chosen sync service (Dropbox, GitLab, Forgejo, or WebDAV).
