@@ -356,10 +356,15 @@ const refreshArchiveFile = (sourcePath, archivePath) => (dispatch, getState) => 
   const isLoaded = () => getState().org.present.hasIn(['files', archivePath, 'headers']);
   const isDirty = () => !!getState().org.present.getIn(['files', archivePath, 'isDirty']);
 
+  const changedMeanwhile = () => Promise.reject(`${archivePath} was changed meanwhile. Try again.`);
+
   const createArchiveFile = () => {
     const contents = archiveFilePreamble(sourcePath);
     return client.createFile(archivePath, contents).then(
       () => {
+        if (isDirty()) {
+          return changedMeanwhile();
+        }
         dispatch(addNewFile(archivePath, contents));
         dispatch(setLastSyncAt(addSeconds(new Date(), 5), archivePath));
       },
@@ -371,7 +376,7 @@ const refreshArchiveFile = (sourcePath, archivePath) => (dispatch, getState) => 
     client.getFileContents(archivePath).then(
       (contents) => {
         if (isDirty()) {
-          return Promise.reject(`${archivePath} was changed meanwhile. Try again.`);
+          return changedMeanwhile();
         }
         dispatch(pushBackup(archivePath, contents));
         dispatch(parseFile(archivePath, contents));

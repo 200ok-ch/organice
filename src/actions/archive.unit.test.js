@@ -10,7 +10,7 @@ import { STATIC_FILE_PREFIX, archiveFilePreamble } from '../lib/org_utils';
 import { readInitialState } from '../util/settings_persister';
 import liveSync from '../middleware/live_sync';
 import * as orgActions from './org';
-import { removeHeader, sync, updateHeaderTitle } from './org';
+import { refileSubtree, removeHeader, sync, updateHeaderTitle } from './org';
 import { archiveHeader, downloadFile } from './sync_backend';
 
 const flushPromises = async () => {
@@ -880,6 +880,43 @@ describe('sync back-end actions', () => {
         expect(neverLost(client, 'A')).toBe(true);
         expect(client.remote[archivePath]).toMatch(/^\* Edited\n\n\* A\n/);
         expectSynced(store, client);
+      });
+
+      it('keeps a header that is refiled to the archive file while organice creates that file again', async () => {
+        const client = createBackend({ [path]: '* A\n* B\n* C\n' });
+        const store = createStoreWith({
+          client,
+          withLiveSync: true,
+          files: { [path]: '* A\n* B\n* C\n', [archivePath]: '* Old\n' },
+        });
+        let finishCreation;
+        const createFile = client.createFile.getMockImplementation();
+        client.createFile.mockImplementationOnce(
+          (filePath, contents) =>
+            new Promise((resolve) => {
+              finishCreation = () => resolve(createFile(filePath, contents));
+            })
+        );
+
+        const archiving = store.dispatch(archiveHeader(path, headerId(store, 'A')));
+        await runFor(2);
+        store.dispatch(
+          refileSubtree(
+            path,
+            headerId(store, 'B'),
+            archivePath,
+            headerId(store, 'Old', archivePath)
+          )
+        );
+        await runFor(5);
+        finishCreation();
+        await runFor(10);
+
+        expect(client.remote[path]).toEqual('* A\n* C\n');
+        expect(titlesIn(store, archivePath)).toEqual(['Old', 'B']);
+        expect(isDirty(store, archivePath)).toBe(true);
+        expect(titlesIn(store, path)).toEqual(['A', 'C']);
+        expect(await archiving).toBe(false);
       });
     });
 
