@@ -234,9 +234,11 @@
 
   Without them, organice still saves your files, but without this
   protection: a change that somebody else makes at the same moment as
-  organice uploads can be overwritten. The JavaScript console then
-  shows "organice cannot use the header If-Match". organice tries again
-  the next time it is loaded.
+  organice uploads can be overwritten. An older upload of organice
+  itself that reaches the server late, for example on a bad connection,
+  can also undo a newer edit. The JavaScript console then shows
+  "organice cannot use the header If-Match". organice tries again the
+  next time it is loaded.
 
   Changes made elsewhere before a synchronization are found on every
   server. These servers cannot protect the moment of the upload:
