@@ -21,6 +21,8 @@ When there are updates to the changelog, you will be notified and see a 'gift' i
 ** Fixed
 *** Edits during a sync no longer overwrite changes made elsewhere
     - PR: https://github.com/200ok-ch/organice/pull/1165
+*** Pressing the sync button while a sync is running no longer overwrites newer changes
+    - PR: https://github.com/200ok-ch/organice/pull/1164
 *** GitLab and WebDAV: a save that fails shows an error
     - organice no longer takes the changes for saved, and tries to save them again.
     - PR: https://github.com/200ok-ch/organice/pull/1164
