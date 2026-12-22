@@ -6,6 +6,7 @@ import { IDBFactory } from 'fake-indexeddb';
 
 import * as fileStore from './file_store';
 import {
+  loadCachedFiles,
   readCachedFiles,
   saveFileContents,
   persistIsDirty,
@@ -310,6 +311,18 @@ describe('reading local copies at startup', () => {
     expect(byPath['/fails.org']).toMatchObject({ contents: '* unsynced edits', isDirty: true });
   });
 
+  test('puts the synced text into the state, if the record has one', () => {
+    const lastSyncAt = '2026-01-01T00:00:00.000Z';
+    const state = loadCachedFiles({ org: { present: fromJS({ files: {}, fileSettings: [] }) } }, [
+      { path: '/a.org', contents: '* A edited', isDirty: true, syncedContents: '* A', lastSyncAt },
+      { path: '/old.org', contents: '* Old', isDirty: false, lastSyncAt },
+    ]);
+
+    const files = state.org.present.get('files');
+    expect(files.getIn(['/a.org', 'syncedContents'])).toEqual('* A');
+    expect(files.getIn(['/old.org', 'syncedContents'])).toBeUndefined();
+  });
+
   test('prunes fold state of files that are neither configured nor cached', async () => {
     setLegacyFile('/cached.org', '* A');
     localStorage.setItem('fileSettings', JSON.stringify([{ path: '/configured.org' }]));
@@ -384,11 +397,12 @@ describe('eviction', () => {
 });
 
 // A state with `path` loaded from `contents`.
-const loadedState = (path, contents, { isDirty, lastSyncAt }) => {
+const loadedState = (path, contents, { isDirty, lastSyncAt, syncedContents }) => {
   let org = fromJS({ files: {}, fileSettings: [] });
   org = parseFileReducer(org, { path, contents });
   org = org
     .setIn(['files', path, 'isDirty'], isDirty)
+    .setIn(['files', path, 'syncedContents'], syncedContents)
     .setIn(['files', path, 'lastSyncAt'], lastSyncAt);
   return { org: { present: org }, base: Map({ shouldNotIndentOnExport: false }) };
 };
@@ -405,14 +419,29 @@ describe('saving edits', () => {
 
     // The push finishes before the debounced save runs.
     const pushedAt = new Date('2026-10-09T12:00:00.000Z');
-    state = loadedState(path, '* A\n', { isDirty: false, lastSyncAt: pushedAt });
+    state = loadedState(path, '* A\n', {
+      isDirty: false,
+      lastSyncAt: pushedAt,
+      syncedContents: '* A\n',
+    });
     await new Promise((resolve) => setTimeout(resolve, 3500));
 
     expect(await fileStore.getFileRecord(path)).toMatchObject({
       isDirty: false,
       lastSyncAt: pushedAt.toISOString(),
+      syncedContents: '* A\n',
     });
   }, 10000);
+
+  test('a downloaded file is stored with its text as the synced text', async () => {
+    const state = { org: { present: fromJS({ files: {}, fileSettings: [] }) } };
+    await saveFileContents(state, '/a.org', '* A \ud83d\n');
+    // Half an emoji has no UTF-8 form.
+    expect(await fileStore.getFileRecord('/a.org')).toMatchObject({
+      contents: '* A \ud83d\n',
+      syncedContents: '* A \ufffd\n',
+    });
+  });
 });
 
 describe('opening a file whose unsynced local copy was not loaded', () => {
@@ -434,6 +463,7 @@ describe('opening a file whose unsynced local copy was not loaded', () => {
       path: '/a.org',
       contents: '* Unsynced edits\n',
       isDirty: true,
+      syncedContents: '* Synced\n',
       lastSyncAt: '2026-01-01T00:00:00.000Z',
     });
     const client = {
@@ -452,6 +482,12 @@ describe('opening a file whose unsynced local copy was not loaded', () => {
       contents: '* Unsynced edits\n',
     });
     expect(actions).toContainEqual({ type: 'SET_DIRTY', isDirty: true, path: '/a.org' });
+    expect(actions).toContainEqual({
+      type: 'SET_SYNC_STATE',
+      path: '/a.org',
+      syncedContents: '* Synced\n',
+      lastSyncAt: new Date('2026-01-01T00:00:00.000Z'),
+    });
     expect(await fileStore.getFileRecord('/a.org')).toMatchObject({
       contents: '* Unsynced edits\n',
       isDirty: true,

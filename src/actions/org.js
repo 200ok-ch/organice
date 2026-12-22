@@ -12,6 +12,7 @@ import {
 import { exportOrg } from '../lib/export_org';
 import substituteTemplateVariables from '../lib/capture_template_substitution';
 import { headerWithPath, STATIC_FILE_PREFIX } from '../lib/org_utils';
+import { contentsOnServer } from '../lib/synced_contents';
 
 import sampleCaptureTemplates from '../lib/sample_capture_templates';
 
@@ -47,11 +48,22 @@ export const parseFile = (path, contents) => (dispatch, getState) => {
   });
 };
 
-export const setLastSyncAt = (lastSyncAt, path) => ({
-  type: 'SET_LAST_SYNC_AT',
+// What organice knows about the file `path` on the server: the text of
+// the last sync and when that was.
+export const setSyncState = (path, { syncedContents, lastSyncAt }) => ({
+  type: 'SET_SYNC_STATE',
   path,
+  syncedContents,
   lastSyncAt,
 });
+
+// The server has `contents` as the text of `path`, and the file in the
+// store has it, too, or was edited since.
+export const markSynced = (path, contents) =>
+  setSyncState(path, {
+    syncedContents: contentsOnServer(contents),
+    lastSyncAt: addSeconds(new Date(), 5),
+  });
 
 export const resetFileDisplay = () => {
   return (dispatch) => {
@@ -180,7 +192,7 @@ const doSync = ({
                 setTimeout(() => dispatch(hideLoadingMessage()), 2000);
               }
               dispatch(setIsLoading(false, path));
-              dispatch(setLastSyncAt(addSeconds(new Date(), 5), path));
+              dispatch(markSynced(path, contents));
               // Edits made while the push was in progress are not on the
               // server yet: keep the file unsynced and push them next.
               const editedDuringPush = exportFile(getState(), path) !== contents;
@@ -217,7 +229,7 @@ const doSync = ({
         } else {
           dispatch(parseFile(path, contents));
           dispatch(setDirty(false, path));
-          dispatch(setLastSyncAt(addSeconds(new Date(), 5), path));
+          dispatch(markSynced(path, contents));
           if (!shouldSuppressMessages) {
             dispatch(setDisappearingLoadingMessage(`Latest version pulled: ${path}`, 2000));
           } else {
@@ -484,9 +496,12 @@ export const restoreUnsyncedLocalCopy = (path) => (dispatch, getState) => {
       }
       dispatch({ type: 'PARSE_FILE', path, contents: record.contents });
       dispatch(dirtyAction(true, path));
-      if (record.lastSyncAt) {
-        dispatch(setLastSyncAt(parseISO(record.lastSyncAt), path));
-      }
+      dispatch(
+        setSyncState(path, {
+          syncedContents: record.syncedContents,
+          lastSyncAt: record.lastSyncAt ? parseISO(record.lastSyncAt) : undefined,
+        })
+      );
       return true;
     })
     .catch(() => false);

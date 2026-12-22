@@ -10,12 +10,13 @@ import {
   archiveSubtree,
   exportFile,
   fileErrorMessage,
+  markSynced,
   parseFile,
   releaseNativeCaptureForFile,
   reportFileError,
   restoreUnsyncedLocalCopy,
   setDirty,
-  setLastSyncAt,
+  setSyncState,
   sync,
 } from './org';
 import { localStorageAvailable, persistField } from '../util/settings_persister';
@@ -253,7 +254,7 @@ const fetchFile = (path) => {
         }
         dispatch(pushBackup(path, fileContents));
         dispatch(parseFile(path, fileContents));
-        dispatch(setLastSyncAt(addSeconds(new Date(), 5), path));
+        dispatch(markSynced(path, fileContents));
         dispatch(setDirty(false, path));
       })
       .catch((error) => {
@@ -279,7 +280,6 @@ export const createFile = (path, content) => {
       .syncBackend.get('client')
       .createFile(path, content)
       .then(() => {
-        dispatch(setLastSyncAt(addSeconds(new Date(), 5), path));
         dispatch(hideLoadingMessage());
         dispatch(getDirectoryListing(dirName(path)));
       })
@@ -327,7 +327,7 @@ const pushFile = (path) => (dispatch, getState) => {
   const contents = exportFile(getState(), path);
   return dispatch(pushContents(path, contents)).then(
     () => {
-      dispatch(setLastSyncAt(addSeconds(new Date(), 5), path));
+      dispatch(markSynced(path, contents));
       if (exportFile(getState(), path) === contents) {
         dispatch(setDirty(false, path));
       }
@@ -362,7 +362,7 @@ const refreshArchiveFile = (sourcePath, archivePath) => (dispatch, getState) => 
           return changedMeanwhile();
         }
         dispatch(addNewFile(archivePath, contents));
-        dispatch(setLastSyncAt(addSeconds(new Date(), 5), archivePath));
+        dispatch(markSynced(archivePath, contents));
       },
       (error) => Promise.reject(fileErrorMessage('create', archivePath, error))
     );
@@ -376,7 +376,7 @@ const refreshArchiveFile = (sourcePath, archivePath) => (dispatch, getState) => 
         }
         dispatch(pushBackup(archivePath, contents));
         dispatch(parseFile(archivePath, contents));
-        dispatch(setLastSyncAt(addSeconds(new Date(), 5), archivePath));
+        dispatch(markSynced(archivePath, contents));
         dispatch(setDirty(false, archivePath));
       },
       (error) =>
@@ -439,7 +439,12 @@ const applyArchive = (action, pushedContents, archiveFileBefore, pushStartedAt) 
   );
 
   const markServerVersionAsNewer = () => {
-    dispatch(setLastSyncAt(addSeconds(pushStartedAt, -5), archivePath));
+    dispatch(
+      setSyncState(archivePath, {
+        syncedContents: archiveFile.get('syncedContents'),
+        lastSyncAt: addSeconds(pushStartedAt, -5),
+      })
+    );
     saveSyncedFile(getState(), archivePath);
   };
 
@@ -455,7 +460,7 @@ const applyArchive = (action, pushedContents, archiveFileBefore, pushStartedAt) 
   }
 
   // The server has the pushed version now.
-  dispatch(setLastSyncAt(addSeconds(new Date(), 5), archivePath));
+  dispatch(markSynced(archivePath, pushedContents));
 
   if (hasHeader(state, sourcePath, sourceHeaderId)) {
     if (archiveFileAfter(state, action) !== pushedContents) {
