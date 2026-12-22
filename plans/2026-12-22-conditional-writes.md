@@ -279,7 +279,51 @@ Steps 3 to 7 could be a second pull request; 1 and 2 are useful alone.
   newline and sync again: "Nothing to sync". Comparing texts relies on
   the server returning what it was sent.
 
+## Changes during the implementation
+
+Where this differs from the parts above, this is what was built.
+
+- **Browser cache (missing above).** The answers of a WebDAV server have
+  no `Cache-Control`, so browsers may answer the GET from their cache for
+  a while, whereas `stat` always asks the server. That gives an old text
+  with the current ETag, and the upload would overwrite a change nobody
+  has seen, with the condition fulfilled. Reproduced with Chromium and
+  Apache. The WebDAV client now sends every request with
+  `cache: 'no-store'`, through the library's `getPatcher()`; Forgejo's
+  and GitLab's downloads do the same. WebKit adds `Cache-Control` and
+  `Pragma` for it, but only after it has copied the headers for the CORS
+  preflight (`CachedResourceLoader::requestResource`), so servers need
+  not allow them.
+- **`unconfirmedPushes` (new).** Step 2.3 only recognises a push that
+  arrived without an answer if the user has not typed since. On a phone
+  that is locked during the upload this is the normal case, and it would
+  show a false conflict. organice keeps the last 5 texts that it sent
+  without an answer, in the store and in the record. If the server has
+  one of them, that is no conflict. A sync that succeeds clears them.
+- **Undo history.** Past and future states drop `syncedContents` and
+  `unconfirmedPushes`; otherwise the history would hold a copy of the
+  file per push.
+- **Second refusal in a row.** `doSync` syncs again silently only once.
+  If that upload is refused too, it shows an error like for any failed
+  push and then tries again, so a server that always refuses is noticed.
+- **CORS check.** The request with the header runs between two without
+  it, as the network can come back in between. It asks for the folder
+  with `If-Match: *`, which any server accepts, so a 412 cannot be
+  mistaken for a blocked header. Before the upload without a condition,
+  the client compares the ETag once more. `If-None-Match` has the same
+  fallback. If `stat` gets no answer when creating a file (some servers
+  hide their 404 from the browser), the upload decides, as before.
+- **Forgejo:** Gitea and older versions refuse an update with 422 and
+  "sha does not match" instead of 409; both are recognised.
+- **Actions.** `SET_SYNC_STATE` replaces `SET_LAST_SYNC_AT`, also for
+  restoring a local copy.
+- **Dialog.** It crashed without a time of the last sync; now it says
+  "an unknown time".
+
 ## Open questions
+
+Decided on 2026-12-22: 1. yes; 2. one pull request; 3. no.
+
 
 1. Is it fine to store the last synced text instead of the version? It
    costs a second copy of each file in memory and in IndexedDB, and the
