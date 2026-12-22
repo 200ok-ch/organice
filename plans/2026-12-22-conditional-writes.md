@@ -320,6 +320,26 @@ Where this differs from the parts above, this is what was built.
 - **Dialog.** It crashed without a time of the last sync; now it says
   "an unknown time".
 
+Changed after a review of the pull request:
+
+- **Files that did not change are not pulled.** "Existing users" above
+  pulls every local copy without `syncedContents` once. That replaced all
+  headers, and text that the user was typing was lost. For a copy without
+  unsynced changes, the text of the last sync is the text of the copy, so
+  it is used as `syncedContents` on startup. `doSync` also only marks a
+  file as synced if its exported text is the one on the server.
+- **`createFile` in the file browser** calls `markSynced` after all: the
+  file browser loads the file while it is created. Without this, its first
+  edit showed a false conflict.
+- **CORS check.** One lost request was enough to switch the conditions
+  off. Now both of two requests with the header must fail, with answered
+  ones before, between and after them. Once the server has answered any
+  request with the header, CORS allows it, and the check is skipped. What
+  remains: before the first such answer, a connection that loses the
+  upload and then exactly these two requests.
+- **`unconfirmedPushes`** is written to the record when the push starts,
+  not only with the next edit, as iOS can end organice during the push.
+
 ## Open questions
 
 Decided on 2026-12-22: 1. yes; 2. one pull request; 3. no.
