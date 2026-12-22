@@ -11,7 +11,7 @@ import { readInitialState } from '../util/settings_persister';
 import liveSync from '../middleware/live_sync';
 import * as orgActions from './org';
 import { removeHeader, sync, updateHeaderTitle } from './org';
-import { archiveHeader } from './sync_backend';
+import { archiveHeader, downloadFile } from './sync_backend';
 
 const flushPromises = async () => {
   for (let i = 0; i < 10; i++) await Promise.resolve();
@@ -590,8 +590,6 @@ describe('sync back-end actions', () => {
         expect(isDirty(store, archivePath)).toBe(true);
       });
 
-      // The reason why unsynced changes of the archive file are pushed on
-      // their own before the archive file with the header.
       it('keeps the header when the user syncs during the push of an archive file that had unsynced changes', async () => {
         const client = createBackend({ [path]: '* A\n* B\n', [archivePath]: '* Old\n' });
         const store = createStoreWith({
@@ -652,6 +650,207 @@ describe('sync back-end actions', () => {
         expect(titlesIn(store, path)).toEqual(['A', 'B']);
         expect(titlesIn(store, archivePath)).toEqual(['Old', 'Archived elsewhere']);
         expect(store.getState().base.get('activePopup')).toBeFalsy();
+      });
+    });
+
+    // Requests of the same file can arrive on the server in another order
+    // than they were sent, and be answered at any time. Whatever the user
+    // does meanwhile, a header must not end up in neither remote file, and
+    // an older version of a file must not replace a newer one unnoticed.
+    describe('with slow requests', () => {
+      beforeEach(() => jest.useFakeTimers());
+      afterEach(() => {
+        // Let the debounced syncs of this test expire
+        jest.advanceTimersByTime(60000);
+        jest.useRealTimers();
+      });
+
+      const manualSync = (store) => store.dispatch(sync({ forceAction: 'manual' }));
+      const editTitle = (store, filePath, title, newTitle) => {
+        store.dispatch({ type: 'SET_PATH', path: filePath });
+        store.dispatch(updateHeaderTitle(headerId(store, title, filePath), newTitle));
+        store.dispatch({ type: 'SET_PATH', path });
+      };
+
+      // Keeps every push of `filePath` in the returned list until it is
+      // called there.
+      const holdPushesOf = (client, filePath) => {
+        const pushes = [];
+        const updateFile = client.updateFile.getMockImplementation();
+        client.updateFile.mockImplementation((pushedPath, contents) =>
+          pushedPath === filePath
+            ? new Promise((resolve) => pushes.push(() => resolve(updateFile(pushedPath, contents))))
+            : updateFile(pushedPath, contents)
+        );
+        return pushes;
+      };
+      // The oldest push that is in progress arrives.
+      const finishOldest = async (pushes) => {
+        pushes.shift()();
+        await runFor(5);
+      };
+      // Pushes that are in progress at the same time arrive in the wrong
+      // order.
+      const finishNewestFirst = async (pushes) => {
+        while (pushes.length) {
+          pushes.pop()();
+          await runFor(5);
+        }
+        await runFor(10);
+      };
+
+      const expectSynced = (store, client) =>
+        [path, archivePath].forEach((filePath) => {
+          expect(isDirty(store, filePath)).toBe(false);
+          expect(client.remote[filePath]).toEqual(fileText(store, filePath));
+        });
+
+      it('keeps the header when the user syncs while the unsynced changes of the archive file are pushed', async () => {
+        const client = createBackend({ [path]: '* A\n* B\n', [archivePath]: '* Old\n' });
+        const pushes = holdPushesOf(client, archivePath);
+        const store = createStoreWith({
+          client,
+          withLiveSync: true,
+          files: { [path]: '* A\n* B\n', [archivePath]: { contents: '* Edited\n', isDirty: true } },
+        });
+
+        const archiving = store.dispatch(archiveHeader(path, headerId(store, 'A')));
+        await runFor(2);
+        manualSync(store);
+        await runFor(2);
+        await finishOldest(pushes);
+        await finishNewestFirst(pushes);
+
+        expect(await archiving).toBe(true);
+        expect(neverLost(client, 'A')).toBe(true);
+        expect(client.remote[path]).toEqual('* B\n');
+        expect(client.remote[archivePath]).toMatch(/^\* Edited\n\n\* A\n/);
+        expectSynced(store, client);
+      });
+
+      it('keeps the header when the user pressed the sync button twice before archiving', async () => {
+        const client = createBackend({ [path]: '* A\n* B\n', [archivePath]: '* Old\n' });
+        const pushes = holdPushesOf(client, archivePath);
+        const store = createStoreWith({
+          client,
+          withLiveSync: true,
+          files: { [path]: '* A\n* B\n', [archivePath]: { contents: '* Edited\n', isDirty: true } },
+        });
+
+        manualSync(store);
+        manualSync(store);
+        await runFor(2);
+        await finishOldest(pushes);
+        const archiving = store.dispatch(archiveHeader(path, headerId(store, 'A')));
+        await runFor(5);
+        await finishNewestFirst(pushes);
+
+        expect(await archiving).toBe(true);
+        expect(neverLost(client, 'A')).toBe(true);
+        expect(client.remote[archivePath]).toMatch(/^\* Edited\n\n\* A\n/);
+        expectSynced(store, client);
+      });
+
+      it('keeps an edit of the archive file that the user syncs during the archive push', async () => {
+        const client = createBackend({ [path]: '* A\n* B\n', [archivePath]: '* Old\n' });
+        const pushes = holdPushesOf(client, archivePath);
+        const store = createStoreWith({
+          client,
+          withLiveSync: true,
+          files: { [path]: '* A\n* B\n' },
+        });
+
+        const archiving = store.dispatch(archiveHeader(path, headerId(store, 'A')));
+        await runFor(2);
+        editTitle(store, archivePath, 'Old', 'Edited');
+        manualSync(store);
+        await runFor(2);
+        await finishNewestFirst(pushes);
+
+        expect(await archiving).toBe(true);
+        expect(neverLost(client, 'A')).toBe(true);
+        // The header is in both files, and the edit waits for the user.
+        expect(titlesIn(store, path)).toEqual(['A', 'B']);
+        expect(titlesIn(store, archivePath)).toEqual(['Edited']);
+        expect(isDirty(store, archivePath)).toBe(true);
+        expect(activePopup(store).get('type')).toEqual('sync-confirmation');
+      });
+
+      it('keeps an edit of the source file that the user syncs again after archiving', async () => {
+        const client = createBackend({ [path]: '* A\n* B\n', [archivePath]: '* Old\n' });
+        const pushes = holdPushesOf(client, path);
+        const store = createStoreWith({
+          client,
+          withLiveSync: true,
+          files: { [path]: '* A\n* B\n' },
+        });
+        editTitle(store, path, 'B', 'B1');
+        await runFor(2);
+
+        const archiving = store.dispatch(archiveHeader(path, headerId(store, 'A')));
+        await runFor(5);
+        expect(await archiving).toBe(true);
+        editTitle(store, path, 'B1', 'B2');
+        manualSync(store);
+        await runFor(2);
+        await finishNewestFirst(pushes);
+
+        expect(neverLost(client, 'A')).toBe(true);
+        expect(client.remote[path]).toEqual('* B2\n');
+        expectSynced(store, client);
+      });
+
+      it('keeps the header when the user syncs a redo while the undo is still pushed', async () => {
+        const client = createBackend({ [path]: '* A\n* B\n', [archivePath]: '* Old\n' });
+        const store = createStoreWith({
+          client,
+          withLiveSync: true,
+          files: { [path]: '* A\n* B\n' },
+        });
+        const archiving = store.dispatch(archiveHeader(path, headerId(store, 'A')));
+        await runFor(10);
+        expect(await archiving).toBe(true);
+
+        const pushes = holdPushesOf(client, archivePath);
+        store.dispatch(ActionCreators.undo());
+        await runFor(5);
+        store.dispatch(ActionCreators.redo());
+        manualSync(store);
+        await runFor(5);
+        await finishNewestFirst(pushes);
+
+        expect(client.remote[path]).toEqual('* B\n');
+        expect(hasRemoteHeader(client.remote[archivePath], 'A')).toBe(true);
+        expectSynced(store, client);
+      });
+
+      it('keeps an edit of the archive file when opening that file fails during the archive push', async () => {
+        const client = createBackend({ [path]: '* A\n* B\n', [archivePath]: '* Old\n' });
+        const pushes = holdPushesOf(client, archivePath);
+        const store = createStoreWith({
+          client,
+          withLiveSync: true,
+          files: { [path]: '* A\n* B\n' },
+        });
+        let failDownload;
+        client.getFileContents.mockImplementationOnce(
+          () => new Promise((_, reject) => (failDownload = () => reject(new Error('Timeout'))))
+        );
+        store.dispatch(downloadFile(archivePath));
+        await runFor(1);
+
+        const archiving = store.dispatch(archiveHeader(path, headerId(store, 'A')));
+        await runFor(2);
+        failDownload();
+        await runFor(1);
+        editTitle(store, archivePath, 'Old', 'Edited');
+        await runFor(5);
+        await finishNewestFirst(pushes);
+
+        expect(await archiving).toBe(true);
+        expect(neverLost(client, 'A')).toBe(true);
+        expect(titlesIn(store, archivePath)).toEqual(['Edited']);
+        expect(isDirty(store, archivePath)).toBe(true);
       });
     });
 

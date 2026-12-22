@@ -94,14 +94,12 @@ export const sync = (options) => (dispatch, getState) => {
   // Don't do anything if the browser is not online. When it gets back
   // from an offline state, a new `sync`action will be triggered then.
   if (getState().base.get('online')) {
-    // If the user hits the 'sync' button, no matter if there's a sync
-    // in progress or if the sync 'should' be debounced, listen to the
-    // user and start a sync.
+    // If the user hits the 'sync' button, sync all files at once, even
+    // if the sync 'should' be debounced. A file that is already being
+    // synced is synced again afterwards, see `doSync`.
     if (options.forceAction === 'manual') {
-      console.log('forcing sync');
       const files = getState().org.present.get('files');
-      // sync all files on manual sync
-      files.keySeq().forEach((path) => dispatch(doSync({ ...options, path })));
+      files.keySeq().forEach((path) => dispatch(doSync({ ...options, forceAction: null, path })));
     } else {
       syncDebounced(dispatch, getState, options);
     }
@@ -143,10 +141,14 @@ const doSync = ({
   // recursively enqueue the request to do a sync until the current
   // sync is finished. Since it's a debounced call, enqueueing it
   // recursively is efficient.
-  // That is, unless the user manually hits the 'sync' button
-  // (indicated by `forceAction === 'manual'`). Then, do what the user
-  // requests.
-  if (getState().base.get('isLoading').includes(path) && forceAction !== 'manual') {
+  // This has no exceptions, also not for the 'sync' button: of two
+  // pushes of a file that are in progress at the same time, the older
+  // one can arrive last and overwrite the newer one, with the file
+  // counting as synced. So whoever writes a loaded file to the sync
+  // back-end (`doSync` and `archiveHeader`) only starts when the file is
+  // not loading, marks it as loading, and is the only one to end that,
+  // once the back-end has answered.
+  if (getState().base.get('isLoading').includes(path)) {
     // Keep the options: a push that the user did not force must not
     // become a forced one.
     dispatch(sync({ forceAction, successMessage, shouldSuppressMessages, path }));
