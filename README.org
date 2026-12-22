@@ -375,10 +375,6 @@ changed as well since the last synchronization:
 - *Cancel sync* changes nothing. Your changes stay in organice, and it
   asks again on the next synchronization.
 
-To find out, organice compares the text on the back-end with the text
-of the last synchronization. The clocks of your devices and of the
-server don't matter.
-
 The back-end checks once more when it saves: a file that changed while
 organice was uploading is not overwritten, organice asks instead. Not
 every WebDAV server can do this, and some need a setting for it, see
