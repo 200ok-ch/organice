@@ -77,14 +77,18 @@ describe('org actions', () => {
       jest.useFakeTimers();
 
       let finishPush;
+      let remote = '* Synced\n';
       const client = {
         getFileContentsAndMetadata: jest.fn(() =>
-          Promise.resolve({ contents: '* Main\n', lastModifiedAt: '2020-01-01T00:00:00.000Z' })
+          Promise.resolve({ contents: remote, lastModifiedAt: '2020-01-01T00:00:00.000Z' })
         ),
         updateFile: jest.fn(
-          () =>
+          (_, contents) =>
             new Promise((resolve) => {
-              finishPush = resolve;
+              finishPush = () => {
+                remote = contents;
+                resolve();
+              };
             })
         ),
       };
@@ -96,6 +100,7 @@ describe('org actions', () => {
         Map({
           '/a.org': parseOrg('* Main\n')
             .set('isDirty', true)
+            .set('syncedContents', '* Synced\n')
             .set('lastSyncAt', new Date('2026-01-01T00:00:00.000Z')),
         })
       );
