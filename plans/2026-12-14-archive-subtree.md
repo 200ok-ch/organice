@@ -82,10 +82,9 @@ former parent's statistics cookie is updated.
 needs `pushBackup` and the loading of files from there; `org.js` has the
 plain action creator `archiveSubtree`):
 
-1. `archivePath = path + '_archive'`. Archivings into the same archive
-   file run one after the other; one that fails does not stop the next.
-   An archive action is a sync of the archive file: it starts once no
-   sync of the archive file runs (`base.isLoading` has no `archivePath`)
+1. `archivePath = path + '_archive'`. An archive action is a sync of the
+   archive file: it starts once no sync of the archive file and no other
+   archive action into it runs (`base.isLoading` has no `archivePath`)
    and marks `archivePath` as loading until it ends, also on failures
    and thrown errors, so that `doSync` defers other syncs of the archive
    file meanwhile, as it does while one of its own syncs runs. The
@@ -94,41 +93,40 @@ plain action creator `archiveSubtree`):
 2. Refuse while offline, also with a local copy of the archive file:
    "Not archived. Archiving needs a connection."
 3. Bring the archive file up to date with the back-end, without changing
-   the opened file: a clean copy is fetched and parsed again; a copy with
-   unsynced changes is pushed first, and only if the remote file did not
-   change since its last sync. This push stays separate from the one in
-   step 4: if the file still had unsynced changes then, a sync started
-   with the sync button would push it without the header, and could
-   overwrite the archived header (unit test). A file that the back-end
-   reports as missing is created (all four clients have `createFile`);
-   "not found" is told apart from other errors on each back-end, and any
+   the opened file: a clean copy is fetched and parsed again; a copy
+   with unsynced changes is pushed first, and only if the remote file
+   did not change since its last sync. A file that the back-end reports
+   as missing is created (all four clients have `createFile`); "not
+   found" is told apart from other errors on each back-end, and any
    other error stops the archiving. An existing archive file is never
-   replaced by a new one.
+   replaced by a new one, and the new one does not replace unsynced
+   changes in the store.
 4. Compute the archive file after the move without changing the store
    (the org reducer on the current state) and push that text, only if
    the remote archive file did not change since its last sync.
-5. Only when the push succeeded: dispatch `ARCHIVE_SUBTREE` with the same
-   `archiveTime`, mark the archive file clean with the new `lastSyncAt`,
-   store its local copy. The source file is dirty and syncs like after
-   any edit.
+5. Only when the push succeeded: if the header was edited meanwhile, go
+   back to step 4 with the edited header, because the edit can already
+   be in the remote source file. Else dispatch `ARCHIVE_SUBTREE` with
+   the same `archiveTime`, mark the archive file clean with the new
+   `lastSyncAt`, store its local copy. The source file is dirty and
+   syncs like after any edit.
 6. The header is only moved into the archive file that the pushed text
    was computed from (the same `headers` and `linesBeforeHeadings`
    objects in the store). With step 1, no other sync of the archive file
-   runs meanwhile, except one the user starts with the sync button
-   (`forceAction: 'manual'` is never deferred). The store can still have
-   other contents by then: the archive file was edited, such a sync
-   pulled it, or undo went back to a version from before its unsynced
-   changes were pushed in step 3. Then the header stays in the source
-   file and a message says that the header is in both files. The server
-   has a version that the store does not, so `lastSyncAt` of the archive
-   file is set to 5 seconds before the push started (the clock
-   tolerance of `doSync`): its next sync sees the pushed version as a
-   change on the server and pulls it, or shows the conflict dialog when
-   the archive file has unsynced changes. Keeping the `lastSyncAt` of the
-   refresh, which lies 5 seconds ahead, would let a push that finished
-   within those 5 seconds go unnoticed, and the next sync of the edited
-   archive file would overwrite it.
-7. Any failure before step 5: "Not archived. <reason>", nothing changes.
+   runs meanwhile. The store can still have other contents by then: the
+   archive file was edited, or undo went back to a version from before
+   its unsynced changes were pushed in step 3. Then the header stays in
+   the source file and a message says that the header is in both files.
+   The server has a version that the store does not, so `lastSyncAt` of
+   the archive file is set to 5 seconds before the push started (the
+   clock tolerance of `doSync`): its next sync sees the pushed version
+   as a change on the server and pulls it, or shows the conflict dialog
+   when the archive file has unsynced changes. Keeping the `lastSyncAt`
+   of the refresh, which lies 5 seconds ahead, would let a push that
+   finished within those 5 seconds go unnoticed, and the next sync of
+   the edited archive file would overwrite it.
+7. Any failure before the header is moved: "Not archived. <reason>",
+   nothing changes in organice.
 
 Result: the header is never missing from both remote files because of
 the archive action; at worst it is in both.
@@ -203,6 +201,76 @@ Results (unit tests under `archiveHeader` › `undo and redo` in
   store starts with a history of its own state (`newHistory`).
 - The in-memory back-end of the archive tests now sets the modification
   time on every write, like the one of the undo tests.
+
+### Interleavings of an archive action with other syncs
+
+Two requests that write the same file and are in progress at the same
+time can arrive on the server in the wrong order. The older contents then
+replace the newer ones, and both requests report success, so the file
+counts as synced. Pushes compare modification times before the upload,
+never during it, so the only protection is to have one writer per file.
+That was the idea of `base.isLoading`, but it had gaps:
+
+- The sync button (and coming back online, which does the same) ignored
+  the flag, and ended it when its own request was done, while others were
+  still in progress.
+- A failed download or creation of a file ended the flag of a sync that
+  it did not start.
+- A download does not take part in the flag at all, and replaced the file
+  in the store with an answer from before the last sync.
+
+What can meet an archive action of header A (unit tests in
+`src/actions/archive.unit.test.js`, most under `with slow requests`;
+every "loss" was reproduced there before the fix):
+
+| Meanwhile | Before | Now |
+|---|---|---|
+| Sync button during the push of the archive file's unsynced changes | loss of A | safe |
+| Sync button pressed twice before archiving | loss of A | safe |
+| Archive file edited and synced with the button during the push with A | loss of the edit | A in both files, dialog for the edit |
+| Source file synced with the button while an older push of it runs | loss of the newer edit, A in both files | safe |
+| Live sync after an edit of the source file | safe | safe |
+| Live sync after an edit of the archive file | A in both files, dialog | same |
+| A edited during the push, next push of the archive file fails | the edit left the remote source file and was only in organice, unsynced | A stays in the source file until the server has the edit |
+| Second archive action, also with the sync button in between | safe (queue) | safe (loading flag) |
+| Undo during the push | safe or A in both files | same |
+| Redo and sync button while the undo is pushed | loss of A | safe |
+| Pull on return to the foreground | safe | safe |
+| Opening the archive file, answered after archiving | loss of A with the next edit of the archive file | safe |
+| Opening the archive file fails, then an edit of it | loss of the edit | A in both files, dialog for the edit |
+| Header refiled to the archive file while organice creates it again (gone from the server) | loss of the refiled header | "Not archived", the header stays unsynced |
+| A request of the archive action fails, also when it arrived | nothing moved, or A in both files | same |
+
+The fix:
+
+- `doSync` has no exception for the sync button any more. A file that is
+  already being synced is synced again afterwards. Only the sync or
+  archive action that marked a file as loading ends that, once the
+  back-end has answered.
+- A download is dropped in favour of a normal sync when the file was
+  loaded or edited since the request.
+- When A was edited during the push, the archive file is pushed again
+  before A leaves the source file.
+- The new archive file does not replace one with unsynced changes in the
+  store.
+- The queue of archive actions is gone: the loading flag does its job.
+  Two archive actions that both wait for another sync can therefore end
+  up in either order in the archive file.
+
+Why A cannot be in neither file: A leaves the source file in the store
+only when the server has confirmed the archive file with exactly the A
+that the store has. Until then every push of the source file contains A.
+At that moment no other push of the archive file is in progress, and none
+can start before the archive file in the store has A. So every later push
+of the archive file contains A, unless the user undoes the archiving or
+changes A. Undo has its own limitation, see below.
+
+The sync button got its exception in 2020, because a sync that iOS
+stopped in the background never ended (#252). A request that never
+settles now blocks the syncs of that file until organice is loaded again;
+its unsynced changes are kept in the local copy. Since then, Dropbox
+reads and WebDAV uploads report their errors, and iOS answers a stopped
+request with "Load failed" on return.
 
 ### Rebase onto the undo branch
 
@@ -330,10 +398,9 @@ Decided by test (`emacs --batch -Q`, Emacs 31.1, Org of Emacs 31.1;
   refiled), the pushed archive file is loaded, which resets the
   history. After a refile, the header is then in the refile target and
   in the archive file.
-- A sync started with the sync button (`forceAction: 'manual'`) is not
-  deferred by `doSync`, also not during an archive action, and it marks
-  the archive file as no longer loading when it ends; step 6 covers what
-  it pulls.
+- A push that failed for organice but reaches the server later, after a
+  newer push, still overwrites that one. Only conditional writes on the
+  back-ends could prevent this.
 - The archive action waits for a running sync of the archive file by
   checking every 250 ms, as `doSync` re-queues itself through its
   debounced sync.
