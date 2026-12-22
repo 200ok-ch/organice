@@ -340,6 +340,7 @@ const pushContents = (path, contents, expectedContents = null) => (dispatch, get
 const pushFile = (path) => (dispatch, getState) => {
   const contents = exportFile(getState(), path);
   dispatch(addUnconfirmedPush(path, contents));
+  saveSyncedFile(getState(), path);
   return dispatch(pushContents(path, contents)).then(
     () => {
       dispatch(markSynced(path, contents));
