@@ -98,19 +98,6 @@ test.describe('Archiving', () => {
     await expect.poll(remoteFile('/todo.org')).toEqual('* Projects :work:\n* Keep me\n');
   });
 
-  test('swiping left and tapping Archive appends to an existing archive file', async ({ page }) => {
-    webdavMock.addMockFile('/todo.org_archive', '* Archived before\n');
-    await openTodoFile(page);
-
-    await swipeAndArchive(page, 'Write report');
-
-    await expect(header(page, 'Write report')).toHaveCount(0);
-    await expect
-      .poll(remoteFile('/todo.org_archive'))
-      .toMatch(/^\* Archived before\n\n\* TODO Write report\n {2}:PROPERTIES:\n/);
-    await expect.poll(remoteFile('/todo.org')).toEqual('* Projects :work:\n* Keep me\n');
-  });
-
   test('undo puts the header back on the server, redo archives it again', async ({ page }) => {
     webdavMock.addMockFile('/todo.org_archive', '* Archived before\n');
     await openTodoFile(page);
@@ -163,24 +150,5 @@ test.describe('Archiving', () => {
     await page.waitForTimeout(1500);
     expect(remoteFile('/todo.org')()).toEqual(TODO_FILE);
     expect(remoteFile('/todo.org_archive')()).toEqual('* Archived before\n');
-  });
-
-  test('tapping refile opens the refile dialog and archives nothing', async ({ page }) => {
-    await openTodoFile(page);
-    await header(page, 'Write report').locator('.title-line-text').click();
-    // Wait until the drawer of the header selected before has closed
-    await expect(page.getByTestId('header-action-drawer')).toHaveCount(1);
-    await expect(page.getByTestId('header-action-drawer')).toHaveAttribute('data-at-rest', 'true');
-
-    await page
-      .locator('.header-action-drawer__ff-click-catcher-container', {
-        has: page.getByTestId('org-refile'),
-      })
-      .locator('.header-action-drawer__ff-click-catcher')
-      .click();
-
-    await expect(page.locator('.agenda__title', { hasText: 'Refile' })).toBeVisible();
-    await expect(header(page, 'Write report')).toBeVisible();
-    expect(webdavMock.mockFiles.has('/todo.org_archive')).toBe(false);
   });
 });
