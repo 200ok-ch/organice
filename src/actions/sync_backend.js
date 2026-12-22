@@ -394,10 +394,35 @@ const refreshArchiveFile = (sourcePath, archivePath) => (dispatch, getState) => 
   );
 };
 
+// The text of the archive file after `action` (`archiveSubtree`),
+// computed without changing the store.
+const archiveFileAfter = (state, action) =>
+  exportFile(
+    { ...state, org: { present: orgReducer(state.org.present, action) } },
+    action.targetPath
+  );
+
+// Pushes the archive file with the header, then moves the header in the
+// store. Rejects with a message for the user.
+const pushArchive = (action) => (dispatch, getState) => {
+  const { sourcePath, sourceHeaderId, targetPath: archivePath } = action;
+  const state = getState();
+  if (!hasHeader(state, sourcePath, sourceHeaderId)) {
+    return Promise.reject('The header changed in the meantime.');
+  }
+  const pushedContents = archiveFileAfter(state, action);
+  const archiveFileBefore = state.org.present.getIn(['files', archivePath]);
+  const pushStartedAt = new Date();
+  return dispatch(pushContents(archivePath, pushedContents)).then(() =>
+    dispatch(applyArchive(action, pushedContents, archiveFileBefore, pushStartedAt))
+  );
+};
+
 // Moves the header into the archive file in the store once the archive
-// file with the header is on the server. The store then has what was
-// pushed; a change of the header during the push stays unsynced and is
-// pushed by the next sync, so store and server never differ unnoticed.
+// file with the header is on the server, exactly as it is in the store
+// then. If the header was edited during the push, the archive file is
+// pushed again first: the edits can be on the server in the source file
+// already, and would leave it with the header.
 //
 // `archiveFileBefore` is the archive file in the store that the pushed
 // contents were computed from. If it changed during the push (edited,
@@ -417,9 +442,13 @@ const applyArchive = (action, pushedContents, archiveFileBefore, pushStartedAt) 
     (field) => archiveFile && archiveFile.get(field) === archiveFileBefore.get(field)
   );
 
-  if (!hasContentsOfBefore) {
+  const markServerVersionAsNewer = () => {
     dispatch(setLastSyncAt(addSeconds(pushStartedAt, -5), archivePath));
     saveSyncedFile(getState(), archivePath);
+  };
+
+  if (!hasContentsOfBefore) {
+    markServerVersionAsNewer();
     dispatch(
       setDisappearingLoadingMessage(
         `Archived to ${archivePath} on the server, but ${archivePath} changed here meanwhile: the header is also still in ${sourcePath}.`,
@@ -433,13 +462,15 @@ const applyArchive = (action, pushedContents, archiveFileBefore, pushStartedAt) 
   dispatch(setLastSyncAt(addSeconds(new Date(), 5), archivePath));
 
   if (hasHeader(state, sourcePath, sourceHeaderId)) {
+    if (archiveFileAfter(state, action) !== pushedContents) {
+      return dispatch(pushArchive(action)).catch((message) => {
+        markServerVersionAsNewer();
+        return Promise.reject(message);
+      });
+    }
     // Live sync pushes the source file like after any edit.
     dispatch(action);
-    // Unless the header changed during the push, the store has exactly
-    // what was pushed.
-    if (exportFile(getState(), archivePath) === pushedContents) {
-      dispatch(setDirty(false, archivePath));
-    }
+    dispatch(setDirty(false, archivePath));
     saveSyncedFile(getState(), archivePath);
     dispatch(setDisappearingLoadingMessage(`Archived to ${archivePath}`, 2000));
     return;
@@ -476,11 +507,10 @@ export const archiveHeader = (path, headerId) => (dispatch, getState) => {
     dispatch(setDisappearingLoadingMessage(`Not archived. ${message}`, 5000));
     return false;
   };
-  const headerGone = 'The header changed in the meantime.';
 
   if (path.startsWith(STATIC_FILE_PREFIX)) {
     if (!hasHeader(getState(), path, headerId)) {
-      return Promise.resolve(notArchived(headerGone));
+      return Promise.resolve(notArchived('The header changed in the meantime.'));
     }
     if (!getState().org.present.hasIn(['files', archivePath, 'headers'])) {
       dispatch(addNewFile(archivePath, archiveFilePreamble(path)));
@@ -489,24 +519,6 @@ export const archiveHeader = (path, headerId) => (dispatch, getState) => {
     dispatch(setDisappearingLoadingMessage('Archived', 2000));
     return Promise.resolve(true);
   }
-
-  const pushArchive = () => {
-    const state = getState();
-    if (!hasHeader(state, path, headerId)) {
-      return Promise.reject(headerGone);
-    }
-    // The archive file after the move, computed without changing the store
-    const action = archiveSubtree(path, headerId, archivePath, new Date());
-    const pushedContents = exportFile(
-      { ...state, org: { present: orgReducer(state.org.present, action) } },
-      archivePath
-    );
-    const archiveFileBefore = state.org.present.getIn(['files', archivePath]);
-    const pushStartedAt = new Date();
-    return dispatch(pushContents(archivePath, pushedContents)).then(() =>
-      dispatch(applyArchive(action, pushedContents, archiveFileBefore, pushStartedAt))
-    );
-  };
 
   // An archive action is a sync of the archive file: it starts once no
   // other sync of the archive file runs, and marks the archive file as
@@ -533,7 +545,7 @@ export const archiveHeader = (path, headerId) => (dispatch, getState) => {
     return startSyncOfArchiveFile().then(() =>
       Promise.resolve()
         .then(() => dispatch(refreshArchiveFile(path, archivePath)))
-        .then(pushArchive)
+        .then(() => dispatch(pushArchive(archiveSubtree(path, headerId, archivePath, new Date()))))
         .then(
           () => true,
           (message) => {

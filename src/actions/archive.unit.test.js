@@ -882,6 +882,40 @@ describe('sync back-end actions', () => {
         expectSynced(store, client);
       });
 
+      it('leaves the header in the source file until its edits during the archive push are archived', async () => {
+        const client = createBackend({ [path]: '* A\n* B\n', [archivePath]: '* Old\n' });
+        const finishArchivePush = client.holdNextPushOf(archivePath);
+        const store = createStoreWith({
+          client,
+          withLiveSync: true,
+          files: { [path]: '* A\n* B\n' },
+        });
+
+        const archiving = store.dispatch(archiveHeader(path, headerId(store, 'A')));
+        await archivePushStarted(client);
+        editTitle(store, path, 'A', 'A2');
+        await runFor(5);
+        expect(client.remote[path]).toEqual('* A2\n* B\n');
+        // The server refuses every push of the archive file after this one.
+        const updateFile = client.updateFile.getMockImplementation();
+        client.updateFile.mockImplementation((filePath, contents) =>
+          filePath === archivePath
+            ? Promise.reject(new Error('Insufficient Storage'))
+            : updateFile(filePath, contents)
+        );
+        finishArchivePush();
+        await runFor(10);
+
+        expect(client.remote[path]).toEqual('* A2\n* B\n');
+        expect(titlesIn(store, path)).toEqual(['A2', 'B']);
+        expect(await archiving).toBe(false);
+        // The next sync pulls the archive file with the header as it was.
+        expect(hasRemoteHeader(client.remote[archivePath], 'A')).toBe(true);
+        store.dispatch(sync({ path: archivePath }));
+        await runFor(5);
+        expectSynced(store, client);
+      });
+
       it('keeps a header that is refiled to the archive file while organice creates that file again', async () => {
         const client = createBackend({ [path]: '* A\n* B\n* C\n' });
         const store = createStoreWith({
