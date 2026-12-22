@@ -2,6 +2,7 @@
 
 import { Map, List, fromJS } from 'immutable';
 import _ from 'lodash';
+import pathParse from 'path-parse';
 
 import headline_filter_parser from '../lib/headline_filter_parser';
 import { isMatch, computeCompletionsForDatalist, timeFilter } from '../lib/headline_filter';
@@ -17,6 +18,8 @@ import {
   extractAllOrgProperties,
   getTodoKeywordSetsAsFlattenedArray,
   STATIC_FILE_PREFIX,
+  ARCHIVE_FILE_MODE_LINE,
+  replaceLinksWithDescription,
 } from '../lib/org_utils';
 
 import {
@@ -664,6 +667,176 @@ const refileSubtree = (state, action) => {
   );
 
   return state;
+};
+
+const fileTags = (file) =>
+  file
+    .get('fileConfigLines')
+    .filter((line) => /^#\+FILETAGS:/i.test(line))
+    .flatMap((line) => line.replace(/^#\+FILETAGS:/i, '').split(/[\s:]+/))
+    .filter((tag) => tag !== '');
+
+// The title of a header in an outline path, like Emacs
+// `org-get-outline-path`: without priority, statistics cookies and the
+// COMMENT keyword; links show their description.
+const outlinePathTitle = (rawTitle) =>
+  replaceLinksWithDescription(
+    rawTitle.replace(/^\[#.\]\s*/, '').replace(/\[[0-9]+%\]|\[[0-9]+\/[0-9]+\]/g, '')
+  )
+    .trim()
+    .replace(/^COMMENT(\s+|$)/, '');
+
+const archiveCategory = (file, headerIndex, path) => {
+  const property = inheritedValueOfProperty(file.get('headers'), headerIndex, 'CATEGORY');
+  const propertyValue = property ? attributedStringToRawText(property).trim() : '';
+  if (propertyValue) {
+    return propertyValue;
+  }
+  // Like in Emacs, the last `#+CATEGORY:` line counts.
+  const regexp = /^#\+CATEGORY:(.*)$/i;
+  const line = file.get('fileConfigLines').findLast((line) => regexp.test(line));
+  return (line && line.match(regexp)[1].trim()) || pathParse(path).name;
+};
+
+// The context that archiving loses, as the properties Emacs
+// `org-archive-subtree` saves (`org-archive-save-context-info`).
+const archiveContextProperties = (file, headerIndex, path, archiveTime) => {
+  const headers = file.get('headers');
+  const header = headers.get(headerIndex);
+
+  let ancestors = List();
+  let parentId = parentIdOfHeaderWithId(headers, header.get('id'));
+  while (parentId) {
+    ancestors = ancestors.unshift(headers.get(indexOfHeaderWithId(headers, parentId)));
+    parentId = parentIdOfHeaderWithId(headers, parentId);
+  }
+
+  const localTags = header.getIn(['titleLine', 'tags']);
+  // Like Emacs, a repeated tag keeps its last position.
+  const inheritedTags = fileTags(file)
+    .concat(ancestors.flatMap((ancestor) => ancestor.getIn(['titleLine', 'tags'])))
+    .reverse()
+    .toOrderedSet()
+    .reverse()
+    .filter((tag) => !localTags.includes(tag));
+
+  // An inactive timestamp without brackets.
+  const time = getTimestampAsText(archiveTime, { isActive: false, withStartTime: true }).slice(
+    1,
+    -1
+  );
+
+  return List([
+    ['ARCHIVE_TIME', time],
+    ['ARCHIVE_FILE', path],
+    [
+      'ARCHIVE_OLPATH',
+      ancestors
+        .map((ancestor) => outlinePathTitle(ancestor.getIn(['titleLine', 'rawTitle'])))
+        .join('/'),
+    ],
+    ['ARCHIVE_CATEGORY', archiveCategory(file, headerIndex, path)],
+    ['ARCHIVE_TODO', header.getIn(['titleLine', 'todoKeyword'])],
+    ['ARCHIVE_ITAGS', inheritedTags.join(' ')],
+  ]).filter(([_property, value]) => value && value.trim());
+};
+
+// Like `org-entry-put`: an existing property is replaced in place, a new
+// one is appended.
+const putProperty = (header, property, value) =>
+  header.update('propertyListItems', (items) => {
+    const newValue = fromJS([{ type: 'text', contents: value }]);
+    const index = items.findIndex((item) => item.get('property') === property);
+    return index === -1
+      ? items.push(fromJS({ property, value: newValue, id: generateId() }))
+      : items.setIn([index, 'value'], newValue);
+  });
+
+// Emacs aligns the tags of a header whose level changes.
+const changeNestingLevelAndAlignTags = (header, levelShift) => {
+  if (levelShift === 0) {
+    return header;
+  }
+  header = header.update('nestingLevel', (level) => level + levelShift);
+  if (header.getIn(['titleLine', 'tags']).isEmpty()) {
+    return header;
+  }
+  const rawTitle = header.getIn(['titleLine', 'rawTitle']).trimEnd();
+  return header
+    .setIn(['titleLine', 'rawTitle'], rawTitle)
+    .setIn(['titleLine', 'title'], fromJS(parseMarkupAndCookies(rawTitle)));
+};
+
+// Emacs inserts a newline at the end of the archive file before it
+// appends a subtree. organice always ends a file with a newline, so this
+// is a blank line.
+const appendBlankLine = (file) => {
+  const headers = file.get('headers');
+  if (headers.isEmpty()) {
+    const lines = file.get('linesBeforeHeadings');
+    // Like Emacs, an empty archive file gets the mode line.
+    const linesWithModeLine = lines.isEmpty() ? List([ARCHIVE_FILE_MODE_LINE, '']) : lines;
+    return file.set('linesBeforeHeadings', linesWithModeLine.push(''));
+  }
+  return file.updateIn(['headers', headers.size - 1], (header) => {
+    const rawDescription = header.get('rawDescription');
+    const terminated =
+      rawDescription === '' || rawDescription.endsWith('\n')
+        ? rawDescription
+        : rawDescription + '\n';
+    const newRawDescription = terminated + '\n';
+    return header
+      .set('rawDescription', newRawDescription)
+      .set('description', parseRawText(newRawDescription));
+  });
+};
+
+// Like Emacs `org-archive-subtree` with the default archive location:
+// moves the subtree to the end of the archive file at level 1 and saves
+// its context in properties.
+const archiveSubtree = (state, action) => {
+  const { sourcePath, sourceHeaderId, targetPath, archiveTime } = action;
+  let sourceFile = state.getIn(['files', sourcePath]);
+  let targetFile = state.getIn(['files', targetPath]);
+  if (
+    sourcePath === targetPath ||
+    !sourceFile ||
+    !sourceFile.get('headers') ||
+    !targetFile ||
+    !targetFile.get('headers')
+  ) {
+    return state;
+  }
+
+  const sourceHeaders = sourceFile.get('headers');
+  const headerIndex = indexOfHeaderWithId(sourceHeaders, sourceHeaderId);
+  if (headerIndex === -1) {
+    return state;
+  }
+  const subtreeSize = 1 + numSubheadersOfHeaderWithId(sourceHeaders, sourceHeaderId);
+  const levelShift = 1 - sourceHeaders.getIn([headerIndex, 'nestingLevel']);
+  const properties = archiveContextProperties(sourceFile, headerIndex, sourcePath, archiveTime);
+
+  const archivedHeaders = sourceHeaders
+    .slice(headerIndex, headerIndex + subtreeSize)
+    .map((header) => changeNestingLevelAndAlignTags(header, levelShift))
+    .update(0, (header) =>
+      properties.reduce((header, [property, value]) => putProperty(header, property, value), header)
+    );
+  const archivedHeaderIds = archivedHeaders.map((header) => header.get('id')).toSet();
+
+  sourceFile = removeHeader(sourceFile, { headerId: sourceHeaderId });
+  ['selectedHeaderId', 'narrowedHeaderId'].forEach((key) => {
+    if (archivedHeaderIds.has(sourceFile.get(key))) {
+      sourceFile = sourceFile.set(key, null);
+    }
+  });
+
+  targetFile = appendBlankLine(targetFile).update('headers', (headers) =>
+    headers.concat(archivedHeaders)
+  );
+
+  return state.setIn(['files', sourcePath], sourceFile).setIn(['files', targetPath], targetFile);
 };
 
 // Add a log note to the selected header. This can be any type of log
@@ -1910,6 +2083,8 @@ const reducer = (state, action) => {
       return inFile(moveSubtreeRight);
     case 'REFILE_SUBTREE':
       return refileSubtree(state, action);
+    case 'ARCHIVE_SUBTREE':
+      return archiveSubtree(state, action);
     case 'HEADER_ADD_NOTE':
       return inFile(addNote);
     case 'SET_OPENNESS_STATE':
@@ -2057,7 +2232,7 @@ export default (state = Map(), action) => {
 
 export const determineAffectedFiles = (state, action) => {
   if (action.dirtying) {
-    if (action.type === 'REFILE_SUBTREE') {
+    if (action.type === 'REFILE_SUBTREE' || action.type === 'ARCHIVE_SUBTREE') {
       return [action.sourcePath, action.targetPath];
     } else if (action.type === 'INSERT_CAPTURE' || action.type === 'INSERT_CAPTURE_FROM_HEADER') {
       const captureTarget = action.template.get('file');

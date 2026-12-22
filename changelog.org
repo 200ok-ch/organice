@@ -8,6 +8,11 @@ All user visible changes to organice will be documented in this file.
 When there are updates to the changelog, you will be notified and see a 'gift' icon appear on the top right corner.
 
 * [2026-12-21 Mon]
+** Added
+*** Archive a header with a long-press on the refile icon
+    - Long-press the icon to move the header and its subheaders from =todo.org= to =todo.org_archive=, like =org-archive-subtree-default= in Emacs.
+    - Undo brings back the header you archived last.
+    - PR: https://github.com/200ok-ch/organice/pull/1164
 ** Changed
 *** Undo and redo sync every file they change, like any other edit
     - If a file was changed elsewhere, organice asks instead of overwriting it.
@@ -16,6 +21,16 @@ When there are updates to the changelog, you will be notified and see a 'gift' i
 ** Fixed
 *** Edits during a sync no longer overwrite changes made elsewhere
     - PR: https://github.com/200ok-ch/organice/pull/1165
+*** Pressing the sync button while a sync is running no longer overwrites newer changes
+    - PR: https://github.com/200ok-ch/organice/pull/1164
+*** GitLab and WebDAV: a save that fails shows an error
+    - organice no longer takes the changes for saved, and tries to save them again.
+    - PR: https://github.com/200ok-ch/organice/pull/1164
+*** Long-pressing an icon with a finger no longer also taps it
+    - Moving the finger or scrolling no longer counts as a long-press.
+    - PR: https://github.com/200ok-ch/organice/pull/1164
+*** Unsaved changes in files that are not open are saved when organice starts or returns to the foreground
+    - PR: https://github.com/200ok-ch/organice/pull/1164
 
 * [2026-12-14 Mon]
 ** Added

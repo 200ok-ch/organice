@@ -1,0 +1,10 @@
+#+TODO: TODO NEXT | DONE
+#+FILETAGS: :home:
+* [#A] Projects [1/1] with [[https://example.com][a link]]           :work:x:
+** DONE Other
+* Area
+:PROPERTIES:
+:CATEGORY: area
+:END:
+** Keep me
+* Last

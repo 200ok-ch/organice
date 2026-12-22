@@ -1,0 +1,43 @@
+#    -*- mode: org -*-
+
+
+Archived entries from file /todo.org
+
+
+* TODO Write report                                                :urgent:x:
+SCHEDULED: <2026-12-15 Tue>
+:PROPERTIES:
+:CUSTOM_ID: report
+:ARCHIVE_TODO: TODO
+:ARCHIVE_TIME: 2026-12-14 Mon 10:00
+:ARCHIVE_FILE: /todo.org
+:ARCHIVE_OLPATH: Projects  with a link
+:ARCHIVE_CATEGORY: todo
+:ARCHIVE_ITAGS: home work
+:END:
+:LOGBOOK:
+CLOCK: [2026-12-14 Mon 09:00]--[2026-12-14 Mon 10:00] =>  1:00
+:END:
+Body text.
+** NEXT Sub task                                                        :sub:
+Sub body.
+
+* Top level :t:
+:PROPERTIES:
+:ARCHIVE_TIME: 2026-12-14 Mon 10:00
+:ARCHIVE_FILE: /todo.org
+:ARCHIVE_CATEGORY: todo
+:ARCHIVE_ITAGS: home
+:END:
+Text
+
+* Archive me
+:PROPERTIES:
+:ARCHIVE_TIME: 2026-12-14 Mon 10:00
+:ARCHIVE_FILE: /todo.org
+:ARCHIVE_OLPATH: Area
+:ARCHIVE_CATEGORY: area
+:ARCHIVE_ITAGS: home
+:END:
+body
+

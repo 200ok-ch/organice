@@ -10,7 +10,7 @@ import { List, Set } from 'immutable';
 import _ from 'lodash';
 import classNames from 'classnames';
 
-import { changelogHash, STATIC_FILE_PREFIX } from '../../lib/org_utils';
+import { changelogHash, STATIC_FILE_PREFIX, unsyncedFilePaths } from '../../lib/org_utils';
 import PrivacyPolicy from '../PrivacyPolicy';
 import HeaderBar from '../HeaderBar';
 import FileBrowser from '../FileBrowser';
@@ -216,7 +216,11 @@ const mapStateToProps = (state) => {
   const loadedFiles = Set.fromKeys(files);
   const fileIsLoaded = (path) => loadedFiles.includes(path);
   const filesToLoad = filesToLoadOnStartup.filter((path) => !fileIsLoaded(path));
-  const filesToSync = filesToLoadOnStartup.filter((path) => fileIsLoaded(path));
+  const filesToSync = filesToLoadOnStartup
+    .filter((path) => fileIsLoaded(path))
+    .toOrderedSet()
+    .union(unsyncedFilePaths(files))
+    .toList();
   const hasDirtyFiles = !!files.find((file) => file.get('isDirty'));
   return {
     path,
