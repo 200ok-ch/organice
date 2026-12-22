@@ -7,11 +7,6 @@ import createForgejoSyncBackendClient, {
   unicodeToBase64,
 } from './forgejo_sync_backend_client';
 import { persistField } from '../util/settings_persister';
-import { TextDecoder, TextEncoder } from 'util';
-
-// jsdom lacks the encoding API that browsers provide.
-globalThis.TextEncoder = TextEncoder;
-globalThis.TextDecoder = TextDecoder;
 
 describe('Parses Forgejo repository from URL', () => {
   test.each([

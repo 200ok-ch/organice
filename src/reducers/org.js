@@ -1563,7 +1563,8 @@ const moveListSubtreeRight = (state) => {
   return updateDescriptionOfHeaderContainingListItem(state, selectedListItemId);
 };
 
-const setLastSyncAt = (state, action) => state.set('lastSyncAt', action.lastSyncAt);
+const setSyncState = (state, { syncedContents, lastSyncAt }) =>
+  state.set('syncedContents', syncedContents).set('lastSyncAt', lastSyncAt);
 
 const setHeaderTags = (state, action) => {
   const headers = state.get('headers');
@@ -2157,10 +2158,8 @@ const reducer = (state, action) => {
       return inFile(moveListSubtreeLeft);
     case 'MOVE_LIST_SUBTREE_RIGHT':
       return inFile(moveListSubtreeRight);
-    case 'SET_LAST_SYNC_AT':
-      return action.path
-        ? reduceInFile(state, action, action.path)(setLastSyncAt)
-        : inFile(setLastSyncAt);
+    case 'SET_SYNC_STATE':
+      return reduceInFile(state, action, action.path)(setSyncState);
     case 'SET_HEADER_TAGS':
       return inFile(setHeaderTags);
     case 'REORDER_TAGS':
