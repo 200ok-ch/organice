@@ -120,7 +120,7 @@ const saveFileFromState = (state, path, onFailure) => {
   });
 };
 
-// Stores a file after a successful push.
+// Stores a file right away, when its sync state changed.
 export const saveSyncedFile = (state, path) => saveFileFromState(state, path);
 
 const getDebouncedSaveFunction = () =>

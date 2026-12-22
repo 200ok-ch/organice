@@ -68,7 +68,8 @@ export const markSynced = (path, contents) =>
   });
 
 // `contents` of `path` is about to be pushed. If no answer arrives, the
-// server can have it nevertheless. `markSynced` ends that.
+// server can have it nevertheless. `markSynced` ends that. Save the file
+// right after this: iOS can end organice during the push.
 export const addUnconfirmedPush = (path, contents) => ({
   type: 'ADD_UNCONFIRMED_PUSH',
   path,
@@ -266,6 +267,7 @@ const doSync = ({
       }
 
       dispatch(addUnconfirmedPush(path, contents));
+      saveSyncedFile(getState(), path);
       client
         .updateFile(path, contents, { version: serverVersion.version })
         .then(() => {

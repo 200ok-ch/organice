@@ -8,8 +8,8 @@ import liveSync from '../middleware/live_sync';
 import { readInitialState } from '../util/settings_persister';
 import { getFileRecord, putFileRecord } from '../util/file_store';
 import { addNewFile, overwriteServerVersion, setPath, sync, updateHeaderTitle } from './org';
-import { closePopup } from './base';
-import { createFile, downloadFile } from './sync_backend';
+import { closePopup, setIsOnline } from './base';
+import { archiveHeader, createFile, downloadFile } from './sync_backend';
 import FileChangedError from '../sync_backend_clients/file_changed_error';
 
 // Local copies of files, in memory. Plain functions, because the Jest
@@ -36,6 +36,7 @@ jest.mock('../util/file_store', () => {
 // a name, and refuses a push that was made from another version unless
 // `hasConditions` is false. The next push
 //  - fails for organice although it arrives, with `loseNextAnswer`,
+//  - arrives, but is never answered, with `withholdNextAnswer`,
 //  - fails for organice and only arrives when the function returned by
 //    `delayNextPush` is called,
 //  - finds the text that `changeBeforeNextPush` is called with.
@@ -58,6 +59,12 @@ const createBackend = (initialContents, { clockAhead = 0, hasConditions = true }
       onNextPush = (push) => {
         push();
         throw new TypeError('Load failed');
+      };
+    },
+    withholdNextAnswer: () => {
+      onNextPush = (push) => {
+        push();
+        return new Promise(() => {});
       };
     },
     delayNextPush: () => {
@@ -88,7 +95,7 @@ const createBackend = (initialContents, { clockAhead = 0, hasConditions = true }
       const interfere = onNextPush;
       onNextPush = null;
       if (interfere) {
-        interfere(push);
+        await interfere(push);
       } else {
         push();
       }
@@ -97,9 +104,9 @@ const createBackend = (initialContents, { clockAhead = 0, hasConditions = true }
   return backend;
 };
 
-const createStoreWith = (backend, { shouldLiveSync = true } = {}) => {
+const createStoreWith = (backend, { shouldLiveSync = true, online = true } = {}) => {
   const state = readInitialState();
-  state.base = state.base.set('online', true).set('shouldLiveSync', shouldLiveSync);
+  state.base = state.base.set('online', online).set('shouldLiveSync', shouldLiveSync);
   state.syncBackend = state.syncBackend.set('client', backend).set('isAuthenticated', true);
   return createStore(rootReducer, state, applyMiddleware(thunk, liveSync));
 };
@@ -553,6 +560,46 @@ describe('sync conflicts', () => {
 
       expect(activePopupType(store)).toEqual('sync-confirmation');
       expect(backend.contents()).toEqual('* Changed elsewhere\n');
+    });
+  });
+
+  // E.g. because iOS ended it while the phone was locked.
+  describe('organice is closed during a push that arrives', () => {
+    it.each([
+      ['a sync', (store) => store.dispatch(sync({ path }))],
+      [
+        'archiving, which pushes the unsynced changes of the archive file first',
+        (store) => {
+          const sourcePath = path.replace('_archive', '');
+          store.dispatch(addNewFile(sourcePath, '* Archived\n'));
+          const headerId = fileOf(store, sourcePath).getIn(['headers', 0, 'id']);
+          store.dispatch(archiveHeader(sourcePath, headerId));
+        },
+      ],
+    ])('is no conflict with edits made after opening it again: %s', async (_, push) => {
+      path = `${path}_archive`;
+      const backend = createBackend('* A\n');
+      const store = await openFile(backend, { shouldLiveSync: false });
+      editTitle(store, path, 'Edited');
+      await settle();
+      backend.withholdNextAnswer();
+      push(store);
+      await settle();
+      expect(backend.contents()).toEqual('* Edited\n');
+      expect(fileOf(store, path).get('isDirty')).toBe(true);
+
+      const reopenedStore = createStoreWith(backend, { shouldLiveSync: false, online: false });
+      reopenedStore.dispatch(downloadFile(path));
+      await settle();
+      reopenedStore.dispatch(setPath(path));
+      expect(titlesOf(reopenedStore, path)).toEqual(['Edited']);
+      editTitle(reopenedStore, path, 'Edited twice');
+      reopenedStore.dispatch(setIsOnline(true));
+      reopenedStore.dispatch(sync({ path }));
+      await settle();
+
+      expect(activePopupType(reopenedStore)).toBeUndefined();
+      expect(backend.contents()).toEqual('* Edited twice\n');
     });
   });
 
