@@ -4,6 +4,21 @@ import './stylesheet.css';
 
 import { customFormatDistanceToNow } from '../../../../lib/org_utils';
 import format from 'date-fns/format';
+import isValid from 'date-fns/isValid';
+
+// Old local copies have no time, and not every server sends one.
+const Time = ({ time }) => (
+  <div className="sync-confirmation-modal__last-sync-time">
+    {time && isValid(time) ? (
+      <>
+        {format(time, "MMMM do, yyyy 'at' h:mm:ss a")}
+        <br />({customFormatDistanceToNow(time)})
+      </>
+    ) : (
+      'an unknown time'
+    )}
+  </div>
+);
 
 export default ({ lastServerModifiedAt, lastSyncAt, path, onPull, onPush, onCancel }) => {
   return (
@@ -14,10 +29,7 @@ export default ({ lastServerModifiedAt, lastSyncAt, path, onPull, onPush, onCanc
       <br />
       &nbsp;
       <br />
-      <div className="sync-confirmation-modal__last-sync-time">
-        {format(lastServerModifiedAt, 'MMMM do, yyyy [at] h:mm:ss a')}
-        <br />({customFormatDistanceToNow(lastServerModifiedAt)})
-      </div>
+      <Time time={lastServerModifiedAt} />
       <br />
       &nbsp;
       <br />
@@ -25,10 +37,7 @@ export default ({ lastServerModifiedAt, lastSyncAt, path, onPull, onPush, onCanc
       <br />
       &nbsp;
       <br />
-      <div className="sync-confirmation-modal__last-sync-time">
-        {format(lastSyncAt, 'MMMM do, yyyy [at] h:mm:ss a')}
-        <br />({customFormatDistanceToNow(lastSyncAt)})
-      </div>
+      <Time time={lastSyncAt} />
       <div className="sync-confirmation-modal__buttons-container">
         <button className="btn sync-confirmation-modal__button" onClick={onPull}>
           Pull latest version from server

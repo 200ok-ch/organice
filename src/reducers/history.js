@@ -1,3 +1,4 @@
+import { List, Map } from 'immutable';
 import { ActionCreators, ActionTypes, includeAction, newHistory } from 'redux-undo';
 
 // Enhancers around the undoable org reducer.
@@ -30,25 +31,53 @@ const withSyncStateOf = (before, after) => {
       }
       const fileBefore = before.getIn(['files', path]);
       return file
+        .set('syncedContents', fileBefore.get('syncedContents'))
+        .set('unconfirmedPushes', fileBefore.get('unconfirmedPushes', List()))
         .set('lastSyncAt', fileBefore.get('lastSyncAt'))
         .set('isDirty', changedPaths.includes(path) || fileBefore.get('isDirty'));
     })
   );
 };
 
-// Undo and redo restore the whole org state, including `isDirty` and
-// `lastSyncAt` of every file. Those describe the server, which undo does
-// not change: keep their current values, and mark the files whose
-// content changed as dirty.
+// `syncedContents` is a copy of the whole file, a new one with every
+// push. Undo and redo keep the current one, so the other states of the
+// history don't need theirs. The same goes for `unconfirmedPushes`.
+const COPY_FIELDS = ['syncedContents', 'unconfirmedPushes'];
+
+const withoutSyncedContents = (org) =>
+  org.get('files', Map()).some((file) => COPY_FIELDS.some((field) => file.has(field)))
+    ? org.update('files', (files) =>
+        files.map((file) => COPY_FIELDS.reduce((result, field) => result.delete(field), file))
+      )
+    : org;
+
+const forgetSyncedContents = (history) => {
+  const [past, future] = [history.past, history.future].map((states) => {
+    const nextStates = states.map(withoutSyncedContents);
+    return nextStates.some((org, index) => org !== states[index]) ? nextStates : states;
+  });
+  return past === history.past && future === history.future
+    ? history
+    : { ...history, past, future };
+};
+
+// Undo and redo restore the whole org state, including `isDirty`,
+// `lastSyncAt`, `syncedContents` and `unconfirmedPushes` of every file.
+// Those describe the server, which undo does not change: keep their
+// current values, and mark the files whose content changed as dirty.
 export const keepSyncState = (reducer) => (history, action) => {
   const nextHistory = reducer(history, action);
-  if (!isUndoOrRedo(action) || nextHistory === history) {
+  if (nextHistory === history) {
     return nextHistory;
   }
-  return newHistory(
-    nextHistory.past,
-    withSyncStateOf(history.present, nextHistory.present),
-    nextHistory.future
+  return forgetSyncedContents(
+    isUndoOrRedo(action)
+      ? newHistory(
+          nextHistory.past,
+          withSyncStateOf(history.present, nextHistory.present),
+          nextHistory.future
+        )
+      : nextHistory
   );
 };
 

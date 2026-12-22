@@ -1563,7 +1563,22 @@ const moveListSubtreeRight = (state) => {
   return updateDescriptionOfHeaderContainingListItem(state, selectedListItemId);
 };
 
-const setLastSyncAt = (state, action) => state.set('lastSyncAt', action.lastSyncAt);
+const setSyncState = (state, { syncedContents, lastSyncAt, unconfirmedPushes }) =>
+  state
+    .set('syncedContents', syncedContents)
+    .set('lastSyncAt', lastSyncAt)
+    .set('unconfirmedPushes', List(unconfirmedPushes));
+
+// Repeated failures must not pile up copies of the file.
+const MAX_UNCONFIRMED_PUSHES = 5;
+
+const addUnconfirmedPush = (state, { contents }) =>
+  state.update('unconfirmedPushes', List(), (pushes) =>
+    pushes
+      .filter((push) => push !== contents)
+      .push(contents)
+      .takeLast(MAX_UNCONFIRMED_PUSHES)
+  );
 
 const setHeaderTags = (state, action) => {
   const headers = state.get('headers');
@@ -2157,10 +2172,10 @@ const reducer = (state, action) => {
       return inFile(moveListSubtreeLeft);
     case 'MOVE_LIST_SUBTREE_RIGHT':
       return inFile(moveListSubtreeRight);
-    case 'SET_LAST_SYNC_AT':
-      return action.path
-        ? reduceInFile(state, action, action.path)(setLastSyncAt)
-        : inFile(setLastSyncAt);
+    case 'SET_SYNC_STATE':
+      return reduceInFile(state, action, action.path)(setSyncState);
+    case 'ADD_UNCONFIRMED_PUSH':
+      return reduceInFile(state, action, action.path)(addUnconfirmedPush);
     case 'SET_HEADER_TAGS':
       return inFile(setHeaderTags);
     case 'REORDER_TAGS':

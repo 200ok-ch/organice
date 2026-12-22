@@ -106,8 +106,6 @@ test.describe('Undo with live sync', () => {
     await page.getByTitle('Move header down').click();
     await expect.poll(remote('/a.org'), { timeout: 10000 }).toEqual('* Other\n* Task\n');
     webdavMock.addMockFile('/a.org', '* Changed elsewhere\n');
-    // organice sets the time of the last sync a few seconds ahead.
-    webdavMock.lastModified.set('/a.org', new Date(Date.now() + 60000).toISOString());
 
     await page.getByTitle('Undo').click();
 

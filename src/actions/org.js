@@ -12,15 +12,16 @@ import {
 import { exportOrg } from '../lib/export_org';
 import substituteTemplateVariables from '../lib/capture_template_substitution';
 import { headerWithPath, STATIC_FILE_PREFIX } from '../lib/org_utils';
+import { contentsOnServer, hasUnknownChanges, isSameOnServer } from '../lib/synced_contents';
 
 import sampleCaptureTemplates from '../lib/sample_capture_templates';
 
-import { isAfter, addSeconds } from 'date-fns';
 import { parseISO } from 'date-fns';
 import { persistIsDirty, saveFileContents, saveSyncedFile } from '../util/file_persister';
 import { getFileRecord } from '../util/file_store';
 import { localStorageAvailable, readOpennessState } from '../util/settings_persister';
 import { removeNativeCapture } from '../lib/native_captures';
+import FileChangedError from '../sync_backend_clients/file_changed_error';
 
 // The text of the loaded file `path`, as it is pushed.
 export const exportFile = (state, path) =>
@@ -47,11 +48,46 @@ export const parseFile = (path, contents) => (dispatch, getState) => {
   });
 };
 
-export const setLastSyncAt = (lastSyncAt, path) => ({
-  type: 'SET_LAST_SYNC_AT',
+// What organice knows about the file `path` on the server: its text after
+// the last sync, when that was, and the texts pushed since without an
+// answer.
+export const setSyncState = (path, { syncedContents, lastSyncAt, unconfirmedPushes = [] }) => ({
+  type: 'SET_SYNC_STATE',
   path,
+  syncedContents,
   lastSyncAt,
+  unconfirmedPushes,
 });
+
+// The server has `contents` as the text of `path`, and the file in the
+// store has it, too, or was edited since.
+export const markSynced = (path, contents) =>
+  setSyncState(path, {
+    syncedContents: contentsOnServer(contents),
+    lastSyncAt: new Date(),
+  });
+
+// `contents` of `path` is about to be pushed. If no answer arrives, the
+// server can have it nevertheless. `markSynced` ends that. Save the file
+// right after this: iOS can end organice during the push.
+export const addUnconfirmedPush = (path, contents) => ({
+  type: 'ADD_UNCONFIRMED_PUSH',
+  path,
+  contents: contentsOnServer(contents),
+});
+
+// Replaces the version `serverContents` on the server, which the user was
+// asked about, with the file in the store. If the file changed on the
+// server again since, the user is asked again.
+export const overwriteServerVersion = (path, serverContents) => (dispatch, getState) => {
+  dispatch(
+    setSyncState(path, {
+      syncedContents: contentsOnServer(serverContents),
+      lastSyncAt: getState().org.present.getIn(['files', path, 'lastSyncAt']),
+    })
+  );
+  dispatch(sync({ path }));
+};
 
 export const resetFileDisplay = () => {
   return (dispatch) => {
@@ -124,6 +160,8 @@ const doSync = ({
   forceAction = null,
   successMessage = 'Changes pushed',
   shouldSuppressMessages = false,
+  // Whether the sync back-end refused the push of the sync before.
+  isAfterRefusal = false,
   path,
 } = {}) => (dispatch, getState) => {
   const client = getState().syncBackend.get('client');
@@ -149,9 +187,8 @@ const doSync = ({
   // not loading, marks it as loading, and is the only one to end that,
   // once the back-end has answered.
   if (getState().base.get('isLoading').includes(path)) {
-    // Keep the options: a push that the user did not force must not
-    // become a forced one.
-    dispatch(sync({ forceAction, successMessage, shouldSuppressMessages, path }));
+    // Keep the options: a pull that the user asked for must stay one.
+    dispatch(sync({ forceAction, successMessage, shouldSuppressMessages, isAfterRefusal, path }));
     return;
   }
 
@@ -163,69 +200,108 @@ const doSync = ({
 
   restoreUnsyncedLocalCopy(path)(dispatch, getState)
     .then(() => client.getFileContentsAndMetadata(path))
-    .then(({ contents, lastModifiedAt }) => {
-      const isDirty = getState().org.present.getIn(['files', path, 'isDirty']);
-      const lastServerModifiedAt = parseISO(lastModifiedAt);
-      const lastSyncAt = getState().org.present.getIn(['files', path, 'lastSyncAt']);
+    .then((serverVersion) => {
+      const { contents: serverContents, lastModifiedAt } = serverVersion;
+      const file = getState().org.present.getIn(['files', path], Map());
+      const isDirty = file.get('isDirty');
 
-      if (isAfter(lastSyncAt, lastServerModifiedAt) || forceAction === 'push') {
-        if (isDirty) {
-          const contents = exportFile(getState(), path);
-          client
-            .updateFile(path, contents)
-            .then(() => {
-              if (!shouldSuppressMessages) {
-                dispatch(setDisappearingLoadingMessage(successMessage, 2000));
-              } else {
-                setTimeout(() => dispatch(hideLoadingMessage()), 2000);
-              }
-              dispatch(setIsLoading(false, path));
-              dispatch(setLastSyncAt(addSeconds(new Date(), 5), path));
-              // Edits made while the push was in progress are not on the
-              // server yet: keep the file unsynced and push them next.
-              const editedDuringPush = exportFile(getState(), path) !== contents;
-              if (editedDuringPush) {
-                saveSyncedFile(getState(), path);
-                dispatch(sync({ path }));
-              } else {
-                dispatch(setDirty(false, path));
-                saveSyncedFile(getState(), path);
-              }
-            })
-            .catch((error) => {
-              const err = `There was an error pushing the file ${path}: ${error.toString()}`;
-              console.error(err);
-              dispatch(setDisappearingLoadingMessage(err, 5000));
-              dispatch(hideLoadingMessage());
-              dispatch(setIsLoading(false, path));
-              // Re-enqueue the file to be synchronized again
-              dispatch(sync({ path }));
-            });
+      const finish = (message) => {
+        if (!shouldSuppressMessages) {
+          dispatch(setDisappearingLoadingMessage(message, 2000));
         } else {
-          if (!shouldSuppressMessages) {
-            dispatch(setDisappearingLoadingMessage('Nothing to sync', 2000));
-          } else {
-            setTimeout(() => dispatch(hideLoadingMessage()), 2000);
-          }
-          dispatch(setIsLoading(false, path));
+          setTimeout(() => dispatch(hideLoadingMessage()), 2000);
         }
-      } else {
-        if (isDirty && forceAction !== 'pull') {
+        dispatch(setIsLoading(false, path));
+      };
+
+      if (!isDirty && contentsOnServer(serverContents) === file.get('syncedContents')) {
+        finish('Nothing to sync');
+        return;
+      }
+
+      // The server has the text of the file, but organice did not know that,
+      // e.g. from a local copy without `syncedContents`. Pulling it would
+      // replace all headers, also the one that the user is editing.
+      if (
+        !isDirty &&
+        file.has('headers') &&
+        isSameOnServer(exportFile(getState(), path), serverContents)
+      ) {
+        finish('Nothing to sync');
+        dispatch(markSynced(path, serverContents));
+        saveSyncedFile(getState(), path);
+        return;
+      }
+
+      if (!isDirty || forceAction === 'pull') {
+        dispatch(parseFile(path, serverContents));
+        dispatch(setDirty(false, path));
+        dispatch(markSynced(path, serverContents));
+        finish(`Latest version pulled: ${path}`);
+        return;
+      }
+
+      const contents = exportFile(getState(), path);
+
+      // E.g. an earlier push arrived although it seemed to fail.
+      if (isSameOnServer(contents, serverContents)) {
+        finish(successMessage);
+        dispatch(markSynced(path, contents));
+        dispatch(setDirty(false, path));
+        saveSyncedFile(getState(), path);
+        return;
+      }
+
+      if (hasUnknownChanges(file, serverVersion)) {
+        dispatch(hideLoadingMessage());
+        dispatch(setIsLoading(false, path));
+        dispatch(
+          activatePopup('sync-confirmation', {
+            lastServerModifiedAt: parseISO(lastModifiedAt),
+            lastSyncAt: file.get('lastSyncAt'),
+            path,
+            serverContents,
+          })
+        );
+        return;
+      }
+
+      dispatch(addUnconfirmedPush(path, contents));
+      saveSyncedFile(getState(), path);
+      client
+        .updateFile(path, contents, { version: serverVersion.version })
+        .then(() => {
+          finish(successMessage);
+          dispatch(markSynced(path, contents));
+          // Edits made while the push was in progress are not on the
+          // server yet: keep the file unsynced and push them next.
+          const editedDuringPush = exportFile(getState(), path) !== contents;
+          if (editedDuringPush) {
+            saveSyncedFile(getState(), path);
+            dispatch(sync({ path }));
+          } else {
+            dispatch(setDirty(false, path));
+            saveSyncedFile(getState(), path);
+          }
+        })
+        .catch((error) => {
+          const isRefusal = error instanceof FileChangedError;
+          if (isRefusal && !isAfterRefusal) {
+            // The file changed on the server since the download above. The
+            // next sync sees what it is now, and asks the user if needed.
+            dispatch(hideLoadingMessage());
+            dispatch(setIsLoading(false, path));
+            dispatch(sync({ successMessage, shouldSuppressMessages, isAfterRefusal: true, path }));
+            return;
+          }
+          const err = `There was an error pushing the file ${path}: ${error.toString()}`;
+          console.error(err);
+          dispatch(setDisappearingLoadingMessage(err, 5000));
           dispatch(hideLoadingMessage());
           dispatch(setIsLoading(false, path));
-          dispatch(activatePopup('sync-confirmation', { lastServerModifiedAt, lastSyncAt, path }));
-        } else {
-          dispatch(parseFile(path, contents));
-          dispatch(setDirty(false, path));
-          dispatch(setLastSyncAt(addSeconds(new Date(), 5), path));
-          if (!shouldSuppressMessages) {
-            dispatch(setDisappearingLoadingMessage(`Latest version pulled: ${path}`, 2000));
-          } else {
-            setTimeout(() => dispatch(hideLoadingMessage()), 2000);
-          }
-          dispatch(setIsLoading(false, path));
-        }
-      }
+          // Re-enqueue the file to be synchronized again
+          dispatch(sync({ isAfterRefusal: isRefusal, path }));
+        });
     })
     .catch((error) => {
       console.error(`Syncing ${path} failed`, error);
@@ -484,9 +560,13 @@ export const restoreUnsyncedLocalCopy = (path) => (dispatch, getState) => {
       }
       dispatch({ type: 'PARSE_FILE', path, contents: record.contents });
       dispatch(dirtyAction(true, path));
-      if (record.lastSyncAt) {
-        dispatch(setLastSyncAt(parseISO(record.lastSyncAt), path));
-      }
+      dispatch(
+        setSyncState(path, {
+          syncedContents: record.syncedContents,
+          lastSyncAt: record.lastSyncAt ? parseISO(record.lastSyncAt) : undefined,
+          unconfirmedPushes: record.unconfirmedPushes,
+        })
+      );
       return true;
     })
     .catch(() => false);

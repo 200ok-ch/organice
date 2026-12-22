@@ -37,6 +37,7 @@ describe('keepSyncState', () => {
       ...history,
       present: history.present
         .setIn(['files', '/a.org', 'lastSyncAt'], laterSyncedAt)
+        .setIn(['files', '/a.org', 'syncedContents'], '* A edited\n')
         .setIn(['files', '/b.org', 'lastSyncAt'], laterSyncedAt),
     };
   };
@@ -46,12 +47,28 @@ describe('keepSyncState', () => {
 
     expect(titleOf(history, '/a.org')).toEqual('A');
     expect(history.present.getIn(['files', '/a.org', 'lastSyncAt'])).toEqual(laterSyncedAt);
+    expect(history.present.getIn(['files', '/a.org', 'syncedContents'])).toEqual('* A edited\n');
     expect(history.present.getIn(['files', '/b.org', 'lastSyncAt'])).toEqual(laterSyncedAt);
 
     history = reducer(history, ActionCreators.redo());
 
     expect(titleOf(history, '/a.org')).toEqual('A edited');
     expect(history.present.getIn(['files', '/a.org', 'lastSyncAt'])).toEqual(laterSyncedAt);
+    expect(history.present.getIn(['files', '/a.org', 'syncedContents'])).toEqual('* A edited\n');
+  });
+
+  // Otherwise, the history would keep a copy of the whole file per push.
+  it('keeps the synced text only in the present', () => {
+    const syncedContentsIn = (states) =>
+      states.map((org) => org.getIn(['files', '/a.org', 'syncedContents']));
+    let history = editedAndSynced();
+    history = reducer(history, updateHeaderTitle(firstHeaderId(history), 'A edited twice'));
+    expect(syncedContentsIn(history.past)).toEqual([undefined, undefined]);
+    expect(syncedContentsIn([history.present])).toEqual(['* A edited\n']);
+
+    history = reducer(history, ActionCreators.undo());
+    expect(syncedContentsIn([...history.past, ...history.future])).toEqual([undefined, undefined]);
+    expect(syncedContentsIn([history.present])).toEqual(['* A edited\n']);
   });
 
   it('marks only the files whose content changes as dirty', () => {

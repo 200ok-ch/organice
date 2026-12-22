@@ -18,6 +18,7 @@ import {
 } from './org';
 import { closePopup } from './base';
 import { downloadFile } from './sync_backend';
+import FileChangedError from '../sync_backend_clients/file_changed_error';
 
 // Local copies of files, in memory. Plain functions, because the Jest
 // configuration resets mocks before every test.
@@ -38,14 +39,16 @@ jest.mock('../util/file_store', () => {
 });
 
 // A sync back-end in memory. Like a real one, it sets the modification
-// time of a file on every write, so that the conflict check of `sync`
-// compares real times. With `holdPushes`, pushes only arrive on the
+// time and the version of a file on every write, and refuses a push that
+// was made from another version. With `holdPushes`, pushes only arrive on the
 // server when `finishPushes` is called.
 const createBackend = (initialFiles, { holdPushes = false } = {}) => {
   const files = {};
   let heldPushes = [];
+  let writes = 0;
   const write = (path, contents) => {
-    files[path] = { contents, lastModifiedAt: new Date().toISOString() };
+    writes += 1;
+    files[path] = { contents, lastModifiedAt: new Date().toISOString(), version: writes };
   };
   Object.entries(initialFiles).forEach(([path, contents]) => write(path, contents));
 
@@ -59,16 +62,15 @@ const createBackend = (initialFiles, { holdPushes = false } = {}) => {
     getFileContents: jest.fn(async (path) => files[path].contents),
     getFileContentsAndMetadata: jest.fn(async (path) => ({ ...files[path] })),
     createFile: jest.fn(async (path, contents) => write(path, contents)),
-    updateFile: jest.fn((path, contents) =>
-      holdPushes
-        ? new Promise((resolve) =>
-            heldPushes.push(() => {
-              write(path, contents);
-              resolve();
-            })
-          )
-        : Promise.resolve(write(path, contents))
-    ),
+    updateFile: jest.fn(async (path, contents, { version } = {}) => {
+      if (holdPushes) {
+        await new Promise((resolve) => heldPushes.push(resolve));
+      }
+      if (version !== files[path].version) {
+        throw new FileChangedError();
+      }
+      write(path, contents);
+    }),
   };
 };
 

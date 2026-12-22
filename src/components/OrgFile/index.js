@@ -563,8 +563,8 @@ class OrgFile extends PureComponent {
     this.props.base.closePopup();
   }
 
-  handleSyncConfirmationPush(path) {
-    this.props.org.sync({ path, forceAction: 'push' });
+  handleSyncConfirmationPush(path, serverContents) {
+    this.props.org.overwriteServerVersion(path, serverContents);
     this.props.base.closePopup();
   }
 
@@ -739,7 +739,12 @@ class OrgFile extends PureComponent {
             lastSyncAt={activePopupData.get('lastSyncAt')}
             path={activePopupData.get('path')}
             onPull={() => this.handleSyncConfirmationPull(activePopupData.get('path'))}
-            onPush={() => this.handleSyncConfirmationPush(activePopupData.get('path'))}
+            onPush={() =>
+              this.handleSyncConfirmationPush(
+                activePopupData.get('path'),
+                activePopupData.get('serverContents')
+              )
+            }
             onCancel={this.handleSyncConfirmationCancel}
           />
         );

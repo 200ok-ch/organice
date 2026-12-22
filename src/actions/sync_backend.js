@@ -7,15 +7,16 @@ import {
 } from './base';
 import {
   addNewFile,
+  addUnconfirmedPush,
   archiveSubtree,
   exportFile,
   fileErrorMessage,
+  markSynced,
   parseFile,
   releaseNativeCaptureForFile,
   reportFileError,
   restoreUnsyncedLocalCopy,
   setDirty,
-  setLastSyncAt,
   sync,
 } from './org';
 import { localStorageAvailable, persistField } from '../util/settings_persister';
@@ -26,6 +27,7 @@ import {
   putListingRecord,
 } from '../util/file_store';
 import { createGitlabOAuth } from '../sync_backend_clients/gitlab_sync_backend_client';
+import FileChangedError from '../sync_backend_clients/file_changed_error';
 import { cancelAllNotifications } from '../lib/native_notifications';
 import {
   archiveFilePreamble,
@@ -34,7 +36,7 @@ import {
   STATIC_FILE_PREFIX,
 } from '../lib/org_utils';
 
-import { addSeconds, isAfter, parseISO } from 'date-fns';
+import { contentsOnServer, hasUnknownChanges } from '../lib/synced_contents';
 import { saveSyncedFile } from '../util/file_persister';
 import orgReducer from '../reducers/org';
 
@@ -203,7 +205,7 @@ export const pushBackup = (pathOrFileId, contents) => {
       case 'Dropbox':
       case 'WebDAV':
         client
-          .createFile(`${pathOrFileId}.organice-bak`, contents)
+          .updateFile(`${pathOrFileId}.organice-bak`, contents)
           .catch((error) => console.warn(`Could not back up ${pathOrFileId}`, error));
         break;
       case 'GitLab':
@@ -253,7 +255,7 @@ const fetchFile = (path) => {
         }
         dispatch(pushBackup(path, fileContents));
         dispatch(parseFile(path, fileContents));
-        dispatch(setLastSyncAt(addSeconds(new Date(), 5), path));
+        dispatch(markSynced(path, fileContents));
         dispatch(setDirty(false, path));
       })
       .catch((error) => {
@@ -279,7 +281,10 @@ export const createFile = (path, content) => {
       .syncBackend.get('client')
       .createFile(path, content)
       .then(() => {
-        dispatch(setLastSyncAt(addSeconds(new Date(), 5), path));
+        // The file browser loads the file while it is created, so the user
+        // can have edited it already.
+        dispatch(markSynced(path, content));
+        saveSyncedFile(getState(), path);
         dispatch(hideLoadingMessage());
         dispatch(getDirectoryListing(dirName(path)));
       })
@@ -298,20 +303,29 @@ const hasHeader = (state, path, headerId) => {
 
 // Writes `contents` to `path` on the sync back-end, unless the remote file
 // changed since the last sync of the loaded file: that needs a decision
-// of the user. Changes nothing in the store. Rejects with a message for
-// the user.
-const pushContents = (path, contents) => (dispatch, getState) => {
+// of the user. `expectedContents` is the text on the server when that is
+// not the one of the last sync. Changes nothing in the store. Rejects with
+// a message for the user.
+const pushContents = (path, contents, expectedContents = null) => (dispatch, getState) => {
   const client = getState().syncBackend.get('client');
+  const hasChanged = (serverVersion) =>
+    expectedContents === null
+      ? hasUnknownChanges(getState().org.present.getIn(['files', path], Map()), serverVersion)
+      : contentsOnServer(serverVersion.contents) !== contentsOnServer(expectedContents);
+  const changedElsewhere = `${path} was changed elsewhere.`;
   return client.getFileContentsAndMetadata(path).then(
-    ({ lastModifiedAt }) => {
-      const lastSyncAt = getState().org.present.getIn(['files', path, 'lastSyncAt']);
-      if (!lastSyncAt || !isAfter(lastSyncAt, parseISO(lastModifiedAt))) {
-        return Promise.reject(`${path} was changed elsewhere.`);
-      }
-      return client
-        .updateFile(path, contents)
-        .catch((error) => Promise.reject(`Could not save ${path}: ${error}.`));
-    },
+    (serverVersion) =>
+      hasChanged(serverVersion)
+        ? Promise.reject(changedElsewhere)
+        : client
+            .updateFile(path, contents, { version: serverVersion.version })
+            .catch((error) =>
+              Promise.reject(
+                error instanceof FileChangedError
+                  ? changedElsewhere
+                  : `Could not save ${path}: ${error}.`
+              )
+            ),
     (error) =>
       Promise.reject(
         error === undefined
@@ -325,9 +339,11 @@ const pushContents = (path, contents) => (dispatch, getState) => {
 // message for the user, who has to open and sync the file to decide.
 const pushFile = (path) => (dispatch, getState) => {
   const contents = exportFile(getState(), path);
+  dispatch(addUnconfirmedPush(path, contents));
+  saveSyncedFile(getState(), path);
   return dispatch(pushContents(path, contents)).then(
     () => {
-      dispatch(setLastSyncAt(addSeconds(new Date(), 5), path));
+      dispatch(markSynced(path, contents));
       if (exportFile(getState(), path) === contents) {
         dispatch(setDirty(false, path));
       }
@@ -362,7 +378,7 @@ const refreshArchiveFile = (sourcePath, archivePath) => (dispatch, getState) => 
           return changedMeanwhile();
         }
         dispatch(addNewFile(archivePath, contents));
-        dispatch(setLastSyncAt(addSeconds(new Date(), 5), archivePath));
+        dispatch(markSynced(archivePath, contents));
       },
       (error) => Promise.reject(fileErrorMessage('create', archivePath, error))
     );
@@ -376,7 +392,7 @@ const refreshArchiveFile = (sourcePath, archivePath) => (dispatch, getState) => 
         }
         dispatch(pushBackup(archivePath, contents));
         dispatch(parseFile(archivePath, contents));
-        dispatch(setLastSyncAt(addSeconds(new Date(), 5), archivePath));
+        dispatch(markSynced(archivePath, contents));
         dispatch(setDirty(false, archivePath));
       },
       (error) =>
@@ -399,8 +415,9 @@ const archiveFileAfter = (state, action) =>
   );
 
 // Pushes the archive file with the header, then moves the header in the
-// store. Rejects with a message for the user.
-const pushArchive = (action) => (dispatch, getState) => {
+// store. `expectedContents` as in `pushContents`. Rejects with a message for
+// the user.
+const pushArchive = (action, expectedContents) => (dispatch, getState) => {
   const { sourcePath, sourceHeaderId, targetPath: archivePath } = action;
   const state = getState();
   if (!hasHeader(state, sourcePath, sourceHeaderId)) {
@@ -408,9 +425,8 @@ const pushArchive = (action) => (dispatch, getState) => {
   }
   const pushedContents = archiveFileAfter(state, action);
   const archiveFileBefore = state.org.present.getIn(['files', archivePath]);
-  const pushStartedAt = new Date();
-  return dispatch(pushContents(archivePath, pushedContents)).then(() =>
-    dispatch(applyArchive(action, pushedContents, archiveFileBefore, pushStartedAt))
+  return dispatch(pushContents(archivePath, pushedContents, expectedContents)).then(() =>
+    dispatch(applyArchive(action, pushedContents, archiveFileBefore))
   );
 };
 
@@ -422,15 +438,12 @@ const pushArchive = (action) => (dispatch, getState) => {
 //
 // `archiveFileBefore` is the archive file in the store that the pushed
 // contents were computed from. If it changed during the push (edited,
-// pulled or undone), the header stays in the source file. `lastSyncAt`
-// then goes back to before the push (minus the 5 seconds of tolerance of
-// `doSync`), so that the next sync sees the pushed version as a change on
-// the server instead of overwriting it. Contents are compared, not the
-// file object: undo of another edit creates a new object.
-const applyArchive = (action, pushedContents, archiveFileBefore, pushStartedAt) => (
-  dispatch,
-  getState
-) => {
+// pulled or undone), the header stays in the source file. The archive file
+// is then not marked as synced, so the next sync sees the pushed version
+// as a change on the server instead of overwriting it. The same goes for
+// pushing it again when that fails. Contents are compared, not the file
+// object: undo of another edit creates a new object.
+const applyArchive = (action, pushedContents, archiveFileBefore) => (dispatch, getState) => {
   const { sourcePath, sourceHeaderId, targetPath: archivePath } = action;
   const state = getState();
   const archiveFile = state.org.present.getIn(['files', archivePath]);
@@ -438,13 +451,7 @@ const applyArchive = (action, pushedContents, archiveFileBefore, pushStartedAt) 
     (field) => archiveFile && archiveFile.get(field) === archiveFileBefore.get(field)
   );
 
-  const markServerVersionAsNewer = () => {
-    dispatch(setLastSyncAt(addSeconds(pushStartedAt, -5), archivePath));
-    saveSyncedFile(getState(), archivePath);
-  };
-
   if (!hasContentsOfBefore) {
-    markServerVersionAsNewer();
     dispatch(
       setDisappearingLoadingMessage(
         `Archived to ${archivePath} on the server, but ${archivePath} changed here meanwhile: the header is also still in ${sourcePath}.`,
@@ -454,18 +461,13 @@ const applyArchive = (action, pushedContents, archiveFileBefore, pushStartedAt) 
     return;
   }
 
-  // The server has the pushed version now.
-  dispatch(setLastSyncAt(addSeconds(new Date(), 5), archivePath));
-
   if (hasHeader(state, sourcePath, sourceHeaderId)) {
     if (archiveFileAfter(state, action) !== pushedContents) {
-      return dispatch(pushArchive(action)).catch((message) => {
-        markServerVersionAsNewer();
-        return Promise.reject(message);
-      });
+      return dispatch(pushArchive(action, pushedContents));
     }
     // Live sync pushes the source file like after any edit.
     dispatch(action);
+    dispatch(markSynced(archivePath, pushedContents));
     dispatch(setDirty(false, archivePath));
     saveSyncedFile(getState(), archivePath);
     dispatch(setDisappearingLoadingMessage(`Archived to ${archivePath}`, 2000));
@@ -475,6 +477,7 @@ const applyArchive = (action, pushedContents, archiveFileBefore, pushStartedAt) 
   // The header left the source file during the push (deleted, refiled,
   // or the file was reloaded). The server has it archived as it was.
   dispatch(parseFile(archivePath, pushedContents));
+  dispatch(markSynced(archivePath, pushedContents));
   dispatch(setDirty(false, archivePath));
   saveSyncedFile(getState(), archivePath);
   dispatch(
