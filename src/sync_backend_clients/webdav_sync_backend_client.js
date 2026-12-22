@@ -107,6 +107,8 @@ export default (url, login, password) => {
   // the version that organice knows. Where that does not work, organice
   // uploads without the condition until it is loaded again.
   const unusableHeaders = new Set();
+  // The headers that CORS allows for sure.
+  const allowedHeaders = new Set();
 
   const stopUsing = (header, reason) => {
     unusableHeaders.add(header);
@@ -119,22 +121,46 @@ export default (url, login, password) => {
     await webdavClient.putFileContents(path, contents, { overwrite: true });
   };
 
+  // Sends a request that has `header`. Any answer, also a refusal, shows
+  // that CORS allows the header.
+  const sendWith = async (header, request) => {
+    try {
+      const result = await request();
+      allowedHeaders.add(header);
+      return result;
+    } catch (error) {
+      if (statusOf(error)) {
+        allowedHeaders.add(header);
+      }
+      throw error;
+    }
+  };
+
   // Browsers report a request that CORS blocks because of a header like
   // one without network. So this compares requests that only differ in the
-  // header, and that a server accepts for any folder. The one with the
-  // header runs between two others, because the network can come back in
-  // the meantime.
+  // header, and that a server accepts for any folder. On a bad connection,
+  // any of them can get lost: the header only counts as blocked when both
+  // requests with it fail, and the ones before, between and after them are
+  // answered.
   const isBlockedByCors = async (header, value, path) => {
     const folder = path.replace(/[^/]*$/, '') || '/';
-    const isAnswered = (options) =>
-      webdavClient.stat(folder, options).then(
+    const isAnswered = (request) =>
+      request.then(
         () => true,
         (error) => !!statusOf(error)
       );
+    const isAnsweredWithout = () => isAnswered(webdavClient.stat(folder));
+    const isAnsweredWith = () =>
+      isAnswered(
+        sendWith(header, () => webdavClient.stat(folder, { headers: { [header]: value } }))
+      );
     return (
-      (await isAnswered()) &&
-      !(await isAnswered({ headers: { [header]: value } })) &&
-      (await isAnswered())
+      !allowedHeaders.has(header) &&
+      (await isAnsweredWithout()) &&
+      !(await isAnsweredWith()) &&
+      (await isAnsweredWithout()) &&
+      !(await isAnsweredWith()) &&
+      (await isAnsweredWithout())
     );
   };
 
@@ -146,10 +172,12 @@ export default (url, login, password) => {
     }
     let reason;
     try {
-      await webdavClient.putFileContents(path, contents, {
-        overwrite: true,
-        headers: { 'If-Match': `"${version}"` },
-      });
+      await sendWith('If-Match', () =>
+        webdavClient.putFileContents(path, contents, {
+          overwrite: true,
+          headers: { 'If-Match': `"${version}"` },
+        })
+      );
       return;
     } catch (error) {
       if (statusOf(error) === 412) {
@@ -185,7 +213,10 @@ export default (url, login, password) => {
     let reason;
     try {
       // Sends `If-None-Match: *`, and resolves with false for the status 412.
-      if (await webdavClient.putFileContents(path, contents, { overwrite: false })) {
+      const isWritten = await sendWith('If-None-Match', () =>
+        webdavClient.putFileContents(path, contents, { overwrite: false })
+      );
+      if (isWritten) {
         return;
       }
     } catch (error) {
