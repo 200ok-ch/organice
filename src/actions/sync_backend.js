@@ -236,15 +236,19 @@ const hasUnsyncedEdits = (state, path) => !!state.org.present.getIn(['files', pa
 
 const fetchFile = (path) => {
   return (dispatch, getState) => {
+    const headers = () => getState().org.present.getIn(['files', path, 'headers']);
+    const headersBefore = headers();
     getState()
       .syncBackend.get('client')
       .getFileContents(path)
       .then((fileContents) => {
         dispatch(hideLoadingMessage());
-        if (hasUnsyncedEdits(getState(), path)) {
-          // Unsynced edits were loaded while downloading: sync them
-          // instead of replacing them with the remote version.
-          dispatch(sync({ path }));
+        if (hasUnsyncedEdits(getState(), path) || headers() !== headersBefore) {
+          // The file was loaded or edited while downloading, so the
+          // download can be older than the file in the store, also when
+          // that is synced already. Sync the file, which compares it with
+          // the remote version, instead of replacing it.
+          dispatch(sync({ path, shouldSuppressMessages: !hasUnsyncedEdits(getState(), path) }));
           return;
         }
         dispatch(pushBackup(path, fileContents));

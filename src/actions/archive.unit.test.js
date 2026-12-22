@@ -852,6 +852,35 @@ describe('sync back-end actions', () => {
         expect(titlesIn(store, archivePath)).toEqual(['Edited']);
         expect(isDirty(store, archivePath)).toBe(true);
       });
+
+      it('keeps the header when the archive file was opened before archiving and arrives afterwards', async () => {
+        const client = createBackend({ [path]: '* A\n* B\n', [archivePath]: '* Old\n' });
+        const store = createStoreWith({
+          client,
+          withLiveSync: true,
+          files: { [path]: '* A\n* B\n' },
+        });
+        let finishDownload;
+        client.getFileContents.mockImplementationOnce((filePath) => {
+          const contents = client.remote[filePath];
+          return new Promise((resolve) => (finishDownload = () => resolve(contents)));
+        });
+        store.dispatch(downloadFile(archivePath));
+        await runFor(1);
+
+        const archiving = store.dispatch(archiveHeader(path, headerId(store, 'A')));
+        await runFor(10);
+        expect(await archiving).toBe(true);
+        finishDownload();
+        await runFor(5);
+        // An outdated archive file would overwrite the remote one now.
+        editTitle(store, archivePath, 'Old', 'Edited');
+        await runFor(10);
+
+        expect(neverLost(client, 'A')).toBe(true);
+        expect(client.remote[archivePath]).toMatch(/^\* Edited\n\n\* A\n/);
+        expectSynced(store, client);
+      });
     });
 
     // Archiving is an ordinary step in the undo history. Undo and redo
