@@ -281,6 +281,10 @@ export const createFile = (path, content) => {
       .syncBackend.get('client')
       .createFile(path, content)
       .then(() => {
+        // The file browser loads the file while it is created, so the user
+        // can have edited it already.
+        dispatch(markSynced(path, content));
+        saveSyncedFile(getState(), path);
         dispatch(hideLoadingMessage());
         dispatch(getDirectoryListing(dirName(path)));
       })
