@@ -114,8 +114,9 @@
   font-size: 0.8em;
   cursor: pointer;
 
+  /* Side by side: a header of one line is too low for the icon above the
+     label. */
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
 
@@ -135,7 +136,7 @@
 }
 
 .swipe-action-button__label {
-  margin-top: 4px;
+  margin-left: 5px;
 }
 
 /* Full swipe: Delete covers the whole uncovered width. */

@@ -92,6 +92,32 @@ test.describe('Swipe actions', () => {
       await expect(sample.actionDrawer).toHaveCount(0);
     });
 
+    test('the buttons of a header of one line show their icon and label in full', async ({
+      page,
+      sample,
+    }) => {
+      await sample.expand('Actions', 'Archiving');
+      const header = sample.header(LIBRARY_BOOKS);
+      await openSwipeActions(page, header);
+      await expect(header).toHaveCSS('margin-left', `-${OPEN_OFFSET}px`);
+
+      for (const button of [archiveButton(header), deleteButton(header)]) {
+        const isInButton = await button.evaluate((element) => {
+          const outer = element.getBoundingClientRect();
+          return [...element.children].map((child) => {
+            const inner = child.getBoundingClientRect();
+            return (
+              inner.top >= outer.top &&
+              inner.bottom <= outer.bottom &&
+              inner.left >= outer.left &&
+              inner.right <= outer.right
+            );
+          });
+        });
+        expect(isInButton).toEqual([true, true]);
+      }
+    });
+
     test('a swipe that is released early closes again', async ({ page, sample }) => {
       const header = sample.header('Tap on any header to open it');
 
