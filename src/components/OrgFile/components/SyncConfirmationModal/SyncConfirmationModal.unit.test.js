@@ -12,8 +12,8 @@ describe('SyncConfirmationModal', () => {
         lastSyncAt={new Date(2026, 11, 21, 9, 0, 0)}
       />
     );
-    expect(container).toHaveTextContent('December 22nd, 2026');
-    expect(container).toHaveTextContent('December 21st, 2026');
+    expect(container).toHaveTextContent('December 22nd, 2026 at 10:00:00 AM');
+    expect(container).toHaveTextContent('December 21st, 2026 at 9:00:00 AM');
   });
 
   it('works without the times', () => {

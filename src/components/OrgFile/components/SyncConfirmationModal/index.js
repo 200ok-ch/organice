@@ -11,7 +11,7 @@ const Time = ({ time }) => (
   <div className="sync-confirmation-modal__last-sync-time">
     {time && isValid(time) ? (
       <>
-        {format(time, 'MMMM do, yyyy [at] h:mm:ss a')}
+        {format(time, "MMMM do, yyyy 'at' h:mm:ss a")}
         <br />({customFormatDistanceToNow(time)})
       </>
     ) : (
