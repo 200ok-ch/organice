@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import WebDAVMockHelper from '../../helpers/webdav-mock-helper';
+import { openSwipeActions, tap } from '../../helpers/gestures.js';
 
 const CREDENTIALS = {
   url: 'https://example.com/webdav',
@@ -45,49 +46,36 @@ test.describe('Archiving', () => {
       .filter({ has: page.locator('.title-line-text', { hasText: title }) })
       .first();
 
-  const openTodoFileAndSelect = async (page, title) => {
+  // Opens the file and the header "Projects", so that "Write report" shows
+  const openTodoFile = async (page) => {
     await page.reload({ waitUntil: 'load' });
     await expect(page).toHaveURL(/\/file\/todo\.org$/);
     await header(page, 'Projects').locator('.title-line-text').click();
-    await header(page, title).locator('.title-line-text').click();
-    // Wait until the drawer of the header selected before has closed
-    await expect(page.getByTestId('header-action-drawer')).toHaveCount(1);
-    await expect(header(page, title).getByTestId('header-action-drawer')).toBeVisible();
+    await expect(header(page, 'Write report')).toBeVisible();
   };
 
-  const refileIcon = (page) =>
-    page
-      .locator('.header-action-drawer__ff-click-catcher-container', {
-        has: page.getByTestId('org-refile'),
-      })
-      .locator('.header-action-drawer__ff-click-catcher');
+  const archiveButton = (page, title) =>
+    header(page, title).getByRole('button', { name: 'Archive' });
 
-  const longPressRefile = async (page) => {
-    const icon = refileIcon(page);
-    // Keep the icon clear of the sticky header bar
-    await icon.evaluate((element) => element.scrollIntoView({ block: 'center' }));
-    // Wait until no drawer moves anymore: if the icon moved away from under
-    // the pointer, mouseleave would cancel the long-press
-    await expect(page.getByTestId('header-action-drawer')).toHaveCount(1);
-    await expect(page.getByTestId('header-action-drawer')).toHaveAttribute('data-at-rest', 'true');
-    await icon.hover();
-    await page.mouse.down();
-    // Archiving starts after 600ms while the icon is still held
-    await page.waitForTimeout(800);
-    await page.mouse.up();
+  // Swipes the header left and taps Archive
+  const swipeAndArchive = async (page, title) => {
+    await openSwipeActions(page, header(page, title));
+    await expect(archiveButton(page, title)).toBeVisible();
+    await tap(archiveButton(page, title));
   };
 
   const remoteFile = (path) => () => webdavMock.mockFiles.get(path) || '';
 
-  test('long-pressing refile archives the subtree into a new archive file', async ({ page }) => {
-    await openTodoFileAndSelect(page, 'Write report');
+  test('swiping left and tapping Archive moves the subtree into a new archive file', async ({
+    page,
+  }) => {
+    await openTodoFile(page);
 
-    await longPressRefile(page);
+    await swipeAndArchive(page, 'Write report');
 
     await expect(page.locator('.loading-indicator')).toContainText('Archived to /todo.org_archive');
     await expect(header(page, 'Write report')).toHaveCount(0);
     await expect(header(page, 'Keep me')).toBeVisible();
-    await expect(page.locator('.agenda__title', { hasText: 'Refile' })).toHaveCount(0);
 
     await expect
       .poll(remoteFile('/todo.org_archive'))
@@ -112,8 +100,8 @@ test.describe('Archiving', () => {
 
   test('undo puts the header back on the server, redo archives it again', async ({ page }) => {
     webdavMock.addMockFile('/todo.org_archive', '* Archived before\n');
-    await openTodoFileAndSelect(page, 'Write report');
-    await longPressRefile(page);
+    await openTodoFile(page);
+    await swipeAndArchive(page, 'Write report');
     await expect(header(page, 'Write report')).toHaveCount(0);
     await expect
       .poll(remoteFile('/todo.org_archive'))
@@ -148,14 +136,16 @@ test.describe('Archiving', () => {
         ? route.fulfill({ status: 507, body: 'Insufficient Storage' })
         : route.fallback()
     );
-    await openTodoFileAndSelect(page, 'Write report');
+    await openTodoFile(page);
 
-    await longPressRefile(page);
+    await swipeAndArchive(page, 'Write report');
 
     await expect(page.locator('.loading-indicator')).toContainText(
       'Not archived. Could not save /todo.org_archive'
     );
     await expect(header(page, 'Write report')).toBeVisible();
+    // The row closes
+    await expect(archiveButton(page, 'Write report')).toHaveCount(0);
     // Nothing changed, so nothing is pushed later either
     await page.waitForTimeout(1500);
     expect(remoteFile('/todo.org')()).toEqual(TODO_FILE);

@@ -13,11 +13,18 @@ import _ from 'lodash';
 import classNames from 'classnames';
 import { List, Map } from 'immutable';
 
+import { SCROLL_CLOSE_DISTANCE } from '../../../../lib/swipe_gesture';
+
 class HeaderList extends PureComponent {
   LONG_PRESS_DELAY_MS = 350;
   LONG_PRESS_CANCEL_DISTANCE = 8;
   AUTO_SCROLL_MARGIN = 80;
   AUTO_SCROLL_SPEED = 18;
+  // How long after the end of a gesture its click is swallowed, in ms
+  SWALLOW_CLICK_WINDOW = 1000;
+  // After a touch, browsers emulate mouse events for it. Mouse events
+  // within this time after a touch are taken as such, in ms.
+  EMULATED_MOUSE_EVENT_WINDOW = 1000;
 
   constructor(props) {
     super(props);
@@ -28,8 +35,17 @@ class HeaderList extends PureComponent {
     this.autoScrollAnimationFrame = null;
     this.pointerX = null;
     this.pointerY = null;
+    // Whether the pointer that is down closed the open row
+    this.isClosingSwipeGesture = false;
+    this.swallowClicksUntil = 0;
+    this.lastTouchAt = 0;
+    this.touchStart = null;
+    // The viewport top of the open row when it opened, in px
+    this.openRowTop = null;
 
     this.state = {
+      // The header whose swipe actions (Archive, Delete) are open
+      openSwipeHeaderId: null,
       draggingHeaderId: null,
       draggingStartY: null,
       currentPointerY: null,
@@ -49,11 +65,35 @@ class HeaderList extends PureComponent {
       'finishDrag',
       'loopAutoScroll',
       'stopAutoScrollLoop',
+      'handleSwipeOpen',
+      'handleSwipeClose',
+      'swallowNextClick',
+      'handleGlobalPointerDown',
+      'handleGlobalPointerUp',
+      'handleGlobalClick',
+      'handleGlobalScroll',
     ]);
   }
 
+  componentDidMount() {
+    // Capture: these run before the handlers of the headers
+    window.addEventListener('mousedown', this.handleGlobalPointerDown, true);
+    window.addEventListener('touchstart', this.handleGlobalPointerDown, true);
+    window.addEventListener('mouseup', this.handleGlobalPointerUp, true);
+    window.addEventListener('touchend', this.handleGlobalPointerUp, true);
+    window.addEventListener('click', this.handleGlobalClick, true);
+    window.addEventListener('scroll', this.handleGlobalScroll, true);
+  }
+
   componentDidUpdate(prevProps) {
+    // The open row is gone, e.g. archived, or in a header that was closed
+    if (!this.headerRefs[this.state.openSwipeHeaderId]) {
+      this.closeSwipeActions();
+    }
+
     if (prevProps.selectedHeaderId !== this.props.selectedHeaderId) {
+      this.closeSwipeActions();
+
       const selectedHeaderDiv = this.headerRefs[this.props.selectedHeaderId];
       if (!!selectedHeaderDiv) {
         const boundingRectangle = selectedHeaderDiv.getBoundingClientRect();
@@ -67,6 +107,12 @@ class HeaderList extends PureComponent {
   }
 
   componentWillUnmount() {
+    window.removeEventListener('mousedown', this.handleGlobalPointerDown, true);
+    window.removeEventListener('touchstart', this.handleGlobalPointerDown, true);
+    window.removeEventListener('mouseup', this.handleGlobalPointerUp, true);
+    window.removeEventListener('touchend', this.handleGlobalPointerUp, true);
+    window.removeEventListener('click', this.handleGlobalClick, true);
+    window.removeEventListener('scroll', this.handleGlobalScroll, true);
     this.stopLongPressCandidate();
     this.stopAutoScrollLoop();
     this.pointerX = null;
@@ -100,6 +146,114 @@ class HeaderList extends PureComponent {
     document.removeEventListener('touchmove', this.handleWindowPointerMove);
     document.removeEventListener('touchend', this.handleWindowPointerEnd);
     document.removeEventListener('touchcancel', this.handleWindowPointerEnd);
+  }
+
+  handleSwipeOpen(headerId) {
+    this.openRowTop = this.rowTop(headerId);
+    this.setState({ openSwipeHeaderId: headerId });
+  }
+
+  // The viewport top of the row of a header
+  rowTop(headerId) {
+    return this.headerRefs[headerId].getBoundingClientRect().top;
+  }
+
+  handleSwipeClose(headerId) {
+    if (this.state.openSwipeHeaderId === headerId) {
+      this.closeSwipeActions();
+    }
+  }
+
+  closeSwipeActions() {
+    if (this.state.openSwipeHeaderId !== null) {
+      this.setState({ openSwipeHeaderId: null });
+    }
+  }
+
+  // The click that follows the end of the current gesture does nothing.
+  swallowNextClick() {
+    this.swallowClicksUntil = Date.now() + this.SWALLOW_CLICK_WINDOW;
+  }
+
+  // Whether a mouse event is one that the browser emulates after a touch
+  isEmulatedMouseEvent(event) {
+    if (!event.type.startsWith('mouse')) {
+      return false;
+    }
+    if (event.sourceCapabilities) {
+      return event.sourceCapabilities.firesTouchEvents;
+    }
+    return Date.now() - this.lastTouchAt < this.EMULATED_MOUSE_EVENT_WINDOW;
+  }
+
+  // A press anywhere but on the open row closes it. The open row handles
+  // presses on itself: a tap or a swipe right closes it, a swipe left
+  // keeps it open or deletes the header.
+  handleGlobalPointerDown(event) {
+    if (event.type === 'touchstart') {
+      this.lastTouchAt = Date.now();
+      this.touchStart = this.pointerCoordinatesFromEvent(event);
+    }
+
+    // A new gesture: the click of an earlier one did not come. The mouse
+    // events emulated after a tap come before its click.
+    if (!this.isEmulatedMouseEvent(event)) {
+      this.swallowClicksUntil = 0;
+      this.isClosingSwipeGesture = false;
+    }
+
+    const { openSwipeHeaderId } = this.state;
+    if (openSwipeHeaderId === null) {
+      return;
+    }
+    const openRow = this.headerRefs[openSwipeHeaderId];
+    if (openRow && openRow.contains(event.target)) {
+      return;
+    }
+    this.isClosingSwipeGesture = true;
+    this.closeSwipeActions();
+  }
+
+  // The click that follows a press that closed the row does nothing else.
+  // A touch that moved (scrolling) is followed by no click.
+  handleGlobalPointerUp(event) {
+    let hasMoved = false;
+    if (event.type === 'touchend') {
+      this.lastTouchAt = Date.now();
+      const end = this.pointerCoordinatesFromEvent(event);
+      hasMoved =
+        !!this.touchStart &&
+        !!end &&
+        Math.max(Math.abs(end.x - this.touchStart.x), Math.abs(end.y - this.touchStart.y)) >
+          this.LONG_PRESS_CANCEL_DISTANCE;
+    }
+
+    if (this.isClosingSwipeGesture) {
+      this.isClosingSwipeGesture = false;
+      if (!hasMoved) {
+        this.swallowNextClick();
+      }
+    }
+  }
+
+  handleGlobalClick(event) {
+    if (Date.now() < this.swallowClicksUntil) {
+      this.swallowClicksUntil = 0;
+      event.stopPropagation();
+      event.preventDefault();
+    }
+  }
+
+  // A scroll of any element closes the open row once it has moved the row
+  // up or down by more than SCROLL_CLOSE_DISTANCE since it opened.
+  handleGlobalScroll() {
+    const { openSwipeHeaderId } = this.state;
+    if (openSwipeHeaderId === null) {
+      return;
+    }
+    if (Math.abs(this.rowTop(openSwipeHeaderId) - this.openRowTop) > SCROLL_CLOSE_DISTANCE) {
+      this.closeSwipeActions();
+    }
   }
 
   pointerCoordinatesFromEvent(event) {
@@ -267,6 +421,7 @@ class HeaderList extends PureComponent {
       currentPointerY: this.longPressCandidate.currentY,
       dropTargetHeaderId: null,
       dropPosition: null,
+      openSwipeHeaderId: null,
     });
 
     this.pointerX = this.longPressCandidate.currentX;
@@ -406,6 +561,7 @@ class HeaderList extends PureComponent {
       currentPointerY,
       dropTargetHeaderId,
       dropPosition,
+      openSwipeHeaderId,
     } = this.state;
 
     const headerRenderData = headers
@@ -511,6 +667,10 @@ class HeaderList extends PureComponent {
               }
               isReorderDropTarget={dropTargetHeaderId === headerId}
               reorderDropPosition={dropPosition}
+              isSwipeOpen={openSwipeHeaderId === headerId}
+              onSwipeOpen={this.handleSwipeOpen}
+              onSwipeClose={this.handleSwipeClose}
+              onSwallowNextClick={this.swallowNextClick}
             />
           );
         })}

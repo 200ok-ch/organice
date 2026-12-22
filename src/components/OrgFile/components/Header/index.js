@@ -19,16 +19,23 @@ import HeaderContent from '../HeaderContent';
 import HeaderActionDrawer from './components/HeaderActionDrawer';
 
 import { headerWithId } from '../../../../lib/org_utils';
-import { interpolateColors, rgbaObject, rgbaString, readRgbaVariable } from '../../../../lib/color';
+import {
+  SWIPE_ACTIONS,
+  SWIPE_STATES,
+  isSwiping,
+  moveGesture,
+  releaseGesture,
+  restingOffset,
+  startGesture,
+} from '../../../../lib/swipe_gesture';
 import { getCurrentTimestamp, millisDuration } from '../../../../lib/timestamps';
 import { Map } from 'immutable';
 import { shareContent } from '../../../../lib/share_utils';
 import { exportHeaderWithSubheaders } from '../../../../lib/export_org';
 
-class Header extends PureComponent {
-  SWIPE_ACTION_ACTIVATION_DISTANCE = 80;
-  FREE_DRAG_ACTIVATION_DISTANCE = 10;
+const SPRING = { stiffness: 300 };
 
+class Header extends PureComponent {
   constructor(props) {
     super(props);
 
@@ -51,24 +58,25 @@ class Header extends PureComponent {
       'handleScheduledClick',
       'handleShareHeaderClick',
       'handleRefileHeaderRequest',
-      'handleArchiveHeader',
       'handleActionDrawerRest',
       'handleAddNoteClick',
       'handleDuplicateHeader',
-      'handleDragStartFromPending',
+      'handleArchiveSwipeAction',
+      'handleDeleteSwipeAction',
     ]);
 
     this.state = {
-      isDraggingFreely: false,
-      dragStartX: null,
-      currentDragX: null,
+      // The swipe gesture of src/lib/swipe_gesture.js, while the pointer is down
+      gesture: null,
       containerWidth: null,
       isPlayingRemoveAnimation: false,
       heightBeforeRemove: null,
-      disabledBackgroundColor: readRgbaVariable('--base3'),
-      // Track vertical touch positions to detect vertical scrolling intent
-      touchStartY: null,
+      isArchivePending: false,
     };
+
+    // The current gesture, also between renders: handlers of one event
+    // may run before the state is updated.
+    this.gesture = null;
 
     // Store member callbacks handling global mouse/touch events to be able to handle dragging
     // interactions outside of the current component.
@@ -76,18 +84,15 @@ class Header extends PureComponent {
     this.globalMouseUpHandler = this.handleMouseUp.bind(this);
     this.globalTouchMoveHandler = this.handleTouchMove.bind(this);
     this.globalTouchEndHandler = this.handleTouchEnd.bind(this);
-    this.pendingPointerStart = null;
-  }
-
-  handleDragStartFromPending(dragX, targetElement) {
-    this.handleDragStart(targetElement, dragX);
   }
 
   addGlobalDragHandlers() {
-    // Begin listening for global mouse/touch events after dragging begins
+    // Begin listening for global mouse/touch events after dragging begins.
+    // The touchmove listener is not passive: a horizontal swipe cancels it,
+    // so that the page does not scroll.
     window.addEventListener('mousemove', this.globalMouseMoveHandler);
     window.addEventListener('mouseup', this.globalMouseUpHandler);
-    window.addEventListener('touchmove', this.globalTouchMoveHandler);
+    window.addEventListener('touchmove', this.globalTouchMoveHandler, { passive: false });
     window.addEventListener('touchend', this.globalTouchEndHandler);
   }
 
@@ -106,6 +111,7 @@ class Header extends PureComponent {
   }
 
   componentWillUnmount() {
+    this.isUnmounted = true;
     this.removeGlobalDragHandlers();
   }
 
@@ -114,70 +120,29 @@ class Header extends PureComponent {
     this.props.onRef(containerDiv);
   }
 
-  handleDragStart(targetElement, dragX) {
-    if (this.props.shouldDisableActions) {
-      return;
-    }
-
-    if (!!targetElement?.closest('.table-part')) {
-      return;
-    }
-
-    this.setState({
-      dragStartX: dragX,
-    });
+  prefersReducedMotion() {
+    return !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
-  handleDragMove(dragX) {
-    if (this.state.dragStartX === null) {
-      return;
-    }
-
-    if (!this.state.isDraggingFreely) {
-      if (Math.abs(dragX - this.state.dragStartX) >= this.FREE_DRAG_ACTIVATION_DISTANCE) {
-        this.setState({ isDraggingFreely: true });
-      }
-    }
-
-    this.setState({ currentDragX: dragX });
+  // The width of the row without the swipe offset (the row gets wider as
+  // it moves to the left).
+  rowWidth() {
+    const offset = parseFloat(this.containerDiv.style.marginLeft) || 0;
+    return this.containerDiv.offsetWidth + offset;
   }
 
-  handleDragEnd() {
-    const { dragStartX, currentDragX } = this.state;
-
-    if (!!dragStartX && !!currentDragX) {
-      if (currentDragX >= 2 * dragStartX) {
-        this.props.org.advanceTodoState(
-          this.props.header.get('id'),
-          this.props.shouldLogIntoDrawer
-        );
-      }
-
-      if (dragStartX >= 2 * currentDragX) {
-        this.setState({
-          isPlayingRemoveAnimation: true,
-          heightBeforeRemove: this.containerDiv.offsetHeight,
-        });
-      }
-    }
-
-    this.setState({
-      dragStartX: null,
-      currentDragX: null,
-      isDraggingFreely: false,
-    });
-
-    this.removeGlobalDragHandlers();
+  canSwipe(targetElement) {
+    return (
+      !this.props.shouldDisableActions &&
+      !targetElement?.closest('.table-part') &&
+      !this.state.isPlayingRemoveAnimation &&
+      !this.state.isArchivePending
+    );
   }
 
-  handleDragCancel() {
-    this.setState({
-      dragStartX: null,
-      currentDragX: null,
-      isDraggingFreely: false,
-    });
-
-    this.removeGlobalDragHandlers();
+  setGesture(gesture) {
+    this.gesture = gesture;
+    this.setState({ gesture });
   }
 
   // Long-pressing an icon in the header action drawer is the icon's own
@@ -186,121 +151,190 @@ class Header extends PureComponent {
     return !!target?.closest('.header-action-drawer-container');
   }
 
-  handleMouseDown(event) {
-    this.pendingPointerStart = {
-      x: event.clientX,
-      y: event.clientY,
-      target: event.target,
-    };
-
-    if (!this.isInActionDrawer(event.target)) {
-      this.props.onLongPressPointerStart(this.props.header.get('id'), event.clientX, event.clientY);
-    }
-    this.addGlobalDragHandlers();
+  // The buttons Archive and Delete behind an open row handle their taps
+  // themselves; a swipe that starts on them moves the row.
+  isOnSwipeActionButton(target) {
+    return !!target?.closest('.swipe-action-button');
   }
 
-  handleMouseMove(event) {
-    if (this.props.isLongPressDragging) {
-      this.pendingPointerStart = null;
+  handlePointerStart(x, y, target, isTouch) {
+    this.isPressOnSwipeActionButton = this.isOnSwipeActionButton(target);
+    if (!this.isInActionDrawer(target) && !this.isPressOnSwipeActionButton) {
+      this.props.onLongPressPointerStart(this.props.header.get('id'), x, y);
+    }
+    this.addGlobalDragHandlers();
+
+    this.setGesture(
+      startGesture({
+        x,
+        y,
+        time: Date.now(),
+        rowWidth: this.rowWidth(),
+        isOpen: !!this.props.isSwipeOpen,
+        isTouch,
+        canSwipe: this.canSwipe(target),
+      })
+    );
+  }
+
+  handlePointerMove(x, y) {
+    if (!this.gesture) {
       return;
     }
 
-    if (this.pendingPointerStart && this.state.dragStartX === null) {
-      this.handleDragStartFromPending(this.pendingPointerStart.x, this.pendingPointerStart.target);
-      this.pendingPointerStart = null;
+    if (this.props.isLongPressDragging) {
+      this.setGesture(null);
+      return;
     }
 
-    this.handleDragMove(event.clientX, event.clientY);
+    const previous = this.gesture;
+    const gesture = moveGesture(previous, { x, y, time: Date.now() });
+    if (gesture.state === previous.state && gesture.offset === previous.offset) {
+      this.gesture = gesture;
+      return;
+    }
+
+    // A press that cannot swipe, e.g. on a table, does nothing once it moves
+    if (gesture.state === SWIPE_STATES.SCROLLING && !gesture.canSwipe) {
+      this.setGesture(null);
+      return;
+    }
+
+    // Scrolling closes an open row
+    if (gesture.state === SWIPE_STATES.SCROLLING && gesture.isOpen) {
+      this.props.onSwipeClose(this.props.header.get('id'));
+    }
+
+    this.setGesture(gesture);
   }
 
-  handleMouseUp() {
-    this.pendingPointerStart = null;
+  handlePointerEnd(x, y, isTouch) {
+    const wasReordering = this.props.isLongPressDragging;
+    this.removeGlobalDragHandlers();
     this.props.onLongPressPointerEnd();
-    this.handleDragEnd();
+
+    const gesture = this.gesture;
+    this.setGesture(null);
+    if (wasReordering) {
+      return;
+    }
+    // While Archive is pending, a press on the row does nothing at all
+    if (this.state.isArchivePending) {
+      this.props.onSwallowNextClick();
+      return;
+    }
+    if (!gesture) {
+      return;
+    }
+
+    const isTap = gesture.state === SWIPE_STATES.PENDING;
+    if (isTap && this.isPressOnSwipeActionButton) {
+      return;
+    }
+
+    const headerId = this.props.header.get('id');
+    const action = releaseGesture(gesture, { x, y, time: Date.now() });
+
+    // A tap that closes the row does nothing else, and the click that
+    // ends a swipe with the mouse neither selects the header nor taps a
+    // button.
+    if ((isTap && gesture.isOpen) || (!isTouch && isSwiping(gesture))) {
+      this.props.onSwallowNextClick();
+    }
+
+    switch (action) {
+      case SWIPE_ACTIONS.ADVANCE:
+        this.props.org.advanceTodoState(headerId, this.props.shouldLogIntoDrawer);
+        break;
+      case SWIPE_ACTIONS.DELETE:
+        this.startRemoveAnimation();
+        break;
+      case SWIPE_ACTIONS.OPEN:
+        if (!this.props.isSwipeOpen) {
+          this.props.onSwipeOpen(headerId);
+        }
+        break;
+      default:
+        // Does nothing when the row is not open
+        this.props.onSwipeClose(headerId);
+    }
+  }
+
+  handleMouseDown(event) {
+    this.handlePointerStart(event.clientX, event.clientY, event.target, false);
+  }
+
+  handleMouseMove(event) {
+    this.handlePointerMove(event.clientX, event.clientY);
+  }
+
+  handleMouseUp(event) {
+    this.handlePointerEnd(event.clientX, event.clientY, false);
   }
 
   handleTouchStart(event) {
     const touch = event.changedTouches[0];
-    this.pendingPointerStart = {
-      x: touch.clientX,
-      y: touch.clientY,
-      target: event.target,
-    };
-
-    if (!this.isInActionDrawer(event.target)) {
-      this.props.onLongPressPointerStart(this.props.header.get('id'), touch.clientX, touch.clientY);
-    }
-    this.addGlobalDragHandlers();
-
-    this.setState({
-      touchStartY: touch.clientY,
-    });
+    this.handlePointerStart(touch.clientX, touch.clientY, event.target, true);
   }
 
   handleTouchMove(event) {
     const touch = event.changedTouches[0];
-    const currentY = touch.clientY;
-    const currentX = touch.clientX;
+    this.handlePointerMove(touch.clientX, touch.clientY);
 
-    if (this.props.isLongPressDragging) {
-      this.pendingPointerStart = null;
-      return;
+    // A horizontal swipe does not scroll the page
+    if (isSwiping(this.gesture) && event.cancelable) {
+      event.preventDefault();
     }
-
-    if (this.pendingPointerStart && this.state.dragStartX === null) {
-      const verticalDistance = Math.abs(currentY - this.pendingPointerStart.y);
-      const horizontalDistance = Math.abs(currentX - this.pendingPointerStart.x);
-
-      if (verticalDistance > horizontalDistance && verticalDistance > 10) {
-        this.pendingPointerStart = null;
-        return;
-      }
-
-      if (horizontalDistance < 5) {
-        return;
-      }
-
-      this.handleDragStartFromPending(this.pendingPointerStart.x, this.pendingPointerStart.target);
-      this.pendingPointerStart = null;
-    }
-
-    // Detect if this is primarily a vertical scroll gesture
-    // If the user is moving more vertically than horizontally, we should
-    // cancel the horizontal drag to allow normal page scrolling
-    if (this.state.touchStartY !== null && this.state.dragStartX !== null) {
-      const verticalDistance = Math.abs(currentY - this.state.touchStartY);
-      const horizontalDistance = Math.abs(currentX - this.state.dragStartX);
-
-      // If vertical movement is significantly greater than horizontal movement,
-      // cancel the drag operation to allow normal page scrolling
-      // The threshold of 10px ensures small movements don't trigger cancellation
-      if (verticalDistance > horizontalDistance && verticalDistance > 10) {
-        this.handleDragCancel();
-        return;
-      }
-    }
-
-    this.handleDragMove(currentX, currentY);
   }
 
-  handleTouchEnd() {
-    this.pendingPointerStart = null;
-    this.props.onLongPressPointerEnd();
-
-    this.setState({
-      touchStartY: null,
-    });
-    this.handleDragEnd();
+  handleTouchEnd(event) {
+    const touch = event.changedTouches[0];
+    this.handlePointerEnd(touch.clientX, touch.clientY, true);
   }
 
   handleTouchCancel() {
-    this.pendingPointerStart = null;
+    this.removeGlobalDragHandlers();
     this.props.onLongPressPointerEnd();
+    this.setGesture(null);
+  }
+
+  startRemoveAnimation() {
+    if (this.prefersReducedMotion()) {
+      this.props.org.removeHeader(this.props.header.get('id'));
+      return;
+    }
 
     this.setState({
-      touchStartY: null,
+      isPlayingRemoveAnimation: true,
+      heightBeforeRemove: this.containerDiv.offsetHeight,
+      containerWidth: this.rowWidth(),
     });
-    this.handleDragCancel();
+  }
+
+  handleDeleteSwipeAction() {
+    if (this.state.isArchivePending || this.state.isPlayingRemoveAnimation) {
+      return;
+    }
+    this.startRemoveAnimation();
+  }
+
+  // The action shows its own messages; when it does not archive, the row
+  // closes.
+  handleArchiveSwipeAction() {
+    if (this.state.isArchivePending || this.state.isPlayingRemoveAnimation) {
+      return;
+    }
+    const headerId = this.props.header.get('id');
+    this.setState({ isArchivePending: true });
+    this.props.syncBackend.archiveHeader(this.props.path, headerId).then((isArchived) => {
+      if (this.isUnmounted) {
+        return;
+      }
+      this.setState({ isArchivePending: false });
+      if (!isArchived) {
+        this.props.onSwipeClose(headerId);
+      }
+    });
   }
 
   handleHeaderClick(event) {
@@ -453,10 +487,6 @@ class Header extends PureComponent {
     this.markActionDrawerAtRest(true);
   }
 
-  handleArchiveHeader() {
-    this.props.syncBackend.archiveHeader(this.props.path, this.props.header.get('id'));
-  }
-
   render() {
     const {
       header,
@@ -502,24 +532,26 @@ class Header extends PureComponent {
         ? millisDuration(header.get('totalTimeLoggedRecursive'))
         : '';
 
-    const {
-      dragStartX,
-      currentDragX,
-      isDraggingFreely,
-      isPlayingRemoveAnimation,
-      containerWidth,
-    } = this.state;
-    const marginLeft =
-      !!dragStartX && !!currentDragX && isDraggingFreely
-        ? currentDragX - dragStartX
-        : isPlayingRemoveAnimation
-        ? spring(-1 * containerWidth, { stiffness: 300 })
-        : spring(0, { stiffness: 300 });
+    const { gesture, isPlayingRemoveAnimation, containerWidth, isArchivePending } = this.state;
+    const { isSwipeOpen } = this.props;
+    // With reduced motion, the row jumps to its position
+    const animated = this.prefersReducedMotion()
+      ? (value) => value
+      : (value) => spring(value, SPRING);
+    const isAdvanceArmed = !!gesture && gesture.state === SWIPE_STATES.ADVANCE_ARMED;
+    const isDeleteArmed =
+      (!!gesture && gesture.state === SWIPE_STATES.DELETE_ARMED) || isPlayingRemoveAnimation;
+
+    const marginLeft = isSwiping(gesture)
+      ? gesture.offset
+      : isPlayingRemoveAnimation
+      ? animated(-1 * containerWidth)
+      : animated(restingOffset(isSwipeOpen));
 
     const style = {
       paddingLeft: 20 * indentLevel,
       marginLeft,
-      heightFactor: isPlayingRemoveAnimation ? spring(0, { stiffness: 300 }) : 1,
+      heightFactor: isPlayingRemoveAnimation ? animated(0) : 1,
     };
 
     const className = classNames('header', {
@@ -542,24 +574,9 @@ class Header extends PureComponent {
       <Motion style={style} onRest={this.handleRest}>
         {(interpolatedStyle) => {
           const swipedDistance = interpolatedStyle.marginLeft;
-          const isLeftActionActivated = swipedDistance >= this.SWIPE_ACTION_ACTIVATION_DISTANCE;
-          const isRightActionActivated =
-            -1 * swipedDistance >= this.SWIPE_ACTION_ACTIVATION_DISTANCE;
-
-          const leftActivatedBackgroundColor = rgbaObject(0, 128, 0, 1);
-          const rightActivatedBackgroundColor = rgbaObject(255, 0, 0, 1);
-
-          const disabledIconColor = rgbaObject(0, 0, 0, 1);
-          const activatedIconColor = rgbaObject(255, 255, 255, 1);
-
-          const leftSwipeActionContainerStyle = {
-            width: interpolatedStyle.marginLeft,
-            backgroundColorFactor: spring(isLeftActionActivated ? 1 : 0, { stiffness: 300 }),
-          };
-          const rightSwipeActionContainerStyle = {
-            width: -1 * interpolatedStyle.marginLeft,
-            backgroundColorFactor: spring(isRightActionActivated ? 1 : 0, { stiffness: 300 }),
-          };
+          // The width uncovered by the row on either side
+          const advanceWidth = Math.max(0, swipedDistance);
+          const buttonsWidth = Math.max(0, -swipedDistance);
 
           const { heightFactor, ...headerStyle } = interpolatedStyle;
 
@@ -583,74 +600,49 @@ class Header extends PureComponent {
               onTouchStart={this.handleTouchStart}
               onTouchCancel={this.handleTouchCancel}
             >
-              <Motion style={leftSwipeActionContainerStyle}>
-                {(leftInterpolatedStyle) => {
-                  const leftStyle = {
-                    width: leftInterpolatedStyle.width,
-                    backgroundColor: rgbaString(
-                      interpolateColors(
-                        this.state.disabledBackgroundColor,
-                        leftActivatedBackgroundColor,
-                        leftInterpolatedStyle.backgroundColorFactor
-                      )
-                    ),
-                  };
-
-                  const leftIconStyle = {
-                    display: swipedDistance > 30 ? '' : 'none',
-                    color: rgbaString(
-                      interpolateColors(
-                        disabledIconColor,
-                        activatedIconColor,
-                        leftInterpolatedStyle.backgroundColorFactor
-                      )
-                    ),
-                  };
-
-                  return (
-                    <div className="left-swipe-action-container" style={leftStyle}>
-                      <i
-                        className="fas fa-check swipe-action-container__icon swipe-action-container__icon--left"
-                        style={leftIconStyle}
-                      />
-                    </div>
-                  );
-                }}
-              </Motion>
-              <Motion style={rightSwipeActionContainerStyle}>
-                {(rightInterpolatedStyle) => {
-                  const rightStyle = {
-                    width: rightInterpolatedStyle.width,
-                    backgroundColor: rgbaString(
-                      interpolateColors(
-                        this.state.disabledBackgroundColor,
-                        rightActivatedBackgroundColor,
-                        rightInterpolatedStyle.backgroundColorFactor
-                      )
-                    ),
-                  };
-
-                  const rightIconStyle = {
-                    display: -1 * swipedDistance > 30 ? '' : 'none',
-                    color: rgbaString(
-                      interpolateColors(
-                        disabledIconColor,
-                        activatedIconColor,
-                        rightInterpolatedStyle.backgroundColorFactor
-                      )
-                    ),
-                  };
-
-                  return (
-                    <div className="right-swipe-action-container" style={rightStyle}>
-                      <i
-                        className="fas fa-times swipe-action-container__icon swipe-action-container__icon--right"
-                        style={rightIconStyle}
-                      />
-                    </div>
-                  );
-                }}
-              </Motion>
+              <div
+                className={classNames('left-swipe-action-container', {
+                  'left-swipe-action-container--armed': isAdvanceArmed,
+                })}
+                style={{ width: advanceWidth }}
+              >
+                {advanceWidth > 30 && <i className="fas fa-check swipe-action-container__icon" />}
+              </div>
+              {(buttonsWidth > 0 || isSwipeOpen) && (
+                <div
+                  className={classNames('right-swipe-action-container', {
+                    'right-swipe-action-container--delete-armed': isDeleteArmed,
+                  })}
+                  style={{ width: buttonsWidth }}
+                  aria-hidden={!isSwipeOpen}
+                >
+                  <button
+                    type="button"
+                    className="swipe-action-button swipe-action-button--archive"
+                    aria-label="Archive"
+                    aria-disabled={isArchivePending}
+                    aria-busy={isArchivePending}
+                    tabIndex={isSwipeOpen ? 0 : -1}
+                    data-testid="swipe-action-archive"
+                    onClick={this.handleArchiveSwipeAction}
+                  >
+                    <i className={isArchivePending ? 'fas fa-spinner fa-spin' : 'fas fa-archive'} />
+                    <span className="swipe-action-button__label">Archive</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="swipe-action-button swipe-action-button--delete"
+                    aria-label="Delete"
+                    aria-disabled={isArchivePending}
+                    tabIndex={isSwipeOpen ? 0 : -1}
+                    data-testid="swipe-action-delete"
+                    onClick={this.handleDeleteSwipeAction}
+                  >
+                    <i className="fas fa-trash-alt" />
+                    <span className="swipe-action-button__label">Delete</span>
+                  </button>
+                </div>
+              )}
 
               <div style={{ marginLeft: -16, color }} className="header__bullet">
                 {bulletStyle === 'Fancy' ? '●' : '*'}
@@ -673,7 +665,7 @@ class Header extends PureComponent {
                 isOpened={isSelected && !shouldDisableActions}
                 onRest={this.handleActionDrawerRest}
                 springConfig={{ stiffness: 300 }}
-                style={{ marginRight: rightSwipeActionContainerStyle.width }}
+                style={{ marginRight: buttonsWidth }}
               >
                 <HeaderActionDrawer
                   onTitleClick={this.handleShowTitleModal}
@@ -690,7 +682,6 @@ class Header extends PureComponent {
                   hasActiveClock={hasActiveClock}
                   onShareHeader={this.handleShareHeaderClick}
                   onRefileHeader={this.handleRefileHeaderRequest}
-                  onArchiveHeader={this.handleArchiveHeader}
                   onAddNote={this.handleAddNoteClick}
                   onDuplicateHeader={this.handleDuplicateHeader}
                 />
