@@ -1,14 +1,15 @@
 import { applyMiddleware, createStore } from 'redux';
 import thunk from 'redux-thunk';
+import { List } from 'immutable';
 import { ActionCreators } from 'redux-undo';
 
 import rootReducer from '../reducers';
 import liveSync from '../middleware/live_sync';
 import { readInitialState } from '../util/settings_persister';
 import { getFileRecord, putFileRecord } from '../util/file_store';
-import { overwriteServerVersion, setPath, sync, updateHeaderTitle } from './org';
+import { addNewFile, overwriteServerVersion, setPath, sync, updateHeaderTitle } from './org';
 import { closePopup } from './base';
-import { downloadFile } from './sync_backend';
+import { createFile, downloadFile } from './sync_backend';
 import FileChangedError from '../sync_backend_clients/file_changed_error';
 
 // Local copies of files, in memory. Plain functions, because the Jest
@@ -21,6 +22,7 @@ jest.mock('../util/file_store', () => {
     putFileRecord: async (record) => {
       records.set(record.path, record);
     },
+    putListingRecord: async () => {},
     updateFileRecord: async (path, changes) => {
       if (records.has(path)) {
         records.set(path, { ...records.get(path), ...changes });
@@ -72,6 +74,8 @@ const createBackend = (initialContents, { clockAhead = 0, hasConditions = true }
         push();
       };
     },
+    createFile: jest.fn(async (_, contents) => write(contents)),
+    getDirectoryListing: jest.fn(async () => ({ listing: List(), hasMore: false })),
     getFileContents: jest.fn(async () => file.contents),
     getFileContentsAndMetadata: jest.fn(async () => ({ ...file })),
     updateFile: jest.fn(async (_, contents, { version } = {}) => {
@@ -424,6 +428,51 @@ describe('sync conflicts', () => {
       expect(activePopupType(store)).toBeUndefined();
       expect(backend.contents()).toEqual('* Edited twice\n');
       expect(fileOf(store, path).get('isDirty')).toBe(false);
+    });
+  });
+
+  describe('a file created in the file browser', () => {
+    const contents = '* First header\nExtend the file from here.';
+
+    // What the button of the file browser does.
+    const createNewFile = (backend) => {
+      const store = createStoreWith(backend);
+      store.dispatch(createFile(path, contents));
+      store.dispatch(addNewFile(path, contents));
+      store.dispatch(setPath(path));
+      return store;
+    };
+
+    it('is no conflict with its first edit', async () => {
+      const backend = createBackend('');
+      const store = createNewFile(backend);
+      await settle();
+
+      editTitle(store, path, 'Edited');
+      await settle();
+
+      expect(activePopupType(store)).toBeUndefined();
+      expect(backend.contents()).toMatch(/^\* Edited\n/);
+      expect(fileOf(store, path).get('isDirty')).toBe(false);
+    });
+
+    it('has the synced text in its local copy when it is edited while it is created', async () => {
+      const backend = createBackend('');
+      let finishCreation;
+      backend.createFile.mockImplementation(
+        () => new Promise((resolve) => (finishCreation = resolve))
+      );
+      // No sync, as if organice was closed before it.
+      backend.getFileContentsAndMetadata.mockImplementation(() => new Promise(() => {}));
+      const store = createNewFile(backend);
+      editTitle(store, path, 'Edited');
+      await runDueTimers();
+      finishCreation();
+      await flushPromises();
+
+      const record = await getFileRecord(path);
+      expect(record).toMatchObject({ isDirty: true, syncedContents: contents });
+      expect(record.contents).toMatch(/^\* Edited\n/);
     });
   });
 
