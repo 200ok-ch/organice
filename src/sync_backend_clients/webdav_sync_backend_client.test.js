@@ -282,7 +282,7 @@ describe('WebDAV uploads', () => {
     });
 
     // `requests` are answered after the network is gone during the PUT.
-    test.each([0, 1, 2, 3])(
+    test.each([0, 1, 2, 3, 4, 5])(
       'keeps the condition when the network comes back after %i more requests',
       async (requests) => {
         const server = createServer({ etag: 'v2' });
@@ -301,6 +301,51 @@ describe('WebDAV uploads', () => {
         expect(console.warn).not.toHaveBeenCalled();
       }
     );
+
+    // Loses the next upload, and of the requests after it the ones with
+    // the numbers `lost`.
+    const loseUploadAnd = (server, lost) => {
+      server.webdavClient.putFileContents.mockRejectedValueOnce(noAnswer());
+      const stat = server.webdavClient.stat.getMockImplementation();
+      let requests = 0;
+      server.webdavClient.stat.mockImplementation(async (...args) => {
+        requests += 1;
+        if (lost.includes(requests)) {
+          throw noAnswer();
+        }
+        return stat(...args);
+      });
+    };
+
+    test.each([[[1]], [[2]], [[3]], [[4]], [[5]], [[1, 2]], [[2, 3]], [[3, 4]], [[2, 5]]])(
+      'keeps the condition when the upload and the requests %j after it are lost',
+      async (lost) => {
+        const server = createServer();
+        loseUploadAnd(server, lost);
+        await expect(server.client.updateFile(PATH, '* B\n', { version: 'v1' })).rejects.toThrow(
+          'Load failed'
+        );
+
+        server.etag = 'v2';
+        await expect(
+          server.client.updateFile(PATH, '* B\n', { version: 'v1' })
+        ).rejects.toBeInstanceOf(FileChangedError);
+        expect(server.contents).toBe(null);
+        expect(console.warn).not.toHaveBeenCalled();
+      }
+    );
+
+    test('keeps the condition once the server has answered one, whatever is lost later', async () => {
+      const server = createServer();
+      await server.client.updateFile(PATH, '* B\n', { version: 'v1' });
+      // Exactly the requests with the header
+      loseUploadAnd(server, [2, 4]);
+      await expect(server.client.updateFile(PATH, '* C\n', { version: 'v1+' })).rejects.toThrow(
+        'Load failed'
+      );
+      expect(server.contents).toEqual('* B\n');
+      expect(console.warn).not.toHaveBeenCalled();
+    });
 
     // E.g. `add_header` of nginx without `always`: the browser reports the
     // refusal like a request without network.
