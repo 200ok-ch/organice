@@ -77,6 +77,67 @@ test.describe('Sync conflicts', () => {
     await expect(page.getByText('Sync conflict')).toHaveCount(0);
   });
 
+  // The planning line is not indented like organice does it, so the text
+  // that organice exports is not the one on the server.
+  test('keeps the text being typed during the first sync of a local copy from an older version', async ({
+    page,
+  }) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    const contents = '* Task\nDEADLINE: <2099-01-01 Thu>\n* Other\n';
+    webdavMock.addMockFile('/a.org', contents);
+    await page.evaluate(
+      (contents) =>
+        new Promise((resolve, reject) => {
+          const request = indexedDB.open('organice');
+          request.onerror = () => reject(request.error);
+          request.onsuccess = () => {
+            const transaction = request.result.transaction('files', 'readwrite');
+            transaction.objectStore('files').put({
+              path: '/a.org',
+              contents,
+              isDirty: false,
+              lastSyncAt: new Date().toISOString(),
+            });
+            transaction.onerror = () => reject(transaction.error);
+            transaction.oncomplete = () => {
+              request.result.close();
+              resolve();
+            };
+          };
+        }),
+      contents
+    );
+    let answerDownload;
+    const isAnswered = new Promise((resolve) => (answerDownload = resolve));
+    await page.route('**/webdav/a.org', async (route) => {
+      if (route.request().method() === 'GET') {
+        await isAnswered;
+      }
+      await route.fallback();
+    });
+
+    const isDownload = (response) =>
+      response.request().method() === 'GET' && response.url().endsWith('/a.org');
+    const download = page.waitForResponse(isDownload);
+    await page.reload({ waitUntil: 'load' });
+    // The loading indicator covers the headers for a mouse click.
+    await title(page, 'Other').dispatchEvent('click');
+    await page.getByTitle('Edit header title').dispatchEvent('click');
+    await page.locator('textarea').first().fill('Typed by the user');
+    answerDownload();
+    await (await download).finished();
+    await expect(page.getByText('Syncing ...')).toHaveCount(0);
+    await page
+      .locator('.drawer-outer-container')
+      .first()
+      .click({ position: { x: 5, y: 5 } });
+
+    await expect.poll(remote, { timeout: 10000 }).toMatch(/^\* Task\n.*\n\* Typed by the user\n/);
+    await expect(page.getByText('Sync conflict')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
   test('asks again when the file changes once more before it is overwritten', async ({ page }) => {
     webdavMock.changeBeforeNextPut('/a.org', '* Changed elsewhere\n');
     await moveTaskDown(page);

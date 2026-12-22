@@ -230,7 +230,12 @@ export const loadCachedFiles = (state, files = []) => {
       ['files', path, 'lastSyncAt'],
       lastSyncAt ? parseISO(lastSyncAt) : undefined
     );
-    state.org.present = state.org.present.setIn(['files', path, 'syncedContents'], syncedContents);
+    // Local copies from before organice stored `syncedContents` don't have
+    // it. Without unsynced changes, it is the text of the copy.
+    state.org.present = state.org.present.setIn(
+      ['files', path, 'syncedContents'],
+      syncedContents === undefined && !isDirty ? contentsOnServer(contents) : syncedContents
+    );
     state.org.present = state.org.present.setIn(
       ['files', path, 'unconfirmedPushes'],
       List(unconfirmedPushes)
