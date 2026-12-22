@@ -1,5 +1,7 @@
 import React, { PureComponent } from 'react';
 
+import { hapticImpact } from '../../../../../../lib/haptics';
+
 import './stylesheet.css';
 
 // How long an icon has to be held for a long-press, in ms
@@ -47,6 +49,7 @@ export default class HeaderActionDrawer extends PureComponent {
       this.stopWatchingScroll();
       this.stopWatchingScroll = null;
       this.isLongPressing = true;
+      hapticImpact('medium');
       onLongPress(event);
       element.classList.add(SUCCESS_CLASS);
     }, LONG_PRESS_DELAY);
