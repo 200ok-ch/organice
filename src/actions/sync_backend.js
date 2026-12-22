@@ -291,10 +291,6 @@ export const createFile = (path, content) => {
   };
 };
 
-// The archiving into each archive file that is in progress, by path.
-// Archiving into the same file runs one after the other.
-const archivingInProgress = {};
-
 const hasHeader = (state, path, headerId) => {
   const headers = state.org.present.getIn(['files', path, 'headers']);
   return !!headers && indexOfHeaderWithId(headers, headerId) !== -1;
@@ -520,10 +516,15 @@ export const archiveHeader = (path, headerId) => (dispatch, getState) => {
     return Promise.resolve(true);
   }
 
+  if (!getState().base.get('online')) {
+    return Promise.resolve(notArchived('Archiving needs a connection.'));
+  }
+
   // An archive action is a sync of the archive file: it starts once no
-  // other sync of the archive file runs, and marks the archive file as
-  // loading until it ends, so that `doSync` defers other syncs of it
-  // meanwhile, as it does while one of its own syncs runs.
+  // other sync of the archive file runs, also none of another archive
+  // action, and marks the archive file as loading until it ends, so that
+  // `doSync` defers other syncs of it meanwhile, as it does while one of
+  // its own syncs runs.
   const startSyncOfArchiveFile = () =>
     new Promise((resolve) => {
       const startWhenIdle = () => {
@@ -537,37 +538,18 @@ export const archiveHeader = (path, headerId) => (dispatch, getState) => {
       startWhenIdle();
     });
 
-  const run = () => {
-    if (!getState().base.get('online')) {
-      return notArchived('Archiving needs a connection.');
-    }
-    dispatch(setLoadingMessage(`Archiving to ${archivePath} ...`));
-    return startSyncOfArchiveFile().then(() =>
-      Promise.resolve()
-        .then(() => dispatch(refreshArchiveFile(path, archivePath)))
-        .then(() => dispatch(pushArchive(archiveSubtree(path, headerId, archivePath, new Date()))))
-        .then(
-          () => true,
-          (message) => {
-            console.error(`Archiving to ${archivePath} failed: ${message}`);
-            return notArchived(message);
-          }
-        )
-        .finally(() => dispatch(setIsLoading(false, archivePath)))
-    );
-  };
-
-  // A failed archiving must not stop those queued behind it.
-  const previous = (archivingInProgress[archivePath] || Promise.resolve()).catch(() => {});
-  const archiving = previous.then(run).catch((error) => {
-    console.error(`Archiving to ${archivePath} failed`, error);
-    return notArchived(String(error));
-  });
-  archivingInProgress[archivePath] = archiving;
-  archiving.finally(() => {
-    if (archivingInProgress[archivePath] === archiving) {
-      delete archivingInProgress[archivePath];
-    }
-  });
-  return archiving;
+  dispatch(setLoadingMessage(`Archiving to ${archivePath} ...`));
+  return startSyncOfArchiveFile().then(() =>
+    Promise.resolve()
+      .then(() => dispatch(refreshArchiveFile(path, archivePath)))
+      .then(() => dispatch(pushArchive(archiveSubtree(path, headerId, archivePath, new Date()))))
+      .then(
+        () => true,
+        (message) => {
+          console.error(`Archiving to ${archivePath} failed: ${message}`);
+          return notArchived(message);
+        }
+      )
+      .finally(() => dispatch(setIsLoading(false, archivePath)))
+  );
 };

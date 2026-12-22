@@ -824,6 +824,30 @@ describe('sync back-end actions', () => {
         expectSynced(store, client);
       });
 
+      it('archives one header after the other when the user syncs meanwhile', async () => {
+        const client = createBackend({ [path]: '* A\n* B\n* C\n', [archivePath]: '* Old\n' });
+        const pushes = holdPushesOf(client, archivePath);
+        const store = createStoreWith({
+          client,
+          withLiveSync: true,
+          files: { [path]: '* A\n* B\n* C\n' },
+        });
+
+        const first = store.dispatch(archiveHeader(path, headerId(store, 'A')));
+        await runFor(2);
+        manualSync(store);
+        await runFor(2);
+        const second = store.dispatch(archiveHeader(path, headerId(store, 'B')));
+        await runFor(2);
+        await finishNewestFirst(pushes);
+
+        expect(await Promise.all([first, second])).toEqual([true, true]);
+        expect(neverLost(client, 'A')).toBe(true);
+        expect(neverLost(client, 'B')).toBe(true);
+        expect(titlesIn(store, archivePath)).toEqual(['Old', 'A', 'B']);
+        expectSynced(store, client);
+      });
+
       it('keeps an edit of the archive file when opening that file fails during the archive push', async () => {
         const client = createBackend({ [path]: '* A\n* B\n', [archivePath]: '* Old\n' });
         const pushes = holdPushesOf(client, archivePath);
