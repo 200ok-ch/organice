@@ -218,6 +218,20 @@ const doSync = ({
         return;
       }
 
+      // The server has the text of the file, but organice did not know that,
+      // e.g. from a local copy without `syncedContents`. Pulling it would
+      // replace all headers, also the one that the user is editing.
+      if (
+        !isDirty &&
+        file.has('headers') &&
+        isSameOnServer(exportFile(getState(), path), serverContents)
+      ) {
+        finish('Nothing to sync');
+        dispatch(markSynced(path, serverContents));
+        saveSyncedFile(getState(), path);
+        return;
+      }
+
       if (!isDirty || forceAction === 'pull') {
         dispatch(parseFile(path, serverContents));
         dispatch(setDirty(false, path));

@@ -538,7 +538,22 @@ describe('sync conflicts', () => {
       expect(backend.contents()).toEqual('* Changed elsewhere\n');
     });
 
-    it('is pulled when it has no unsynced changes', async () => {
+    it('is not pulled when the server has the same text', async () => {
+      const backend = createBackend('* A\n');
+      const store = createStoreWith(backend);
+      store.dispatch({ type: 'PARSE_FILE', path, contents: '* A\n' });
+      store.dispatch({ type: 'SET_DIRTY', path, isDirty: false });
+      const headers = fileOf(store, path).get('headers');
+
+      store.dispatch(sync({ path }));
+      await settle();
+
+      expect(fileOf(store, path).get('headers')).toBe(headers);
+      expect(fileOf(store, path).get('syncedContents')).toEqual('* A\n');
+      expect(await getFileRecord(path)).toMatchObject({ syncedContents: '* A\n', isDirty: false });
+    });
+
+    it('is pulled when it has no unsynced changes and the server has another text', async () => {
       const backend = createBackend('* A\n');
       const store = createStoreWith(backend);
       store.dispatch({ type: 'PARSE_FILE', path, contents: '* Old\n' });

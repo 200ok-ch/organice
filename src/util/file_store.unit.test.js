@@ -311,16 +311,19 @@ describe('reading local copies at startup', () => {
     expect(byPath['/fails.org']).toMatchObject({ contents: '* unsynced edits', isDirty: true });
   });
 
-  test('puts the synced text into the state, if the record has one', () => {
+  test('puts the synced text into the state, if it is known', () => {
     const lastSyncAt = '2026-01-01T00:00:00.000Z';
     const state = loadCachedFiles({ org: { present: fromJS({ files: {}, fileSettings: [] }) } }, [
       { path: '/a.org', contents: '* A edited', isDirty: true, syncedContents: '* A', lastSyncAt },
+      // From before organice stored the synced text
       { path: '/old.org', contents: '* Old', isDirty: false, lastSyncAt },
+      { path: '/old-edited.org', contents: '* Old edited', isDirty: true, lastSyncAt },
     ]);
 
     const files = state.org.present.get('files');
     expect(files.getIn(['/a.org', 'syncedContents'])).toEqual('* A');
-    expect(files.getIn(['/old.org', 'syncedContents'])).toBeUndefined();
+    expect(files.getIn(['/old.org', 'syncedContents'])).toEqual('* Old');
+    expect(files.getIn(['/old-edited.org', 'syncedContents'])).toBeUndefined();
   });
 
   test('prunes fold state of files that are neither configured nor cached', async () => {
