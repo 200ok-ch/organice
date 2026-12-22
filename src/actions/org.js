@@ -21,6 +21,7 @@ import { persistIsDirty, saveFileContents, saveSyncedFile } from '../util/file_p
 import { getFileRecord } from '../util/file_store';
 import { localStorageAvailable, readOpennessState } from '../util/settings_persister';
 import { removeNativeCapture } from '../lib/native_captures';
+import FileChangedError from '../sync_backend_clients/file_changed_error';
 
 // The text of the loaded file `path`, as it is pushed.
 export const exportFile = (state, path) =>
@@ -158,6 +159,8 @@ const doSync = ({
   forceAction = null,
   successMessage = 'Changes pushed',
   shouldSuppressMessages = false,
+  // Whether the sync back-end refused the push of the sync before.
+  isAfterRefusal = false,
   path,
 } = {}) => (dispatch, getState) => {
   const client = getState().syncBackend.get('client');
@@ -184,7 +187,7 @@ const doSync = ({
   // once the back-end has answered.
   if (getState().base.get('isLoading').includes(path)) {
     // Keep the options: a pull that the user asked for must stay one.
-    dispatch(sync({ forceAction, successMessage, shouldSuppressMessages, path }));
+    dispatch(sync({ forceAction, successMessage, shouldSuppressMessages, isAfterRefusal, path }));
     return;
   }
 
@@ -250,7 +253,7 @@ const doSync = ({
 
       dispatch(addUnconfirmedPush(path, contents));
       client
-        .updateFile(path, contents)
+        .updateFile(path, contents, { version: serverVersion.version })
         .then(() => {
           finish(successMessage);
           dispatch(markSynced(path, contents));
@@ -266,13 +269,22 @@ const doSync = ({
           }
         })
         .catch((error) => {
+          const isRefusal = error instanceof FileChangedError;
+          if (isRefusal && !isAfterRefusal) {
+            // The file changed on the server since the download above. The
+            // next sync sees what it is now, and asks the user if needed.
+            dispatch(hideLoadingMessage());
+            dispatch(setIsLoading(false, path));
+            dispatch(sync({ successMessage, shouldSuppressMessages, isAfterRefusal: true, path }));
+            return;
+          }
           const err = `There was an error pushing the file ${path}: ${error.toString()}`;
           console.error(err);
           dispatch(setDisappearingLoadingMessage(err, 5000));
           dispatch(hideLoadingMessage());
           dispatch(setIsLoading(false, path));
           // Re-enqueue the file to be synchronized again
-          dispatch(sync({ path }));
+          dispatch(sync({ isAfterRefusal: isRefusal, path }));
         });
     })
     .catch((error) => {
