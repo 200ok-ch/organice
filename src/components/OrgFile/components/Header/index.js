@@ -22,6 +22,7 @@ import { headerWithId } from '../../../../lib/org_utils';
 import {
   SWIPE_ACTIONS,
   SWIPE_STATES,
+  becameArmed,
   isSwiping,
   moveGesture,
   releaseGesture,
@@ -32,6 +33,7 @@ import { getCurrentTimestamp, millisDuration } from '../../../../lib/timestamps'
 import { Map } from 'immutable';
 import { shareContent } from '../../../../lib/share_utils';
 import { exportHeaderWithSubheaders } from '../../../../lib/export_org';
+import { hapticImpact } from '../../../../lib/haptics';
 
 const SPRING = { stiffness: 300 };
 
@@ -203,6 +205,11 @@ class Header extends PureComponent {
     // Scrolling closes an open row
     if (gesture.state === SWIPE_STATES.SCROLLING && gesture.isOpen) {
       this.props.onSwipeClose(this.props.header.get('id'));
+    }
+
+    // Vibrate as soon as letting go would advance or delete
+    if (becameArmed(previous.state, gesture.state)) {
+      hapticImpact('light');
     }
 
     this.setGesture(gesture);
