@@ -9,6 +9,7 @@ import {
 import { Capacitor } from '@capacitor/core';
 import { Browser } from '@capacitor/browser';
 import { NATIVE_OAUTH_REDIRECT_URI, PENDING_OAUTH_SERVICE_FIELD } from '../lib/native_app';
+import FileChangedError from './file_changed_error';
 
 // The real plugin object is a Proxy that jest.spyOn cannot wrap.
 jest.mock('@capacitor/browser', () => ({ Browser: { open: jest.fn(), close: jest.fn() } }));
@@ -206,6 +207,67 @@ describe('files', () => {
   test('createFile rejects when GitLab refuses the commit, e.g. because the file exists', async () => {
     globalThis.fetch.mockResolvedValueOnce(projectResponse).mockResolvedValueOnce(response(400));
     await expect(client().createFile('/a.org', '* A\n')).rejects.toThrow('Status code: 400');
+  });
+
+  test('a download returns the last commit of the file as the version, not from the cache', async () => {
+    const commit = {
+      committed_date: '2026-10-09T10:00:00Z',
+      authored_date: '2026-10-09T10:00:00Z',
+    };
+    globalThis.fetch
+      .mockResolvedValueOnce(projectResponse)
+      .mockResolvedValueOnce(response(200, '* A\n', { 'x-gitlab-last-commit-id': 'commit-1' }))
+      .mockResolvedValueOnce(response(200, commit));
+    expect(await client().getFileContentsAndMetadata('/a.org')).toEqual({
+      contents: '* A\n',
+      lastModifiedAt: '2026-10-09T10:00:00.000Z',
+      version: 'commit-1',
+    });
+    expect(globalThis.fetch.mock.calls[1][1].cache).toEqual('no-store');
+  });
+
+  const lastAction = () => JSON.parse(globalThis.fetch.mock.calls.slice(-1)[0][1].body).actions[0];
+
+  test('updateFile replaces only the given version', async () => {
+    globalThis.fetch.mockResolvedValueOnce(projectResponse).mockResolvedValueOnce(response(201));
+    await client().updateFile('/a.org', '* B\n', { version: 'commit-1' });
+    expect(lastAction()).toEqual({
+      action: 'update',
+      file_path: 'a.org',
+      content: '* B\n',
+      last_commit_id: 'commit-1',
+    });
+  });
+
+  test('updateFile without a version overwrites the current one', async () => {
+    globalThis.fetch.mockResolvedValueOnce(projectResponse).mockResolvedValueOnce(response(201));
+    await client().updateFile('/a.org', '* B\n');
+    expect(lastAction()).toEqual({ action: 'update', file_path: 'a.org', content: '* B\n' });
+  });
+
+  test.each([
+    ['updateFile', 'The file has changed since you started editing it: a.org'],
+    ['createFile', 'A file with this name already exists'],
+  ])('%s rejects with FileChangedError for "%s"', async (method, message) => {
+    globalThis.fetch
+      .mockResolvedValueOnce(projectResponse)
+      .mockResolvedValueOnce(response(400, { message }));
+    await expect(client()[method]('/a.org', '* B\n')).rejects.toBeInstanceOf(FileChangedError);
+  });
+
+  test.each([
+    [400, { message: 'You can only create or edit files when you are on a branch' }],
+    [400, { message: { base: ['Something else'] } }],
+    [403, { message: '403 Forbidden' }],
+  ])('updateFile rejects with other errors as they are: %i %j', async (status, body) => {
+    globalThis.fetch
+      .mockResolvedValueOnce(projectResponse)
+      .mockResolvedValueOnce(response(status, body));
+    const error = await client()
+      .updateFile('/a.org', '* B\n', { version: 'commit-1' })
+      .catch((error) => error);
+    expect(error).not.toBeInstanceOf(FileChangedError);
+    expect(error.message).toMatch(`Status code: ${status}`);
   });
 
   test('createFile resolves when GitLab commits', async () => {
