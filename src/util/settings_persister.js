@@ -57,7 +57,7 @@ const debouncedPushConfigToSyncBackend = _.debounce(
       case 'Dropbox':
       case 'WebDAV':
         syncBackendClient
-          .createFile('/.organice-config.json', contents)
+          .updateFile('/.organice-config.json', contents)
           .catch((error) =>
             alert(`There was an error trying to push settings to your sync backend: ${error}`)
           );
