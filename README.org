@@ -275,14 +275,11 @@ Following that, if you start modifying your Org file when offline,
 organice will recognize that you are offline and queue up the
 synchronization until you are online again.
 
-organice also understands when it's local Org file is outdated
-compared to the upstream file and will ask you what you want to do -
-pull the one from the synchronization back-end, push the one from
-organice or cancel. This happens when you made changes to your file on
-at least two machines at the same time without synchronizing them in
-the meantime. For this, we recommend putting your Org file under
-version control which is the idiomatic solution for changing text
-based files on multiple machines in parallel.
+When you change a file on at least two machines without synchronizing
+in the meantime, organice asks you which version to keep, see [[#sync_conflicts][Sync
+conflicts]]. If this happens often, we recommend putting your Org file
+under version control which is the idiomatic solution for changing
+text based files on multiple machines in parallel.
 
 ** Offline Support
    :PROPERTIES:
@@ -318,13 +315,15 @@ leaves your device, except through your own synchronization back-end.
 *IndexedDB* (database =organice=, object store =files=) holds the local
 copies of your Org files. There is one record per file:
 
-| Field        | Purpose                                                         |
-|--------------+-----------------------------------------------------------------|
-| =path=       | Path of the file in the synchronization back-end                |
-| =contents=   | Full text of the file                                           |
-| =isDirty=    | Whether the copy has changes that are not synchronized yet      |
-| =lastSyncAt= | Last synchronization; decides between push, pull and asking you |
-| =updatedAt=  | Time the record was last written                                |
+| Field               | Purpose                                                                     |
+|---------------------+-----------------------------------------------------------------------------|
+| =path=              | Path of the file in the synchronization back-end                            |
+| =contents=          | Full text of the file                                                       |
+| =isDirty=           | Whether the copy has changes that are not synchronized yet                  |
+| =syncedContents=    | Text at the last synchronization; decides between push, pull and asking you |
+| =unconfirmedPushes= | Texts sent to the back-end without an answer so far                         |
+| =lastSyncAt=        | Time of the last synchronization                                            |
+| =updatedAt=         | Time the record was last written                                            |
 
 Contents and the =isDirty= flag are always written together. IndexedDB
 may use a large share of the device's free space. Should it ever run
@@ -357,6 +356,33 @@ The settings show an overview of the storage organice uses (section
 "Storage"), including the largest localStorage entries and any writes
 that failed since organice was started. Signing out deletes everything
 organice stored in your browser.
+
+** Sync conflicts
+   :PROPERTIES:
+   :CUSTOM_ID: sync_conflicts
+   :END:
+
+organice asks you what to do when a file has changes that are not
+synchronized yet, and the file on the synchronization back-end has
+changed as well since the last synchronization:
+
+- *Pull latest version from server* replaces the file in organice.
+  Your changes since the last synchronization are lost.
+- *Overwrite server version* replaces the file on the back-end with
+  the one in organice. This covers the version that organice asked
+  about: if the file changes once more before you press the button,
+  organice asks again.
+- *Cancel sync* changes nothing. Your changes stay in organice, and it
+  asks again on the next synchronization.
+
+To find out, organice compares the text on the back-end with the text
+of the last synchronization. The clocks of your devices and of the
+server don't matter.
+
+The back-end checks once more when it saves: a file that changed while
+organice was uploading is not overwritten, organice asks instead. Not
+every WebDAV server can do this, and some need a setting for it, see
+[[#webdav_conditional_uploads][Protecting changes made during an upload]].
 
 ** Multi file support
    :PROPERTIES:
