@@ -96,6 +96,16 @@ export const subheadersOfHeaderWithId = (headers, headerId) => {
 export const numSubheadersOfHeaderWithId = (headers, headerId) =>
   subheadersOfHeaderWithId(headers, headerId).size;
 
+// Whether the header already is right before or after the target, a
+// header of the same level (`position` is 'before' or 'after').
+export const isHeaderInPlace = (headers, headerId, targetId, position) => {
+  const [first, second] = position === 'before' ? [headerId, targetId] : [targetId, headerId];
+  const firstTreeSize = 1 + numSubheadersOfHeaderWithId(headers, first);
+  return (
+    indexOfHeaderWithId(headers, first) + firstTreeSize === indexOfHeaderWithId(headers, second)
+  );
+};
+
 export const directParentOfHeaderWithId = (headers, headerId) => {
   const { header, headerIndex } = indexAndHeaderWithId(headers, headerId);
 
