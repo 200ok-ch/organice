@@ -176,7 +176,7 @@
   ...
   < Access-Control-Allow-Origin: *
   < Access-Control-Allow-Methods: GET,POST,OPTIONS,DELETE,PUT,PROPFIND
-  < Access-Control-Allow-Headers: Origin,Accept,X-Requested-With,Content-Type,Access-Control-Request-Method,Access-Control-Request-Headers,Authorization,X-CSRF-Token,Depth
+  < Access-Control-Allow-Headers: Origin,Accept,X-Requested-With,Content-Type,Access-Control-Request-Method,Access-Control-Request-Headers,Authorization,X-CSRF-Token,Depth,If-Match,If-None-Match
   < Access-Control-Allow-Credentials: true
   < Allow: OPTIONS,GET,HEAD,POST,DELETE,TRACE,PROPFIND,PROPPATCH,COPY,MOVE,LOCK,UNLOCK
   #+END_EXAMPLE
@@ -274,7 +274,7 @@
       acl is_webdav var(txn.path) -m beg /public.php/webdav
       http-response add-header Access-Control-Allow-Origin "*" if is_webdav
       http-response add-header Access-Control-Allow-Methods "GET,POST,OPTIONS,DELETE,PUT,PROPFIND" if is_webdav
-      http-response add-header Access-Control-Allow-Headers "Origin,Accept,X-Requested-With,Content-Type,Access-Control-Request-Method,Access-Control-Request-Headers,Authorization,X-CSRF-Token,Depth" if is_webdav
+      http-response add-header Access-Control-Allow-Headers "Origin,Accept,X-Requested-With,Content-Type,Access-Control-Request-Method,Access-Control-Request-Headers,Authorization,X-CSRF-Token,Depth,If-Match,If-None-Match" if is_webdav
       http-response add-header Access-Control-Allow-Credentials "true" if is_webdav
       server backend01 127.0.0.1:8001
   #+END_SRC
@@ -291,7 +291,7 @@
     Content-Type: text/html
     Access-Control-Allow-Origin: *
     Access-Control-Allow-Methods: GET,POST,OPTIONS,DELETE,PUT,PROPFIND
-    Access-Control-Allow-Headers: Origin,Accept,X-Requested-With,Content-Type,Access-Control-Request-Method,Access-Control-Request-Headers,Authorization,X-CSRF-Token,Depth
+    Access-Control-Allow-Headers: Origin,Accept,X-Requested-With,Content-Type,Access-Control-Request-Method,Access-Control-Request-Headers,Authorization,X-CSRF-Token,Depth,If-Match,If-None-Match
     Access-Control-Allow-Credentials: true
 
     <html><body><h1>200 Stuff is good!</h1>

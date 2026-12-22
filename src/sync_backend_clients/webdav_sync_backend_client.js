@@ -1,7 +1,15 @@
 import { fromJS } from 'immutable';
 // Parcel does not resolve the browser export from the package root.
-import { createClient } from 'webdav/dist/web/index.js';
+import { createClient, getPatcher } from 'webdav/dist/web/index.js';
 import { isEmpty } from 'lodash';
+import FileChangedError from './file_changed_error';
+
+// Without this, browsers may answer a GET from their cache for a tenth of
+// the time since the file was last changed. `stat` always asks the server:
+// it would return the ETag of the current version together with an old
+// text, and an upload would replace changes that nobody has seen.
+// The library has no option for it.
+getPatcher().patch('fetch', (url, options) => fetch(url, { ...options, cache: 'no-store' }));
 
 /**
  * Gets a directory listing ready to be rendered by organice.
@@ -29,6 +37,17 @@ export const filterAndSortDirectoryListing = (listing) => {
 };
 
 const SIGNED_OUT_STATUSES = [401, 403, 404];
+
+const CONDITIONS_DOCUMENTATION =
+  'https://organice.200ok.ch/documentation.html#webdav_conditional_uploads';
+
+// The status that the server answered with. Undefined when there was no
+// answer, or none that the browser lets organice see because of CORS.
+const statusOf = (error) => error && (error.status || (error.response && error.response.status));
+
+// The ETag, without its quotes. `If-Match` never matches a weak one, and
+// some servers have none.
+const versionOf = (stat) => (stat.etag && !stat.etag.startsWith('W/') ? stat.etag : undefined);
 
 export default (url, login, password) => {
   const webdavClient = createClient(url, { username: login, password: password });
@@ -84,13 +103,107 @@ export default (url, login, password) => {
     return new Promise((resolve, reject) => resolve());
   };
 
-  // Settles when the server has answered the PUT, and rejects when it
-  // failed.
-  const uploadFile = (path, contents) =>
-    webdavClient.putFileContents(path, contents, { overwrite: true }).then(() => undefined);
+  // Conditional uploads: the server only writes the file if it still is
+  // the version that organice knows. Where that does not work, organice
+  // uploads without the condition until it is loaded again.
+  const unusableHeaders = new Set();
 
-  const updateFile = uploadFile;
-  const createFile = uploadFile;
+  const stopUsing = (header, reason) => {
+    unusableHeaders.add(header);
+    console.warn(
+      `organice cannot use the header ${header}: ${reason}. A change made elsewhere at the same moment as an upload can be overwritten. See ${CONDITIONS_DOCUMENTATION}`
+    );
+  };
+
+  const upload = async (path, contents) => {
+    await webdavClient.putFileContents(path, contents, { overwrite: true });
+  };
+
+  // Browsers report a request that CORS blocks because of a header like
+  // one without network. So this compares requests that only differ in the
+  // header, and that a server accepts for any folder. The one with the
+  // header runs between two others, because the network can come back in
+  // the meantime.
+  const isBlockedByCors = async (header, value, path) => {
+    const folder = path.replace(/[^/]*$/, '') || '/';
+    const isAnswered = (options) =>
+      webdavClient.stat(folder, options).then(
+        () => true,
+        (error) => !!statusOf(error)
+      );
+    return (
+      (await isAnswered()) &&
+      !(await isAnswered({ headers: { [header]: value } })) &&
+      (await isAnswered())
+    );
+  };
+
+  // Settles when the server has answered the PUT, and rejects when it
+  // failed. Without `version`, whatever is there is overwritten.
+  const updateFile = async (path, contents, { version } = {}) => {
+    if (!version || unusableHeaders.has('If-Match')) {
+      return upload(path, contents);
+    }
+    let reason;
+    try {
+      await webdavClient.putFileContents(path, contents, {
+        overwrite: true,
+        headers: { 'If-Match': `"${version}"` },
+      });
+      return;
+    } catch (error) {
+      if (statusOf(error) === 412) {
+        reason = 'the server does not recognise its own ETag';
+      } else if (!statusOf(error) && (await isBlockedByCors('If-Match', '*', path))) {
+        reason = 'CORS does not allow it';
+      } else {
+        throw error;
+      }
+    }
+    const currentVersion = await webdavClient.stat(path).then(versionOf, () => undefined);
+    if (currentVersion !== version) {
+      throw new FileChangedError();
+    }
+    stopUsing('If-Match', reason);
+    return upload(path, contents);
+  };
+
+  // Never replaces a file that `stat` finds. If that gets no answer, the
+  // upload decides: some servers don't let the browser see their 404.
+  const createFile = async (path, contents) => {
+    const statusOfFile = () => webdavClient.stat(path).then(() => 200, statusOf);
+    const rejectIfExists = (exists) => {
+      if (exists) {
+        throw new FileChangedError('The file already exists.');
+      }
+    };
+
+    rejectIfExists((await statusOfFile()) === 200);
+    if (unusableHeaders.has('If-None-Match')) {
+      return upload(path, contents);
+    }
+    let reason;
+    try {
+      // Sends `If-None-Match: *`, and resolves with false for the status 412.
+      if (await webdavClient.putFileContents(path, contents, { overwrite: false })) {
+        return;
+      }
+    } catch (error) {
+      if (statusOf(error) || !(await isBlockedByCors('If-None-Match', '"organice"', path))) {
+        throw error;
+      }
+      reason = 'CORS does not allow it';
+    }
+    const status = await statusOfFile();
+    if (reason) {
+      rejectIfExists(status === 200);
+    } else {
+      rejectIfExists(status !== 404);
+      reason = 'the server refuses it for a file that does not exist';
+    }
+    stopUsing('If-None-Match', reason);
+    return upload(path, contents);
+  };
 
   // A missing file rejects without an error; callers report that as "not
   // found". Other errors (e.g. no network) are passed on.
@@ -119,6 +232,7 @@ export default (url, login, password) => {
               resolve({
                 contents: response,
                 lastModifiedAt: new Date(Date.parse(stat.lastmod)).toISOString(),
+                version: versionOf(stat),
               });
             })
             .catch((error) => {

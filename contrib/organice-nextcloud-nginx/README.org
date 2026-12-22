@@ -10,7 +10,7 @@ Create the file =/etc/nginx/vhost.d/webdav.my.domain_location= with the followin
 #+begin_example
 add_header "Access-Control-Allow-Origin" https://organice.my.domain always;
 add_header "Access-Control-Allow-Methods" "GET, HEAD, POST, PUT, OPTIONS, MOVE, DELETE, COPY, LOCK, UNLOCK, PROPFIND" always;
-add_header "Access-Control-Allow-Headers" "Authorization, Origin, X-Requested-With, Content-Type, Accept, DNT, X-CustomHeader, Keep-Alive,User-Agent, X-Requested-With, If-Modified-Since, Cache-Control, Content-Range, Range, Depth" always;
+add_header "Access-Control-Allow-Headers" "Authorization, Origin, X-Requested-With, Content-Type, Accept, DNT, X-CustomHeader, Keep-Alive,User-Agent, X-Requested-With, If-Modified-Since, Cache-Control, Content-Range, Range, Depth, If-Match, If-None-Match" always;
 #+end_example
 
 ** Setting organice.my.domain as an allowed origin for nextcloud
