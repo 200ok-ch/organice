@@ -180,12 +180,12 @@ body,
   left: 50%;
   right: auto;
   bottom: 0;
-  width: min(100vw, 60em);
-  max-width: 100%;
+  width: min(100vw, 33em);
+  max-width: 33em;
   box-sizing: border-box;
   justify-content: flex-start;
-  gap: 8px;
-  padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+  gap: 4px;
+  padding: 8px 4px calc(8px + env(safe-area-inset-bottom, 0px));
   overflow-x: auto;
   overflow-y: hidden;
   background-color: var(--base2);
@@ -195,17 +195,10 @@ body,
   transform: translateX(-50%);
 }
 
-@media (min-width: 840px) {
-  .App.app--modern:not(.landing-page)
-    .action-drawer-container--modern:not(.action-drawer-container--modern--capture-open) {
-    justify-content: center;
-  }
-}
-
 .App.app--modern:not(.landing-page) .action-drawer__btn {
-  width: 60px;
-  min-width: 60px;
-  height: 60px;
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
   border-radius: 50%;
   padding: 0;
   box-shadow: none;
@@ -218,10 +211,22 @@ body,
   position: relative;
 }
 
+.App.app--modern:not(.landing-page)
+  .action-drawer__btn--sync
+  .action-drawer__btn__sub-icon {
+  top: 50%;
+  right: auto;
+  bottom: auto;
+  left: 50%;
+  z-index: 1;
+  margin-top: -0.5em;
+  margin-left: -0.5em;
+  font-size: 0.5em;
+  color: var(--base3);
+}
+
 .App.app--modern:not(.landing-page) .action-drawer__movement-buttons {
-  display: flex;
-  flex: 0 0 auto;
-  gap: 4px;
+  display: contents;
 }
 
 .App.app--modern:not(.landing-page)
@@ -246,12 +251,6 @@ body,
 
 .App.app--modern:not(.landing-page) .action-drawer__btn--disabled {
   opacity: 0.4;
-}
-
-.App.app--modern:not(.landing-page) .action-drawer__capture-buttons-container {
-  flex: 0 0 auto;
-  min-width: 60px;
-  min-height: 60px;
 }
 
 .App.app--modern:not(.landing-page) .action-drawer__capture-buttons-container--modern {

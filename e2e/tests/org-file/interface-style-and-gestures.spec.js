@@ -57,25 +57,63 @@ test.describe('Interface style and optional header gestures', () => {
       'rgba(0, 0, 0, 0)'
     );
     await expect(page.getByTestId('modern-move-up')).toHaveCSS('color', modernControlColor);
-    await expect(page.getByTestId('modern-move-up')).toHaveCSS('width', '60px');
-    await expect(page.getByTestId('modern-move-up')).toHaveCSS('height', '60px');
+    await expect(page.getByTestId('modern-move-up')).toHaveCSS('width', '40px');
+    await expect(page.getByTestId('modern-move-up')).toHaveCSS('height', '40px');
     await expect(page.getByTestId('modern-move-up')).toHaveCSS('border-radius', '50%');
-    await expect(page.getByTestId('modern-add-header')).toHaveCSS('width', '60px');
+    await expect(page.getByTestId('modern-move-up')).toHaveCSS('flex-shrink', '0');
     await expect(page.getByTestId('modern-add-header')).toHaveCSS(
       'background-color',
       'rgba(0, 0, 0, 0)'
     );
+    const modernToolbar = page.locator('.action-drawer-container--modern');
+    await expect(modernToolbar).toHaveCSS('max-width', '528px');
+    await expect(modernToolbar).toHaveCSS('justify-content', 'flex-start');
+    await expect(page.locator('.action-drawer__movement-buttons')).toHaveCSS('display', 'contents');
     await expect(page.locator('.action-drawer__movement-buttons')).toHaveCSS(
       'border-right-width',
       '0px'
     );
-    await expect(page.locator('.action-drawer__movement-buttons')).toHaveCSS(
-      'padding-right',
-      '0px'
+    const toolbarCanScroll = await modernToolbar.evaluate(
+      (toolbar) => toolbar.scrollWidth > toolbar.clientWidth
     );
+    expect(toolbarCanScroll).toBe(true);
+    const syncButton = page.getByTitle('Sync changes');
+    const syncSpinner = syncButton.locator('.action-drawer__btn__sub-icon');
+    await expect(syncButton).toHaveClass(/action-drawer__btn--sync/);
+    const syncSpinnerColor = await page.evaluate(() => {
+      const probe = document.createElement('span');
+      document.body.appendChild(probe);
+      probe.style.color = 'var(--base3)';
+      const color = getComputedStyle(probe).color;
+      probe.remove();
+      return color;
+    });
+    const syncSpinnerAlignment = await syncSpinner.evaluate((spinner) => {
+      const button = spinner.closest('button');
+      const buttonRect = button.getBoundingClientRect();
+      const spinnerRect = spinner.getBoundingClientRect();
+      return {
+        horizontalOffset: Math.abs(
+          buttonRect.left + buttonRect.width / 2 - (spinnerRect.left + spinnerRect.width / 2)
+        ),
+        verticalOffset: Math.abs(
+          buttonRect.top + buttonRect.height / 2 - (spinnerRect.top + spinnerRect.height / 2)
+        ),
+        spinnerFontSize: parseFloat(getComputedStyle(spinner).fontSize),
+        buttonFontSize: parseFloat(getComputedStyle(button).fontSize),
+        color: getComputedStyle(spinner).color,
+      };
+    });
+    expect(syncSpinnerAlignment.horizontalOffset).toBeLessThan(2);
+    expect(syncSpinnerAlignment.verticalOffset).toBeLessThan(2);
+    expect(syncSpinnerAlignment.spinnerFontSize).toBeLessThan(
+      syncSpinnerAlignment.buttonFontSize * 0.6
+    );
+    expect(syncSpinnerAlignment.color).toBe(syncSpinnerColor);
+    await syncSpinner.evaluate((spinner) => spinner.classList.add('fa-spin'));
+    await expect(syncSpinner).toHaveCSS('animation-name', 'fa-spin');
+    await syncSpinner.evaluate((spinner) => spinner.classList.remove('fa-spin'));
 
-    const modernToolbar = page.locator('.action-drawer-container--modern');
-    await expect(modernToolbar).toHaveCSS('justify-content', 'center');
     const captureToggle = page.getByTestId('capture-main-button');
     await expect(captureToggle).toHaveClass(/fa-inbox/);
     await captureToggle.click();

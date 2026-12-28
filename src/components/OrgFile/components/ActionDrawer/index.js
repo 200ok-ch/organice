@@ -128,6 +128,7 @@ const ActionDrawer = ({
     <ActionButton
       iconName="cloud"
       subIconName="sync-alt"
+      additionalClassName="action-drawer__btn--sync"
       shouldSpinSubIcon={isLoading}
       isDisabled={shouldDisableSyncButtons || !online}
       onClick={handleSync}
