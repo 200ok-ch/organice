@@ -29,13 +29,13 @@ const AttributedString = ({ org, parts, subPartDataAndHandlers }) => {
 
   const isImageLink = (uri) => imageExtensionRegexp.test(uri.split(/[?#]/, 1)[0]);
 
-  const renderImageLink = (part, uri, alt) => {
+  const renderImageLink = (part, uri, alt, toggleText) => {
     if (!isImageLink(uri)) {
       return null;
     }
 
     if (/^https?:\/\//i.test(uri)) {
-      return <InlineImage key={part.get('id')} src={uri} alt={alt} />;
+      return <InlineImage key={part.get('id')} src={uri} alt={alt} toggleText={toggleText} />;
     }
 
     if (!uri.startsWith('file:')) {
@@ -61,7 +61,7 @@ const AttributedString = ({ org, parts, subPartDataAndHandlers }) => {
 
     if (['/sample', '/changelog'].includes(location.pathname)) {
       const src = filePath === '/inline-image-example.svg' ? inlineImageExample : filePath;
-      return <InlineImage key={part.get('id')} src={src} alt={alt} />;
+      return <InlineImage key={part.get('id')} src={src} alt={alt} toggleText={toggleText} />;
     }
 
     return (
@@ -69,6 +69,7 @@ const AttributedString = ({ org, parts, subPartDataAndHandlers }) => {
         key={part.get('id')}
         filePath={filePath.replace(/^\/file\//, '/')}
         alt={alt}
+        toggleText={toggleText}
       />
     );
   };
@@ -76,8 +77,10 @@ const AttributedString = ({ org, parts, subPartDataAndHandlers }) => {
   const renderLink = (part) => {
     const id = part.get('id');
     const uri = part.getIn(['contents', 'uri']);
-    const title = part.getIn(['contents', 'title']) || uri;
-    const image = renderImageLink(part, uri, title);
+    const linkTitle = part.getIn(['contents', 'title']);
+    const title = linkTitle || uri;
+    const toggleText = linkTitle || `[${uri}]`;
+    const image = renderImageLink(part, uri, title, toggleText);
     if (image) {
       return image;
     }
@@ -227,6 +230,7 @@ const AttributedString = ({ org, parts, subPartDataAndHandlers }) => {
                   key={part.get('id')}
                   src={part.get('content')}
                   alt={part.get('content')}
+                  toggleText={`[${part.get('content')}]`}
                 />
               );
             }
@@ -242,6 +246,7 @@ const AttributedString = ({ org, parts, subPartDataAndHandlers }) => {
                   key={part.get('id')}
                   src={`https://${part.get('content')}`}
                   alt={part.get('content')}
+                  toggleText={`[${part.get('content')}]`}
                 />
               );
             }

@@ -17,6 +17,8 @@ When there are updates to the changelog, you will be notified and see a 'gift' i
     - Org links to common image files now display the image in the document. Relative file links use the configured sync backend; HTTP(S) image links display directly.
 
 ** Changed
+*** Toggle and resize inline images
+    - Tap an inline image to show its link title, or its =file:= path when it has no title; tap the text to restore the image. Drag the grip in the lower-right corner to resize the image in the paragraph while preserving its proportions.
 *** Keep the Modern action order consistent
     - The bottom toolbar now follows the original sequence for title/body editing, movement, header creation, narrowing, search, agenda and sync. When a heading is selected, Modern shows the original four movement actions; Legacy retains master’s two additional controls for moving only the selected heading.
     - Dedicated heading and text-edit icons make the title and body controls easier to tell apart.

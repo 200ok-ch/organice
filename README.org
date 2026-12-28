@@ -414,6 +414,11 @@ Relative file links are resolved from the current Org file and read
 through the configured sync backend. HTTP(S) links to image files are
 displayed inline as well. The sample file includes an example under
 "Automatic/Implicit links".
+Tap an image or its link text to switch between them. Drag the grip in
+the image's lower-right corner to resize it in place; the surrounding
+text reflows and the image remains inline. The grip appears on hover or
+keyboard focus on desktop and stays visible on touch screens. Resizing
+and toggling only affect the current view and do not modify the Org file.
 
 * Customization
   :PROPERTIES:

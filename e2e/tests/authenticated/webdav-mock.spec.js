@@ -113,6 +113,7 @@ test.describe('WebDAV Mock Tests', () => {
   test('renders a relative image file link through WebDAV', async ({ page }) => {
     const imageOrg = `* Image
 [[file:images/example.svg][WebDAV image]]
+[[file:images/example.svg]]
 `;
     const imageSvg =
       '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><circle cx="12" cy="12" r="10" fill="#287a70"/></svg>';
@@ -126,6 +127,15 @@ test.describe('WebDAV Mock Tests', () => {
     const image = page.getByRole('img', { name: 'WebDAV image' });
     await expect(image).toBeVisible();
     await expect.poll(() => image.evaluate((element) => element.naturalWidth)).toBe(24);
+
+    const untitledImageResizeHandle = page.getByRole('button', {
+      name: /^Resize image: \[file:images\/example\.svg\];/,
+    });
+    await untitledImageResizeHandle.click();
+    const pathTextToggle = page.getByRole('button', {
+      name: 'Show image: [file:images/example.svg]',
+    });
+    await expect(pathTextToggle).toHaveText('[file:images/example.svg]');
   });
 
   test.describe('Settings', () => {
