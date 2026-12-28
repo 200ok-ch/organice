@@ -1,7 +1,7 @@
 import { test, expect } from '../../fixtures.js';
 
-// sample.org, "Moving headers": the four-way arrows button shows 6 buttons.
-// The center 4 move the header, the outer 2 move it with its subtree.
+// Modern exposes the four original movement actions; Legacy also provides
+// left/right controls that move only the selected heading.
 test.describe('Moving headers', () => {
   test.beforeEach(async ({ sample }) => {
     await sample.expand('Actions', /^Moving headers/, 'A few of my favorite things', 'Food');
@@ -30,7 +30,11 @@ test.describe('Moving headers', () => {
     await expect.poll(order).toEqual(['Food', 'Text editors']);
   });
 
-  test('left and right change the nesting level of a header', async ({ page, sample }) => {
+  test('Legacy left and right change only the selected heading level', async ({ page, sample }) => {
+    await page.evaluate(() => localStorage.setItem('visualStyle', 'Legacy'));
+    await sample.open();
+    await sample.expand('Actions', /^Moving headers/, 'A few of my favorite things', 'Food');
+
     expect(await sample.level('Mangoes')).toBe(5);
 
     await sample.select('Mangoes');
@@ -41,7 +45,10 @@ test.describe('Moving headers', () => {
     await expect.poll(() => sample.level('Mangoes')).toBe(5);
   });
 
-  test('the outer buttons move a header together with its subtree', async ({ page, sample }) => {
+  test('Modern left and right move a header together with its subtree', async ({
+    page,
+    sample,
+  }) => {
     await sample.select('Chocolate');
     expect(await sample.level('Chocolate')).toBe(5);
     expect(await sample.level('Dark chocolate')).toBe(6);

@@ -1,6 +1,14 @@
 import Store from '../store';
 import { readInitialState, subscribeToChanges } from './settings_persister';
-import { restoreBaseSettings, setShouldLiveSync, setShouldTapTodoToAdvance } from '../actions/base';
+import {
+  restoreBaseSettings,
+  setEnableHeaderDragReordering,
+  setEnableHeaderSwipeActions,
+  setShouldLiveSync,
+  setShouldTapTodoToAdvance,
+  setTheme,
+  setVisualStyle,
+} from '../actions/base';
 
 describe('Settings persister', () => {
   let store;
@@ -59,5 +67,32 @@ describe('Settings persister', () => {
     store.dispatch(setShouldTapTodoToAdvance(false));
     subscribeToChanges(store)();
     expect(readInitialState().base.get('shouldTapTodoToAdvance')).toBe(false);
+  });
+
+  describe('interface and gesture preferences', () => {
+    test('defaults to Modern and the Organice One Dark palette with gestures off', () => {
+      localStorage.clear();
+      const initialBase = readInitialState().base;
+
+      expect(initialBase.get('visualStyle')).toBe('Modern');
+      expect(initialBase.get('theme')).toBe('One Dark (Organice)');
+      expect(initialBase.get('enableHeaderSwipeActions')).toBe(false);
+      expect(initialBase.get('enableHeaderDragReordering')).toBe(false);
+    });
+
+    test('persists style, theme, and enabled gesture preferences', () => {
+      store.dispatch(restoreBaseSettings({ shouldStoreSettingsInSyncBackend: false }));
+      store.dispatch(setVisualStyle('Legacy'));
+      store.dispatch(setTheme('Solarized'));
+      store.dispatch(setEnableHeaderSwipeActions(true));
+      store.dispatch(setEnableHeaderDragReordering(true));
+      subscribeToChanges(store)();
+
+      const restoredBase = readInitialState().base;
+      expect(restoredBase.get('visualStyle')).toBe('Legacy');
+      expect(restoredBase.get('theme')).toBe('Solarized');
+      expect(restoredBase.get('enableHeaderSwipeActions')).toBe(true);
+      expect(restoredBase.get('enableHeaderDragReordering')).toBe(true);
+    });
   });
 });

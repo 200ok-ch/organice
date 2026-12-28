@@ -184,13 +184,17 @@ class Header extends PureComponent {
   }
 
   handleMouseDown(event) {
+    if (!this.props.enableHeaderSwipeActions && !this.props.enableHeaderDragReordering) {
+      return;
+    }
+
     this.pendingPointerStart = {
       x: event.clientX,
       y: event.clientY,
       target: event.target,
     };
 
-    if (!this.isInActionDrawer(event.target)) {
+    if (this.props.enableHeaderDragReordering && !this.isInActionDrawer(event.target)) {
       this.props.onLongPressPointerStart(this.props.header.get('id'), event.clientX, event.clientY);
     }
     this.addGlobalDragHandlers();
@@ -199,6 +203,10 @@ class Header extends PureComponent {
   handleMouseMove(event) {
     if (this.props.isLongPressDragging) {
       this.pendingPointerStart = null;
+      return;
+    }
+
+    if (!this.props.enableHeaderSwipeActions) {
       return;
     }
 
@@ -212,11 +220,21 @@ class Header extends PureComponent {
 
   handleMouseUp() {
     this.pendingPointerStart = null;
-    this.props.onLongPressPointerEnd();
-    this.handleDragEnd();
+    if (this.props.enableHeaderDragReordering) {
+      this.props.onLongPressPointerEnd();
+    }
+    if (this.props.enableHeaderSwipeActions) {
+      this.handleDragEnd();
+    } else {
+      this.removeGlobalDragHandlers();
+    }
   }
 
   handleTouchStart(event) {
+    if (!this.props.enableHeaderSwipeActions && !this.props.enableHeaderDragReordering) {
+      return;
+    }
+
     const touch = event.changedTouches[0];
     this.pendingPointerStart = {
       x: touch.clientX,
@@ -224,25 +242,31 @@ class Header extends PureComponent {
       target: event.target,
     };
 
-    if (!this.isInActionDrawer(event.target)) {
+    if (this.props.enableHeaderDragReordering && !this.isInActionDrawer(event.target)) {
       this.props.onLongPressPointerStart(this.props.header.get('id'), touch.clientX, touch.clientY);
     }
     this.addGlobalDragHandlers();
 
-    this.setState({
-      touchStartY: touch.clientY,
-    });
+    if (this.props.enableHeaderSwipeActions) {
+      this.setState({
+        touchStartY: touch.clientY,
+      });
+    }
   }
 
   handleTouchMove(event) {
-    const touch = event.changedTouches[0];
-    const currentY = touch.clientY;
-    const currentX = touch.clientX;
-
     if (this.props.isLongPressDragging) {
       this.pendingPointerStart = null;
       return;
     }
+
+    if (!this.props.enableHeaderSwipeActions) {
+      return;
+    }
+
+    const touch = event.changedTouches[0];
+    const currentY = touch.clientY;
+    const currentX = touch.clientX;
 
     if (this.pendingPointerStart && this.state.dragStartX === null) {
       const verticalDistance = Math.abs(currentY - this.pendingPointerStart.y);
@@ -282,22 +306,34 @@ class Header extends PureComponent {
 
   handleTouchEnd() {
     this.pendingPointerStart = null;
-    this.props.onLongPressPointerEnd();
+    if (this.props.enableHeaderDragReordering) {
+      this.props.onLongPressPointerEnd();
+    }
 
     this.setState({
       touchStartY: null,
     });
-    this.handleDragEnd();
+    if (this.props.enableHeaderSwipeActions) {
+      this.handleDragEnd();
+    } else {
+      this.removeGlobalDragHandlers();
+    }
   }
 
   handleTouchCancel() {
     this.pendingPointerStart = null;
-    this.props.onLongPressPointerEnd();
+    if (this.props.enableHeaderDragReordering) {
+      this.props.onLongPressPointerEnd();
+    }
 
     this.setState({
       touchStartY: null,
     });
-    this.handleDragCancel();
+    if (this.props.enableHeaderSwipeActions) {
+      this.handleDragCancel();
+    } else {
+      this.removeGlobalDragHandlers();
+    }
   }
 
   handleHeaderClick(event) {
@@ -442,6 +478,7 @@ class Header extends PureComponent {
       shouldDisableActions,
       showClockDisplay,
       showDeadlineDisplay,
+      visualStyle,
     } = this.props;
     const indentLevel = !!narrowedHeader
       ? header.get('nestingLevel') - narrowedHeader.get('nestingLevel') + 1
@@ -510,12 +547,36 @@ class Header extends PureComponent {
     const hasActiveClock =
       logBookEntries.size !== 0 && logBookEntries.filter((entry) => !entry.get('end')).size !== 0;
 
+    const headerActionDrawer = (
+      <HeaderActionDrawer
+        onTitleClick={this.handleShowTitleModal}
+        onDescriptionClick={this.handleShowDescriptionModal}
+        isNarrowed={isNarrowed}
+        onTagsClick={this.handleShowTagsModal}
+        onPropertiesClick={this.handleShowPropertyListEditorModal}
+        onNarrow={this.handleNarrow}
+        onWiden={this.handleWiden}
+        onAddNewHeader={this.handleAddNewHeader}
+        onDeadlineClick={this.handleDeadlineClick}
+        onClockInOutClick={this.handleClockInOutClick}
+        onScheduledClick={this.handleScheduledClick}
+        hasActiveClock={hasActiveClock}
+        onShareHeader={this.handleShareHeaderClick}
+        onRefileHeader={this.handleRefileHeaderRequest}
+        onAddNote={this.handleAddNoteClick}
+        onDuplicateHeader={this.handleDuplicateHeader}
+      />
+    );
+
     return (
       <Motion style={style} onRest={this.handleRest}>
         {(interpolatedStyle) => {
           const swipedDistance = interpolatedStyle.marginLeft;
-          const isLeftActionActivated = swipedDistance >= this.SWIPE_ACTION_ACTIVATION_DISTANCE;
+          const isLeftActionActivated =
+            this.props.enableHeaderSwipeActions &&
+            swipedDistance >= this.SWIPE_ACTION_ACTIVATION_DISTANCE;
           const isRightActionActivated =
+            this.props.enableHeaderSwipeActions &&
             -1 * swipedDistance >= this.SWIPE_ACTION_ACTIVATION_DISTANCE;
 
           const leftActivatedBackgroundColor = rgbaObject(0, 128, 0, 1);
@@ -641,30 +702,15 @@ class Header extends PureComponent {
                 isOverdue={isOverdue}
               />
 
-              <Collapse
-                isOpened={isSelected && !shouldDisableActions}
-                springConfig={{ stiffness: 300 }}
-                style={{ marginRight: rightSwipeActionContainerStyle.width }}
-              >
-                <HeaderActionDrawer
-                  onTitleClick={this.handleShowTitleModal}
-                  onDescriptionClick={this.handleShowDescriptionModal}
-                  isNarrowed={isNarrowed}
-                  onTagsClick={this.handleShowTagsModal}
-                  onPropertiesClick={this.handleShowPropertyListEditorModal}
-                  onNarrow={this.handleNarrow}
-                  onWiden={this.handleWiden}
-                  onAddNewHeader={this.handleAddNewHeader}
-                  onDeadlineClick={this.handleDeadlineClick}
-                  onClockInOutClick={this.handleClockInOutClick}
-                  onScheduledClick={this.handleScheduledClick}
-                  hasActiveClock={hasActiveClock}
-                  onShareHeader={this.handleShareHeaderClick}
-                  onRefileHeader={this.handleRefileHeaderRequest}
-                  onAddNote={this.handleAddNoteClick}
-                  onDuplicateHeader={this.handleDuplicateHeader}
-                />
-              </Collapse>
+              {visualStyle !== 'Modern' && (
+                <Collapse
+                  isOpened={isSelected && !shouldDisableActions}
+                  springConfig={{ stiffness: 300 }}
+                  style={{ marginRight: rightSwipeActionContainerStyle.width }}
+                >
+                  {headerActionDrawer}
+                </Collapse>
+              )}
 
               <HeaderContent
                 header={header}
@@ -694,6 +740,9 @@ const mapStateToProps = (state, ownProps) => {
     isNarrowed: !!narrowedHeader && narrowedHeader.get('id') === ownProps.header.get('id'),
     showClockDisplay: state.org.present.get('showClockDisplay'),
     showDeadlineDisplay: state.base.get('showDeadlineDisplay'),
+    enableHeaderSwipeActions: state.base.get('enableHeaderSwipeActions') === true,
+    enableHeaderDragReordering: state.base.get('enableHeaderDragReordering') === true,
+    visualStyle: state.base.get('visualStyle') || 'Modern',
     headers: file.get('headers'),
   };
 };

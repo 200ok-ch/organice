@@ -42,7 +42,7 @@ test.describe('Agenda', () => {
     await expect(page.locator('.agenda__title')).toHaveCount(0);
     const header = sample.header('Check out the organice agenda view');
     await expect(header).toBeVisible();
-    await expect(header.getByTestId('header-action-drawer')).toBeVisible();
+    await expect(page.getByTestId('header-action-drawer')).toHaveCount(0);
   });
 
   test('habits show a consistency graph', async ({ page }) => {

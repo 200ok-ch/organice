@@ -113,6 +113,10 @@
   flex: 1;
 }
 
+.App.app--modern .multi-textfield-field {
+  font-family: var(--bs-font-monospace, monospace);
+}
+
 .remove-multi-textfield-button {
   color: var(--base0);
   border: 0;

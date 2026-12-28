@@ -2,17 +2,24 @@
 
 import { test, expect } from '../../fixtures.js';
 
+const setLegacyStyle = async (page) => {
+  await page.evaluate(() => localStorage.setItem('visualStyle', 'Legacy'));
+  await page.reload({ waitUntil: 'domcontentloaded' });
+};
+
 // sample.org, "Editing headers" and "All icons in the header action bar".
 test.describe('Header actions', () => {
-  test('tapping the headerbar title deselects the header', async ({ sample }) => {
+  test('tapping the headerbar title deselects the header', async ({ page, sample }) => {
     await sample.select('Tables');
-    await expect(sample.actionDrawer).toBeVisible();
+    await expect(sample.actionDrawer).toHaveCount(0);
+    await expect(page.getByTestId('modern-edit-title')).not.toHaveClass(/btn--disabled/);
 
     await sample.deselect();
-    await expect(sample.actionDrawer).toHaveCount(0);
+    await expect(page.getByTestId('modern-edit-title')).toHaveClass(/btn--disabled/);
   });
 
   test('long-pressing plus duplicates the header and its subtree', async ({ page, sample }) => {
+    await setLegacyStyle(page);
     await sample.expand('Actions', /^Moving headers/, 'A few of my favorite things');
     await sample.select('Text editors');
     const count = async (title) => (await sample.titles()).filter((t) => t === title).length;
@@ -74,6 +81,7 @@ test.describe('Header actions', () => {
     };
 
     test('uses the Web Share API when the browser supports it', async ({ page, sample }) => {
+      await setLegacyStyle(page);
       await page.evaluate(() => {
         Object.defineProperty(navigator, 'share', {
           configurable: true,
@@ -92,6 +100,7 @@ test.describe('Header actions', () => {
     });
 
     test('falls back to an email draft without the Web Share API', async ({ page, sample }) => {
+      await setLegacyStyle(page);
       await page.evaluate(() => {
         Object.defineProperty(navigator, 'share', { configurable: true, value: undefined });
         window.open = (url) => {

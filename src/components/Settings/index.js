@@ -17,6 +17,7 @@ import StorageDiagnostics from './StorageDiagnostics';
 import NotificationSettings from './NotificationSettings';
 
 import { isNativeApp } from '../../lib/native_app';
+import { themeNames } from '../../lib/color';
 
 const Settings = ({
   fontSize,
@@ -43,6 +44,9 @@ const Settings = ({
   orgHabitFollowingDays,
   colorScheme,
   theme,
+  visualStyle,
+  enableHeaderSwipeActions,
+  enableHeaderDragReordering,
   base,
   org,
 }) => {
@@ -75,6 +79,8 @@ const Settings = ({
   const handleColorSchemeClick = (colorScheme) => base.setColorScheme(colorScheme);
 
   const handleThemeClick = (theme) => base.setTheme(theme);
+
+  const handleVisualStyleClick = (visualStyle) => base.setVisualStyle(visualStyle);
 
   const handleBulletStyleChange = (newBulletStyle) => base.setBulletStyle(newBulletStyle);
 
@@ -127,6 +133,15 @@ const Settings = ({
 
   return (
     <div className="settings-container">
+      <div className="setting-container" data-testid="setting-visual-style">
+        <div className="setting-label">Interface style</div>
+        <TabButtons
+          buttons={['Modern', 'Legacy']}
+          selectedButton={visualStyle}
+          onSelect={handleVisualStyleClick}
+        />
+      </div>
+
       <div className="setting-container">
         <div className="setting-label">Font size</div>
         <TabButtons
@@ -145,13 +160,9 @@ const Settings = ({
         />
       </div>
 
-      <div className="setting-container">
+      <div className="setting-container setting-container--vertical setting-container--theme">
         <div className="setting-label">Theme</div>
-        <TabButtons
-          buttons={['Solarized', 'One', 'Gruvbox', 'Smyck', 'Code']}
-          selectedButton={theme}
-          onSelect={handleThemeClick}
-        />
+        <TabButtons buttons={themeNames} selectedButton={theme} onSelect={handleThemeClick} />
       </div>
 
       <div className="setting-container">
@@ -166,6 +177,33 @@ const Settings = ({
       <div className="setting-container">
         <div className="setting-label">Tap TODO to advance state</div>
         <Switch isEnabled={shouldTapTodoToAdvance} onToggle={handleShouldTapTodoToAdvanceChange} />
+      </div>
+
+      <div className="setting-container" data-testid="setting-header-swipe-actions">
+        <div className="setting-label">
+          Header swipe actions
+          <div className="setting-label__description">
+            Swipe right to advance a TODO state or left to remove the header and its subheaders.
+          </div>
+        </div>
+        <Switch
+          isEnabled={enableHeaderSwipeActions}
+          onToggle={() => base.setEnableHeaderSwipeActions(!enableHeaderSwipeActions)}
+        />
+      </div>
+
+      <div className="setting-container" data-testid="setting-header-drag-reordering">
+        <div className="setting-label">
+          Reorder headers by long-press
+          <div className="setting-label__description">
+            Long-press and drag a header to reorder it among its siblings. This is separate from the
+            movement buttons.
+          </div>
+        </div>
+        <Switch
+          isEnabled={enableHeaderDragReordering}
+          onToggle={() => base.setEnableHeaderDragReordering(!enableHeaderDragReordering)}
+        />
       </div>
 
       <div className="setting-container">
@@ -486,6 +524,9 @@ const mapStateToProps = (state) => {
     orgHabitFollowingDays: state.base.get('orgHabitFollowingDays') || 7,
     colorScheme: state.base.get('colorScheme'),
     theme: state.base.get('theme'),
+    visualStyle: state.base.get('visualStyle') || 'Modern',
+    enableHeaderSwipeActions: state.base.get('enableHeaderSwipeActions') === true,
+    enableHeaderDragReordering: state.base.get('enableHeaderDragReordering') === true,
   };
 };
 

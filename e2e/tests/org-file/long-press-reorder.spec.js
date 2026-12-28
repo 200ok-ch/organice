@@ -99,6 +99,12 @@ const visibleHeaderEntries = async (page) => {
 };
 
 test.describe('Long Press Reorder', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.evaluate(() => localStorage.setItem('enableHeaderDragReordering', 'true'));
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.header').first()).toBeVisible();
+  });
+
   test('long press shows hover state and reorders across multiple view pages', async ({ page }) => {
     const sourceBeforeIndex = await headerIndexByText(page, SOURCE_HEADER_TEXT);
     const targetBeforeIndex = await headerIndexByText(page, TARGET_HEADER_TEXT);

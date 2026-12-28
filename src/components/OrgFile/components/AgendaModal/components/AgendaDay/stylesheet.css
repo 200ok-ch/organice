@@ -56,3 +56,8 @@
   min-width: 135px;
   color: var(--base01);
 }
+
+.App.app--modern .agenda-day__header-container,
+.App.app--modern .agenda-day__header__planning-item-container {
+  font-family: var(--bs-font-monospace, monospace);
+}

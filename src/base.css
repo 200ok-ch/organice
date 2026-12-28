@@ -131,6 +131,192 @@ body,
   color: var(--base00);
 }
 
+.App.app--modern:not(.landing-page) .textarea,
+.App.app--modern:not(.landing-page) .textfield {
+  background-color: var(--base3);
+  border: 1px solid var(--base1);
+  border-radius: 6px;
+  color: var(--base03);
+  font-family: var(--bs-font-monospace, monospace);
+}
+
+.App.app--modern:not(.landing-page) .checkbox {
+  border-color: var(--checkbox-border);
+  border-radius: 4px;
+}
+
+.App.app--modern:not(.landing-page) .checkbox__inner-container .fa-check,
+.App.app--modern:not(.landing-page) .checkbox__inner-container .fa-minus {
+  color: var(--checkbox-tick);
+}
+
+.App.app--modern:not(.landing-page) .checkbox__inner-container .fa-square {
+  color: var(--base3);
+}
+
+.App.app--modern:not(.landing-page) .switch {
+  border-radius: 18px;
+}
+
+.App.app--modern:not(.landing-page) .switch__grabber {
+  border-radius: 50%;
+}
+
+.App.app--modern:not(.landing-page) .tab-buttons {
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.App.app--modern:not(.landing-page) .tab-buttons__btn {
+  border-right-color: var(--base2);
+}
+
+.App.app--modern:not(.landing-page) .tab-buttons__btn--selected {
+  background-color: var(--base03);
+  color: var(--base3);
+}
+
+.App.app--modern:not(.landing-page) .action-drawer-container {
+  left: 50%;
+  right: auto;
+  bottom: 0;
+  width: min(100vw, 60em);
+  max-width: 100%;
+  box-sizing: border-box;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+  overflow-x: auto;
+  overflow-y: hidden;
+  background-color: var(--base2);
+  border-top: 1px solid var(--base1);
+  box-shadow: 0 -5px 20px var(--base0-soft);
+  pointer-events: auto;
+  transform: translateX(-50%);
+}
+
+@media (min-width: 840px) {
+  .App.app--modern:not(.landing-page)
+    .action-drawer-container--modern:not(.action-drawer-container--modern--capture-open) {
+    justify-content: center;
+  }
+}
+
+.App.app--modern:not(.landing-page) .action-drawer__btn {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  padding: 0;
+  box-shadow: none;
+  background-color: var(--base3);
+  color: var(--base03) !important;
+  flex: 0 0 auto;
+}
+
+.App.app--modern:not(.landing-page) .action-drawer__btn--with-sub-icon {
+  position: relative;
+}
+
+.App.app--modern:not(.landing-page) .action-drawer__movement-buttons {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 4px;
+  padding-right: 4px;
+  border-right: 1px solid var(--base1);
+}
+
+.App.app--modern:not(.landing-page)
+  .action-drawer__movement-buttons
+  .action-drawer__movement-button {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background-color: var(--base3);
+  color: var(--base03) !important;
+}
+
+.App.app--modern:not(.landing-page)
+  .action-drawer__movement-buttons
+  .action-drawer__movement-button:hover:not(.btn--disabled) {
+  background-color: var(--base2);
+}
+
+.App.app--modern:not(.landing-page)
+  .action-drawer__movement-buttons
+  .action-drawer__movement-button:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.App.app--modern:not(.landing-page) .action-drawer__btn--disabled {
+  opacity: 0.4;
+}
+
+.App.app--modern:not(.landing-page) .action-drawer__capture-buttons-container {
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.App.app--modern:not(.landing-page) .action-drawer__capture-buttons-container--modern {
+  position: static;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.App.app--modern:not(.landing-page) .header-list-container {
+  font-family: var(--bs-font-monospace, monospace);
+  padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+}
+
+.App.app--modern:not(.landing-page) .header--selected {
+  border-radius: 6px;
+}
+
+.App.app--modern:not(.landing-page) .title-line-text > span:first-child {
+  font-weight: 700;
+}
+
+.App.app--modern .drawer-inner-container {
+  box-shadow: 0 -1px 18px var(--base0-soft);
+  border-top-left-radius: 16px;
+  border-top-right-radius: 16px;
+}
+
+.App.app--modern:not(.landing-page) .file-browser__file-list__element {
+  font-family: var(--bs-font-monospace, monospace);
+  padding: 12px 14px;
+}
+
+.App.app--modern:not(.landing-page) .header-bar {
+  min-height: 42px;
+  height: auto;
+  padding: 8px 14px;
+}
+
+.App.app--modern:not(.landing-page) .header-bar__title {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  font-size: 17px;
+  line-height: 1.15;
+}
+
+.App.app--modern:not(.landing-page) .header-bar__last-sync {
+  color: var(--base0);
+  display: block;
+  font-size: 11px;
+  font-weight: normal;
+  line-height: 1.2;
+}
+
+.App.app--modern:not(.landing-page) .header-bar__actions__item {
+  font-size: 18px;
+}
+
 @media print {
   html,
   body,

@@ -16,6 +16,8 @@
 .header-content__insert-timestamp-button {
   color: var(--base0);
 
+  font-family: Verdana, sans-serif;
+
   display: flex;
   align-items: center;
 }

@@ -11,3 +11,7 @@
   color: var(--base02);
   text-decoration: underline;
 }
+
+.App.app--modern .planning-items__item-container {
+  font-size: 12px;
+}

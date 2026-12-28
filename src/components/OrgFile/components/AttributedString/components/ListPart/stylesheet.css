@@ -37,8 +37,11 @@
   width: 100%;
 }
 
+.list-title-line__insert-timestamp-button,
 .list-contents__insert-timestamp-button {
   color: gray;
+
+  font-family: Verdana, sans-serif;
 
   display: flex;
   align-items: center;

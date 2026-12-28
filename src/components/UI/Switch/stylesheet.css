@@ -17,3 +17,21 @@
   box-shadow: 1px 1px 5px 0px var(--base0-soft);
   background-color: var(--base00);
 }
+
+.switch--modern {
+  width: 48px;
+  height: 28px;
+  border-color: var(--base1);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 160ms ease;
+}
+
+.switch--modern .switch__grabber {
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--base0);
+  border-radius: 50%;
+  box-shadow: 0 1px 3px var(--base0-soft);
+  background-color: var(--base3);
+}

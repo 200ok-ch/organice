@@ -19,6 +19,8 @@ import ExternalLink from '../UI/ExternalLink';
 import { List } from 'immutable';
 import _ from 'lodash';
 import classNames from 'classnames';
+import { format, isValid } from 'date-fns';
+import { customFormatDistanceToNow } from '../../lib/org_utils';
 
 class HeaderBar extends PureComponent {
   constructor(props) {
@@ -94,7 +96,12 @@ class HeaderBar extends PureComponent {
         onClick={this.handleBackClick}
         className="header-bar__back-button"
       >
-        <i className="fas fa-chevron-left" />
+        <i
+          className={`fas ${
+            this.props.visualStyle === 'Modern' ? 'fa-sitemap' : 'fa-chevron-left'
+          }`}
+          aria-hidden="true"
+        />
         <span className="header-bar__back-button__directory-path">File browser</span>
       </Link>
     );
@@ -178,9 +185,10 @@ class HeaderBar extends PureComponent {
   }
 
   renderTitle() {
-    const titleContainerWithText = (text) => (
+    const titleContainerWithText = (text, showLastSync = false) => (
       <div className="header-bar__title" onClick={this.handleHeaderBarTitleClick}>
-        {text}
+        <span className="header-bar__title-text">{text}</span>
+        {showLastSync && this.renderLastSync()}
       </div>
     );
 
@@ -210,7 +218,28 @@ class HeaderBar extends PureComponent {
       default:
     }
 
-    return titleContainerWithText(this.props.shouldShowTitleInOrgFile ? this.getFilename() : '');
+    return titleContainerWithText(
+      this.props.shouldShowTitleInOrgFile ? this.getFilename() : '',
+      this.props.visualStyle === 'Modern' && this.getPathRoot() === 'file'
+    );
+  }
+
+  renderLastSync() {
+    const date = this.props.lastSyncAt
+      ? this.props.lastSyncAt instanceof Date
+        ? this.props.lastSyncAt
+        : new Date(this.props.lastSyncAt)
+      : null;
+
+    if (!date || !isValid(date)) {
+      return null;
+    }
+
+    return (
+      <span className="header-bar__last-sync" title={format(date, 'PPpp')}>
+        Synced {customFormatDistanceToNow(date)}
+      </span>
+    );
   }
 
   handleChangelogClick() {
@@ -340,12 +369,15 @@ class HeaderBar extends PureComponent {
 }
 
 const mapStateToProps = (state) => {
+  const path = state.org.present.get('path');
   return {
     isAuthenticated: state.syncBackend.get('isAuthenticated'),
     hasUnseenChangelog: state.base.get('hasUnseenChangelog'),
     activeModalPage: state.base.get('modalPageStack', List()).last(),
     shouldShowTitleInOrgFile: state.base.get('shouldShowTitleInOrgFile'),
-    path: state.org.present.get('path'),
+    path,
+    lastSyncAt: state.org.present.getIn(['files', path, 'lastSyncAt']),
+    visualStyle: state.base.get('visualStyle') || 'Modern',
     isUndoEnabled: state.org.past.length > 0,
     isRedoEnabled: state.org.future.length > 0,
     syncBackendType: state.syncBackend.get('client') && state.syncBackend.get('client').type,

@@ -20,3 +20,7 @@
 .header-list-container--reordering {
   user-select: none;
 }
+
+.App.app--modern .header-list-container {
+  font-family: var(--bs-font-monospace, monospace);
+}

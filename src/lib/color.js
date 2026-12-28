@@ -353,6 +353,61 @@ const themes = {
   },
 };
 
+themes['One Dark (Organice)'] = {
+  Light: themes.One.Light,
+  Dark: {
+    ...themes.One.Dark,
+    '--heading1': '#51AFEF',
+    '--heading2': '#c678dd',
+    '--heading3': '#a9a1e1',
+    '--heading4': '#7cc3f3',
+    '--heading5': '#d499e5',
+    '--heading6': '#a8d7f7',
+    '--heading7': '#e2bbee',
+    '--heading8': '#dceffb',
+    '--checkbox-border': '#abb2bf',
+    '--checkbox-tick': '#abb2bf',
+    '--base03': '#abb2bf',
+    '--base02': '#9198A5',
+    '--base01': '#767D8A',
+    '--base00': '#bbc2cf',
+    '--base0': '#4c5263',
+    '--base1': '#404553',
+    '--base2': '#1D2026',
+    '--base3': '#282c34',
+    '--base0-soft': 'rgba(20, 22, 26, 0.75)',
+    '--base1-soft': 'rgba(20, 22, 26, 0.4)',
+    '--blue': '#51AFEF',
+    '--green': '#787E7E',
+    '--cyan': 'rgb(204, 133, 51)',
+    '--yellow': 'rgb(226, 192, 141)',
+    '--orange': '#8B8811',
+    '--red': '#D831B0',
+    '--magenta': 'rgb(0, 136, 255)',
+    '--violet': '#d33682',
+  },
+};
+
+export const themeNames = ['Solarized', 'One', 'One Dark (Organice)', 'Gruvbox', 'Smyck', 'Code'];
+
+export const getThemeColors = (theme, colorScheme) => {
+  const colors = themes[theme][colorScheme];
+  const headingColors = [colors['--blue'], colors['--green'], colors['--cyan'], colors['--yellow']];
+  const headingVariables = {};
+
+  for (let index = 0; index < 8; index += 1) {
+    headingVariables[`--heading${index + 1}`] =
+      colors[`--heading${index + 1}`] || headingColors[index % headingColors.length];
+  }
+
+  return {
+    ...colors,
+    ...headingVariables,
+    '--checkbox-border': colors['--checkbox-border'] || colors['--base01'] || colors['--base03'],
+    '--checkbox-tick': colors['--checkbox-tick'] || colors['--base03'],
+  };
+};
+
 export const loadTheme = (theme = 'Solarized', colorScheme = 'Light') => {
   if (colorScheme === 'OS') {
     const osPreference = window.matchMedia('(prefers-color-scheme: dark)');
@@ -362,7 +417,7 @@ export const loadTheme = (theme = 'Solarized', colorScheme = 'Light') => {
       colorScheme = 'Light';
     }
   }
-  const themeColors = themes[theme][colorScheme];
+  const themeColors = getThemeColors(theme, colorScheme);
   const style = document.documentElement.style;
   Object.entries(themeColors).forEach(([k, v]) => style.setProperty(k, v));
 
@@ -377,5 +432,5 @@ export const loadTheme = (theme = 'Solarized', colorScheme = 'Light') => {
   // set theme color on android
   document
     .querySelector('meta[name="theme-color"]')
-    .setAttribute('content', themes[theme]['--base3']);
+    .setAttribute('content', themeColors['--base3']);
 };

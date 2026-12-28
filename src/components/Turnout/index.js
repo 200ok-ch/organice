@@ -6,10 +6,11 @@
 // ensures rendering either a static page or a dynamic application
 // component.
 
-import React, { lazy, Suspense } from 'react';
+import React, { lazy, Suspense, useEffect } from 'react';
 import { connect } from 'react-redux';
 
 import { Route, Switch, Redirect, withRouter } from 'react-router-dom';
+import classNames from 'classnames';
 
 // Lazy load Landing so its dependencies (FontAwesome JS) are not bundled into the main app.
 // This prevents the FontAwesome JS from executing and freezing the main app on load.
@@ -20,22 +21,38 @@ import PrivacyPolicy from '../PrivacyPolicy';
 import SyncServiceSignIn from '../SyncServiceSignIn';
 import OrgFile from '../OrgFile';
 import HeaderBar from '../HeaderBar';
+import { loadTheme } from '../../lib/color';
 
-const Turnout = ({ isAuthenticated }) => {
+const Turnout = ({
+  isAuthenticated,
+  visualStyle,
+  theme,
+  colorScheme,
+  osColorSchemeChangeCount,
+  location,
+}) => {
+  useEffect(() => {
+    if (!isAuthenticated && location.pathname !== '/') {
+      loadTheme(theme, colorScheme);
+    }
+  }, [isAuthenticated, location.pathname, theme, colorScheme, osColorSchemeChangeCount]);
+
   if (isAuthenticated) return <Entry />;
+
+  const appClassName = classNames('App entry-container', `app--${visualStyle.toLowerCase()}`);
 
   if (!isAuthenticated)
     return (
       <div>
         <Switch>
           <Route path="/privacy-policy" exact>
-            <div className="App entry-container">
+            <div className={appClassName}>
               <HeaderBar />
               <PrivacyPolicy />
             </div>
           </Route>
           <Route path="/sample" exact={true}>
-            <div className="App entry-container">
+            <div className={appClassName}>
               <HeaderBar />
               <OrgFile
                 staticFile="sample"
@@ -49,7 +66,7 @@ const Turnout = ({ isAuthenticated }) => {
             </div>
           </Route>
           <Route path="/sign_in" exact={true}>
-            <div className="App entry-container">
+            <div className={appClassName}>
               <HeaderBar />
               <SyncServiceSignIn />
             </div>
@@ -70,6 +87,10 @@ const Turnout = ({ isAuthenticated }) => {
 const mapStateToProps = (state) => {
   return {
     isAuthenticated: state.syncBackend.get('isAuthenticated'),
+    visualStyle: state.base.get('visualStyle') || 'Modern',
+    theme: state.base.get('theme'),
+    colorScheme: state.base.get('colorScheme'),
+    osColorSchemeChangeCount: state.base.get('osColorSchemeChangeCount'),
   };
 };
 

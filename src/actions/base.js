@@ -168,6 +168,21 @@ export const setColorScheme = (colorScheme) => ({
   colorScheme,
 });
 
+export const setVisualStyle = (visualStyle) => ({
+  type: 'SET_VISUAL_STYLE',
+  visualStyle,
+});
+
+export const setEnableHeaderSwipeActions = (enableHeaderSwipeActions) => ({
+  type: 'SET_ENABLE_HEADER_SWIPE_ACTIONS',
+  enableHeaderSwipeActions,
+});
+
+export const setEnableHeaderDragReordering = (enableHeaderDragReordering) => ({
+  type: 'SET_ENABLE_HEADER_DRAG_REORDERING',
+  enableHeaderDragReordering,
+});
+
 export const setTheme = (theme) => ({
   type: 'SET_THEME',
   theme,

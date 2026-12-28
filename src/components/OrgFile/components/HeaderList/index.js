@@ -372,7 +372,7 @@ class HeaderList extends PureComponent {
   }
 
   handleHeaderLongPressStart(headerId, pointerX, pointerY) {
-    if (this.props.shouldDisableActions) {
+    if (this.props.shouldDisableActions || !this.props.enableHeaderDragReordering) {
       return;
     }
 
@@ -399,7 +399,13 @@ class HeaderList extends PureComponent {
   }
 
   render() {
-    const { headers, selectedHeaderId, narrowedHeaderId, shouldDisableActions } = this.props;
+    const {
+      headers,
+      selectedHeaderId,
+      narrowedHeaderId,
+      shouldDisableActions,
+      visualStyle,
+    } = this.props;
     const {
       draggingHeaderId,
       draggingStartY,
@@ -487,7 +493,11 @@ class HeaderList extends PureComponent {
         {displayedHeaderRenderData.map((headerRenderDatum) => {
           const header = headerRenderDatum.header;
           const headerIndex = headerRenderDatum.absoluteIndex;
-          const color = headerColors[(header.get('nestingLevel') - 1) % headerColors.length];
+          const nestingLevel = header.get('nestingLevel');
+          const color =
+            visualStyle === 'Modern'
+              ? `var(--heading${Math.min(nestingLevel, 8)})`
+              : headerColors[(nestingLevel - 1) % headerColors.length];
           const headerId = header.get('id');
 
           return (
@@ -527,6 +537,8 @@ const mapStateToProps = (state) => {
     headers: file.get('headers', List()),
     selectedHeaderId: file.get('selectedHeaderId'),
     narrowedHeaderId: file.get('narrowedHeaderId'),
+    enableHeaderDragReordering: state.base.get('enableHeaderDragReordering') === true,
+    visualStyle: state.base.get('visualStyle') || 'Modern',
   };
 };
 

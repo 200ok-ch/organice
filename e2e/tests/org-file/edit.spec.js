@@ -17,7 +17,7 @@ test.describe('Header Tags', () => {
     await expect(tablesHeader.locator('.header-tag')).toHaveText(['cute']);
 
     // Re-open the tags editor to verify the tag was saved
-    await tablesHeader.click();
+    await tablesHeader.locator('.title-line-text').click();
     await sample.action('drawer-action-tags');
     await expect(tagButton(page, 'cute')).toHaveAttribute('data-in-use', 'true');
   });
@@ -43,7 +43,7 @@ test.describe('Header Tags', () => {
     await expect(eloiseHeader.locator('.header-tag')).toHaveText(['cute', 'middleaged', 'dog']);
 
     // Re-open the tags editor to verify the removal persisted
-    await eloiseHeader.click();
+    await eloiseHeader.locator('.title-line-text').click();
     await sample.action('drawer-action-tags');
     await expect(tagButton(page, 'tiny')).toHaveAttribute('data-in-use', 'false');
   });
@@ -76,7 +76,7 @@ test.describe('Header Description', () => {
     await expect(tapHeader).toContainText(newDescription);
 
     // Re-open the description editor to verify the description persists
-    await tapHeader.click();
+    await tapHeader.locator('.title-line-text').click();
     await sample.action('edit-header-title');
     // The textarea value includes a trailing newline from the editor
     expect((await page.getByTestId('description-textarea').inputValue()).trim()).toBe(
@@ -142,7 +142,7 @@ test.describe('Planning Items (Timestamps)', () => {
       await expect(headerContainer).toContainText(`${keyword}:`);
 
       // Re-open the editor to verify the date persists
-      await tablesHeader.click();
+      await tablesHeader.locator('.title-line-text').click();
       await sample.action(action);
       await expect(editorTitle).toBeVisible();
       await expect(dateInput).toHaveValue(newDate);
@@ -170,7 +170,7 @@ test.describe('Header Properties', () => {
     await sample.closeDrawer();
 
     // Re-open the property editor to verify the value persists
-    await exampleHeader.click();
+    await exampleHeader.locator('.title-line-text').click();
     await sample.action('drawer-action-properties');
     await expect(page.getByTestId('property-list-editor-property-value-0')).toHaveValue('Goose');
   });
@@ -192,7 +192,7 @@ test.describe('Header Title', () => {
     await expect(updatedHeader).toBeVisible();
 
     // Re-open the title editor to verify the title persists
-    await updatedHeader.click();
+    await updatedHeader.locator('.title-line-text').click();
     await sample.action('drawer-action-edit-title');
     await expect(page.getByTestId('titleLineInput')).toHaveValue('Updated Tables Title');
   });
@@ -200,6 +200,9 @@ test.describe('Header Title', () => {
 
 test.describe('Clocking', () => {
   test('should clock in and out on a header', async ({ page, sample }) => {
+    await page.evaluate(() => localStorage.setItem('visualStyle', 'Legacy'));
+    await page.reload({ waitUntil: 'domcontentloaded' });
+
     const clockInButton = page.getByTestId('org-clock-in');
     const clockOutButton = page.getByTestId('org-clock-out');
 
@@ -213,7 +216,7 @@ test.describe('Clocking', () => {
 
     // Close and re-select to verify the clock is still running
     await sample.closeDrawer();
-    await tablesHeader.click();
+    await tablesHeader.locator('.title-line-text').click();
     await expect(clockOutButton).toBeVisible();
 
     await sample.action('org-clock-out');
@@ -221,7 +224,7 @@ test.describe('Clocking', () => {
     await expect(clockOutButton).toHaveCount(0);
 
     await sample.closeDrawer();
-    await tablesHeader.click();
+    await tablesHeader.locator('.title-line-text').click();
     await expect(clockInButton).toBeVisible();
     await expect(clockOutButton).toHaveCount(0);
   });

@@ -944,6 +944,7 @@ class OrgFile extends PureComponent {
                   }
                   headers={headers}
                   todoKeywordSets={this.props.todoKeywordSets}
+                  visualStyle={this.props.visualStyle}
                   editRawValues={this.state.editRawValues}
                   dontIndent={this.props.dontIndent}
                   editorDescriptionHeightValue={this.props.editorDescriptionHeightValue}
@@ -1042,6 +1043,7 @@ const mapStateToProps = (state) => {
     preferEditRawValues: state.base.get('preferEditRawValues'),
     todoKeywordSets: file.get('todoKeywordSets'),
     editorDescriptionHeightValue: state.base.get('editorDescriptionHeightValue'),
+    visualStyle: state.base.get('visualStyle') || 'Modern',
   };
 };
 

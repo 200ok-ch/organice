@@ -1,5 +1,4 @@
 import { test, expect } from '@playwright/test';
-import FirefoxHelper from '../../helpers/firefox-helper.js';
 import WebDAVMockHelper from '../../helpers/webdav-mock-helper';
 
 // Sample org file content for testing
@@ -21,11 +20,9 @@ const DEFAULT_CREDENTIALS = {
 
 test.describe('WebDAV Mock Tests', () => {
   let webdavMock;
-  let firefoxHelper;
 
   // Set up fresh mocks for each test
   test.beforeEach(async ({ page }) => {
-    firefoxHelper = new FirefoxHelper(page);
     webdavMock = new WebDAVMockHelper(page);
     await webdavMock.setupMocks();
     webdavMock.addMockFile('/test.org', SAMPLE_ORG_CONTENT);
@@ -113,6 +110,75 @@ test.describe('WebDAV Mock Tests', () => {
     });
   });
 
+  test.describe('Settings', () => {
+    test('persists interface style and independent header gesture preferences', async ({
+      page,
+    }) => {
+      await signInViaLocalStorage(page);
+      await page.click('a[href="/settings"]');
+      await expect(page.getByTestId('setting-visual-style')).toBeVisible();
+
+      const visualStyleSetting = page.getByTestId('setting-visual-style');
+      await expect(visualStyleSetting.locator('.tab-buttons__btn--selected')).toHaveText('Modern');
+
+      const swipeSetting = page.getByTestId('setting-header-swipe-actions');
+      const dragSetting = page.getByTestId('setting-header-drag-reordering');
+      await expect(swipeSetting.locator('.switch')).toHaveCSS('width', '48px');
+      await expect(swipeSetting.locator('.switch')).toHaveCSS('height', '28px');
+      await expect(swipeSetting.locator('.switch__grabber')).toHaveCSS('width', '22px');
+      await swipeSetting.locator('.switch').click();
+      await dragSetting.locator('.switch').click();
+
+      await expect
+        .poll(() =>
+          page.evaluate(() => ({
+            visualStyle: localStorage.getItem('visualStyle'),
+            swipe: localStorage.getItem('enableHeaderSwipeActions'),
+            drag: localStorage.getItem('enableHeaderDragReordering'),
+          }))
+        )
+        .toEqual({ visualStyle: 'Modern', swipe: 'true', drag: 'true' });
+
+      const expectedModernColor = await page.evaluate(() => {
+        const probe = document.createElement('span');
+        probe.style.backgroundColor = 'var(--blue)';
+        document.body.appendChild(probe);
+        const color = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return color;
+      });
+      await expect(swipeSetting.locator('.switch')).toHaveCSS(
+        'background-color',
+        expectedModernColor
+      );
+
+      await visualStyleSetting.getByText('Legacy').click();
+      await expect
+        .poll(() => page.evaluate(() => localStorage.getItem('visualStyle')))
+        .toBe('Legacy');
+
+      await page.reload({ waitUntil: 'load' });
+      await expect(
+        page.getByTestId('setting-visual-style').locator('.tab-buttons__btn--selected')
+      ).toHaveText('Legacy');
+      await expect(page.getByTestId('setting-header-swipe-actions').locator('.switch')).toHaveCSS(
+        'background-color',
+        'rgb(238, 232, 213)'
+      );
+      await expect(page.getByTestId('setting-header-drag-reordering').locator('.switch')).toHaveCSS(
+        'background-color',
+        'rgb(238, 232, 213)'
+      );
+      await expect(page.getByTestId('setting-header-swipe-actions').locator('.switch')).toHaveCSS(
+        'width',
+        '90px'
+      );
+      await expect(
+        page.getByTestId('setting-header-swipe-actions').locator('.switch__grabber')
+      ).toHaveCSS('width', '42px');
+    });
+  });
+
   test.describe('File Operations', () => {
     test('3. should display file listing', async ({ page }) => {
       await signInViaLocalStorage(page);
@@ -166,11 +232,9 @@ test.describe('WebDAV Mock Tests', () => {
       const header = page.locator('.header').filter({ hasText: 'Sample File' }).first();
       await header.click();
 
-      // Wait for action drawer
-      await expect(page.locator('[data-testid="header-action-drawer"]')).toBeVisible();
-
-      // Click edit title using Firefox helper
-      await firefoxHelper.clickClickCatcherButton('drawer-action-edit-title');
+      // Modern keeps title editing in the global bottom toolbar.
+      await expect(page.getByTestId('modern-edit-title')).not.toHaveClass(/btn--disabled/);
+      await page.getByTestId('modern-edit-title').click();
 
       // Wait for title editor modal
       await expect(page.locator('.drawer-modal__title:has-text("Edit title")')).toBeVisible();

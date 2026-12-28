@@ -8,7 +8,7 @@
 .table-cell__insert-timestamp-button {
   color: var(--base0);
 
-  font-family: Courier;
+  font-family: Verdana, sans-serif;
 
   display: flex;
   align-items: center;
@@ -17,4 +17,3 @@
 .insert-timestamp-icon {
   margin-right: 5px;
 }
-

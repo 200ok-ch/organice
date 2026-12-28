@@ -3,6 +3,12 @@ import { swipe } from '../../helpers/gestures.js';
 
 // sample.org, "Todos": swiping right on a header advances its todo state.
 test.describe('TODO cycling', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.evaluate(() => localStorage.setItem('enableHeaderSwipeActions', 'true'));
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.header').first()).toBeVisible();
+  });
+
   test('swiping right cycles TODO -> DONE -> none and updates the parent cookie', async ({
     page,
     sample,

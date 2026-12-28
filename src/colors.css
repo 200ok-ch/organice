@@ -56,4 +56,14 @@
   --cyan: #2aa198;
   --green: #859900;
   --green-soft: rgba(133, 153, 0, 0.28);
+  --heading1: var(--blue);
+  --heading2: var(--green);
+  --heading3: var(--cyan);
+  --heading4: var(--yellow);
+  --heading5: var(--blue);
+  --heading6: var(--green);
+  --heading7: var(--cyan);
+  --heading8: var(--yellow);
+  --checkbox-border: var(--base01);
+  --checkbox-tick: var(--base03);
 }

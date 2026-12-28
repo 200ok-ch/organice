@@ -29,7 +29,9 @@ const ActionDrawer = ({
   isLoading,
   online,
   shouldDisableSyncButtons,
+  isNarrowedHeaderActive,
   activeClocks,
+  visualStyle,
 }) => {
   const [isDisplayingArrowButtons, setIsDisplayingArrowButtons] = useState(false);
   const [isDisplayingCaptureButtons, setIsDisplayingCaptureButtons] = useState(false);
@@ -103,10 +105,97 @@ const ActionDrawer = ({
 
   const handleSync = () => org.sync({ forceAction: 'manual' });
 
+  const handleAgendaClick = () => base.activatePopup('agenda');
+
   const handleMainArrowButtonClick = () => setIsDisplayingArrowButtons(!isDisplayingArrowButtons);
 
   const handleSearchButtonClick = () => {
     base.activatePopup('search');
+  };
+
+  const handleEditTitleClick = () => base.activatePopup('title-editor');
+
+  const handleEditDescriptionClick = () => base.activatePopup('description-editor');
+
+  const handleAddHeaderClick = () => org.addHeaderAndEdit(selectedHeaderId);
+
+  const handleAddNestedHeaderClick = () => org.addNestedHeaderAndEdit(selectedHeaderId);
+
+  const handleNarrowClick = () =>
+    isNarrowedHeaderActive ? org.widenHeader() : org.narrowHeader(selectedHeaderId);
+
+  const renderSyncButton = () => (
+    <ActionButton
+      iconName="cloud"
+      subIconName="sync-alt"
+      shouldSpinSubIcon={isLoading}
+      isDisabled={shouldDisableSyncButtons || !online}
+      onClick={handleSync}
+      style={{
+        opacity: isDisplayingArrowButtons || isDisplayingCaptureButtons ? 0 : 1,
+        pointerEvents: isDisplayingArrowButtons || isDisplayingCaptureButtons ? 'none' : 'all',
+      }}
+      tooltip="Sync changes"
+    />
+  );
+
+  const renderAgendaButton = () => (
+    <ActionButton
+      iconName="calendar-alt"
+      isDisabled={false}
+      onClick={handleAgendaClick}
+      style={{
+        opacity: isDisplayingArrowButtons || isDisplayingCaptureButtons ? 0 : 1,
+        pointerEvents: isDisplayingArrowButtons || isDisplayingCaptureButtons ? 'none' : 'all',
+      }}
+      tooltip="Show agenda"
+    />
+  );
+
+  const renderSearchButton = () => (
+    <ActionButton
+      iconName="search"
+      isDisabled={false}
+      onClick={handleSearchButtonClick}
+      additionalClassName={activeClocks !== 0 ? 'active-clock-indicator' : undefined}
+      style={{
+        opacity: isDisplayingArrowButtons || isDisplayingCaptureButtons ? 0 : 1,
+        position: 'relative',
+        zIndex: 1,
+        pointerEvents: isDisplayingArrowButtons || isDisplayingCaptureButtons ? 'none' : 'all',
+      }}
+      tooltip="Show Search / Task List"
+    />
+  );
+
+  const renderModernSubtreeButtons = () => {
+    const hasMoveTarget = !!selectedHeaderId || !!selectedTableCellId || !!selectedListItemId;
+    if (selectedTableCellId || !selectedListItemId || !hasMoveTarget) {
+      return null;
+    }
+
+    return (
+      <Fragment>
+        <ActionButton
+          additionalClassName="action-drawer__movement-button"
+          iconName="chevron-right"
+          subIconName={selectedListItemId ? 'list' : null}
+          isDisabled={!hasMoveTarget}
+          onClick={handleMoveSubtreeRightClick}
+          tooltip="Move entire subtree right"
+          dataTestId="modern-move-subtree-right"
+        />
+        <ActionButton
+          additionalClassName="action-drawer__movement-button"
+          iconName="chevron-left"
+          subIconName={selectedListItemId ? 'list' : null}
+          isDisabled={!hasMoveTarget}
+          onClick={handleMoveSubtreeLeftClick}
+          tooltip="Move entire subtree left"
+          dataTestId="modern-move-subtree-left"
+        />
+      </Fragment>
+    );
   };
 
   const handleMainCaptureButtonClick = () => {
@@ -138,6 +227,39 @@ const ActionDrawer = ({
       position: 'relative',
       zIndex: 1,
     };
+
+    if (visualStyle === 'Modern') {
+      return (
+        <div className="action-drawer__capture-buttons-container action-drawer__capture-buttons-container--modern">
+          <ActionButton
+            iconName={isDisplayingCaptureButtons ? 'times' : 'inbox'}
+            isDisabled={false}
+            onClick={handleMainCaptureButtonClick}
+            style={mainButtonStyle}
+            dataTestId="capture-main-button"
+            tooltip={
+              isDisplayingCaptureButtons ? 'Hide capture templates' : 'Show capture templates'
+            }
+          />
+
+          {isDisplayingCaptureButtons &&
+            availableCaptureTemplates.map((template) => (
+              <ActionButton
+                key={template.get('id')}
+                letter={template.get('letter')}
+                iconName={template.get('iconName')}
+                isDisabled={false}
+                onClick={handleCaptureButtonClick(template)}
+                dataTestId={`capture-template-${template
+                  .get('description')
+                  .toLowerCase()
+                  .replace(/\s+/g, '-')}`}
+                tooltip={`Activate "${template.get('description')}" capture template`}
+              />
+            ))}
+        </div>
+      );
+    }
 
     const animatedStyle = {
       bottom: spring(isDisplayingCaptureButtons ? 70 : 0, { stiffness: 300 }),
@@ -223,6 +345,54 @@ const ActionDrawer = ({
       tooltipDownStr = 'Move list down';
       tooltipLeftStr = 'Move list left';
       tooltipRightStr = 'Move list right';
+    }
+
+    if (visualStyle === 'Modern') {
+      const hasMoveTarget = !!selectedHeaderId || !!selectedTableCellId || !!selectedListItemId;
+      const isOnlyHeaderSelected =
+        !!selectedHeaderId && !selectedTableCellId && !selectedListItemId;
+
+      return (
+        <div className="action-drawer__movement-buttons">
+          <ActionButton
+            additionalClassName="action-drawer__movement-button"
+            iconName="arrow-right"
+            subIconName={subIconNameStr}
+            isDisabled={!hasMoveTarget}
+            onClick={isOnlyHeaderSelected ? handleMoveSubtreeRightClick : handleRightClick}
+            tooltip={isOnlyHeaderSelected ? 'Move entire subtree right' : tooltipRightStr}
+            dataTestId="modern-move-right"
+          />
+          <ActionButton
+            additionalClassName="action-drawer__movement-button"
+            iconName="arrow-left"
+            subIconName={subIconNameStr}
+            isDisabled={!hasMoveTarget}
+            onClick={isOnlyHeaderSelected ? handleMoveSubtreeLeftClick : handleLeftClick}
+            tooltip={isOnlyHeaderSelected ? 'Move entire subtree left' : tooltipLeftStr}
+            dataTestId="modern-move-left"
+          />
+          <ActionButton
+            additionalClassName="action-drawer__movement-button"
+            iconName="arrow-up"
+            subIconName={subIconNameStr}
+            isDisabled={!hasMoveTarget}
+            onClick={handleUpClick}
+            tooltip={tooltipUpStr}
+            dataTestId="modern-move-up"
+          />
+          <ActionButton
+            additionalClassName="action-drawer__movement-button"
+            iconName="arrow-down"
+            subIconName={subIconNameStr}
+            isDisabled={!hasMoveTarget}
+            onClick={handleDownClick}
+            tooltip={tooltipDownStr}
+            dataTestId="modern-move-down"
+          />
+          {renderModernSubtreeButtons()}
+        </div>
+      );
     }
 
     return (
@@ -329,54 +499,73 @@ const ActionDrawer = ({
     );
   };
 
-  const handleAgendaClick = () => base.activatePopup('agenda');
-
   return (
-    <div className="action-drawer-container nice-scroll">
+    <div
+      className={`action-drawer-container nice-scroll${
+        visualStyle === 'Modern'
+          ? ` action-drawer-container--modern${
+              isDisplayingCaptureButtons ? ' action-drawer-container--modern--capture-open' : ''
+            }`
+          : ''
+      }`}
+    >
       {
         <Fragment>
-          <ActionButton
-            iconName="cloud"
-            subIconName="sync-alt"
-            shouldSpinSubIcon={isLoading}
-            isDisabled={shouldDisableSyncButtons || !online}
-            onClick={handleSync}
-            style={{
-              opacity: isDisplayingArrowButtons || isDisplayingCaptureButtons ? 0 : 1,
-              pointerEvents:
-                isDisplayingArrowButtons || isDisplayingCaptureButtons ? 'none' : 'all',
-            }}
-            tooltip="Sync changes"
-          />
+          {visualStyle === 'Modern' && (
+            <Fragment>
+              <ActionButton
+                iconName="heading"
+                isDisabled={!selectedHeaderId}
+                onClick={handleEditTitleClick}
+                tooltip="Edit header title"
+                dataTestId="modern-edit-title"
+              />
+              <ActionButton
+                iconName="edit"
+                isDisabled={!selectedHeaderId}
+                onClick={handleEditDescriptionClick}
+                tooltip="Edit header description"
+                dataTestId="modern-edit-description"
+              />
+              {renderMovementButtons()}
+              <ActionButton
+                iconName="plus"
+                isDisabled={!selectedHeaderId}
+                onClick={handleAddHeaderClick}
+                tooltip="Add header below"
+                dataTestId="modern-add-header"
+              />
+              <ActionButton
+                iconName="level-down-alt"
+                isDisabled={!selectedHeaderId}
+                onClick={handleAddNestedHeaderClick}
+                tooltip="Add nested header"
+                dataTestId="modern-add-nested-header"
+              />
+              <ActionButton
+                iconName={isNarrowedHeaderActive ? 'expand' : 'compress'}
+                isDisabled={!selectedHeaderId && !isNarrowedHeaderActive}
+                onClick={handleNarrowClick}
+                tooltip={isNarrowedHeaderActive ? 'Widen file' : 'Narrow to subtree'}
+                dataTestId="modern-toggle-narrowing"
+              />
+            </Fragment>
+          )}
 
-          <ActionButton
-            iconName="calendar-alt"
-            isDisabled={false}
-            onClick={handleAgendaClick}
-            style={{
-              opacity: isDisplayingArrowButtons || isDisplayingCaptureButtons ? 0 : 1,
-              pointerEvents:
-                isDisplayingArrowButtons || isDisplayingCaptureButtons ? 'none' : 'all',
-            }}
-            tooltip="Show agenda"
-          />
-
-          {renderMovementButtons()}
-
-          <ActionButton
-            iconName={'search'}
-            isDisabled={false}
-            onClick={handleSearchButtonClick}
-            additionalClassName={activeClocks !== 0 ? 'active-clock-indicator' : undefined}
-            style={{
-              opacity: isDisplayingArrowButtons || isDisplayingCaptureButtons ? 0 : 1,
-              position: 'relative',
-              zIndex: 1,
-              pointerEvents:
-                isDisplayingArrowButtons || isDisplayingCaptureButtons ? 'none' : 'all',
-            }}
-            tooltip="Show Search / Task List"
-          />
+          {visualStyle === 'Modern' ? (
+            <Fragment>
+              {renderSearchButton()}
+              {renderAgendaButton()}
+              {renderSyncButton()}
+            </Fragment>
+          ) : (
+            <Fragment>
+              {renderSyncButton()}
+              {renderAgendaButton()}
+              {renderMovementButtons()}
+              {renderSearchButton()}
+            </Fragment>
+          )}
 
           {renderCaptureButtons()}
         </Fragment>
@@ -405,6 +594,7 @@ const mapStateToProps = (state) => {
     isLoading: !state.base.get('isLoading').isEmpty(),
     online: state.base.get('online'),
     activeClocks,
+    visualStyle: state.base.get('visualStyle') || 'Modern',
   };
 };
 

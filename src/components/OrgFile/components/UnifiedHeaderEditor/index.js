@@ -320,40 +320,53 @@ class UnifiedHeaderEditor extends PureComponent {
   // --- Render sub-editors ---
 
   renderTitleEditor() {
-    const { editRawValues, selectedHeader, todoKeywordSets } = this.props;
+    const { editRawValues, selectedHeader, todoKeywordSets, visualStyle } = this.props;
     const { todoKeywordSet, titleValue } = this.state;
+    const isModern = visualStyle === 'Modern';
 
     return (
       <>
         <h2 className="drawer-modal__title">{editRawValues ? 'Edit full title' : 'Edit title'}</h2>
 
         {editRawValues ? null : (
-          <div className="todo-container">
-            <TabButtons
-              buttons={todoKeywordSet
-                .get('keywords')
-                .filter(
-                  (todo) =>
-                    todoKeywordSet
-                      .get('completedKeywords')
-                      .filter((completed) => todo === completed).size === 0
-                )}
-              selectedButton={
-                selectedHeader ? selectedHeader.getIn(['titleLine', 'todoKeyword']) : undefined
-              }
-              onSelect={this.handleTitleTodoChange}
-            />
-            <TabButtons
-              buttons={todoKeywordSet.get('completedKeywords').filter((todo) => todo !== '')}
-              selectedButton={
-                selectedHeader ? selectedHeader.getIn(['titleLine', 'todoKeyword']) : undefined
-              }
-              onSelect={this.handleTitleTodoChange}
-            />
+          <div className={`todo-container${isModern ? ' todo-container--single-row' : ''}`}>
+            {isModern ? (
+              <TabButtons
+                buttons={todoKeywordSet.get('keywords').filter((todo) => todo !== '')}
+                selectedButton={
+                  selectedHeader ? selectedHeader.getIn(['titleLine', 'todoKeyword']) : undefined
+                }
+                onSelect={this.handleTitleTodoChange}
+              />
+            ) : (
+              <>
+                <TabButtons
+                  buttons={todoKeywordSet
+                    .get('keywords')
+                    .filter(
+                      (todo) =>
+                        todoKeywordSet
+                          .get('completedKeywords')
+                          .filter((completed) => todo === completed).size === 0
+                    )}
+                  selectedButton={
+                    selectedHeader ? selectedHeader.getIn(['titleLine', 'todoKeyword']) : undefined
+                  }
+                  onSelect={this.handleTitleTodoChange}
+                />
+                <TabButtons
+                  buttons={todoKeywordSet.get('completedKeywords').filter((todo) => todo !== '')}
+                  selectedButton={
+                    selectedHeader ? selectedHeader.getIn(['titleLine', 'todoKeyword']) : undefined
+                  }
+                  onSelect={this.handleTitleTodoChange}
+                />
+              </>
+            )}
 
             {todoKeywordSets.size > 1 ? (
               <button
-                className="btn-passive"
+                className={`btn-passive${isModern ? ' todo-container__next-set-button' : ''}`}
                 onClick={this.handleNextTodoKeywordSet}
                 title="Next keyword set"
               >

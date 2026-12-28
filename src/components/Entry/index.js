@@ -149,6 +149,7 @@ class Entry extends PureComponent {
       location: { pathname },
       colorScheme,
       theme,
+      visualStyle,
       defaultFilePath,
     } = this.props;
 
@@ -159,6 +160,7 @@ class Entry extends PureComponent {
 
     const className = classNames('App entry-container', {
       'entry-container--large-font': fontSize === 'Large',
+      [`app--${visualStyle.toLowerCase()}`]: true,
     });
 
     return (
@@ -232,6 +234,7 @@ const mapStateToProps = (state) => {
     hasDirtyFiles,
     colorScheme: state.base.get('colorScheme'),
     theme: state.base.get('theme'),
+    visualStyle: state.base.get('visualStyle') || 'Modern',
     osColorSchemeChangeCount: state.base.get('osColorSchemeChangeCount'),
   };
 };

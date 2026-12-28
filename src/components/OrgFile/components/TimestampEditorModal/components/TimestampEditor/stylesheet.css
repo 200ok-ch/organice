@@ -97,3 +97,8 @@
 .timestamp-editor__delay-repeater-type {
   min-width: 95px;
 }
+
+.App.app--modern .timestamp-editor__render,
+.App.app--modern .timestamp-editor__field {
+  font-family: var(--bs-font-monospace, monospace);
+}

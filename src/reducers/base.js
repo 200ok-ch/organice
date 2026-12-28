@@ -154,6 +154,14 @@ const setColorScheme = (state, action) => {
   return state.set('colorScheme', action.colorScheme);
 };
 
+const setVisualStyle = (state, action) => state.set('visualStyle', action.visualStyle);
+
+const setEnableHeaderSwipeActions = (state, action) =>
+  state.set('enableHeaderSwipeActions', action.enableHeaderSwipeActions);
+
+const setEnableHeaderDragReordering = (state, action) =>
+  state.set('enableHeaderDragReordering', action.enableHeaderDragReordering);
+
 const osColorSchemeChanged = (state) => {
   // Increment a counter to force a re-render in Entry (PureComponent).
   // The colorScheme value stays as 'OS'; loadTheme() re-queries the OS preference.
@@ -191,6 +199,12 @@ export default (state = Map(), action) => {
       return setShouldStoreSettingsInSyncBackend(state, action);
     case 'SET_COLOR_SCHEME':
       return setColorScheme(state, action);
+    case 'SET_VISUAL_STYLE':
+      return setVisualStyle(state, action);
+    case 'SET_ENABLE_HEADER_SWIPE_ACTIONS':
+      return setEnableHeaderSwipeActions(state, action);
+    case 'SET_ENABLE_HEADER_DRAG_REORDERING':
+      return setEnableHeaderDragReordering(state, action);
     case 'OS_COLOR_SCHEME_CHANGED':
       return osColorSchemeChanged(state);
     case 'SET_THEME':

@@ -2,11 +2,24 @@ import { test as base, expect } from '@playwright/test';
 import AppHelper from './helpers/app-helper.js';
 import FirefoxHelper from './helpers/firefox-helper.js';
 
+const modernActionIds = {
+  'drawer-action-edit-title': 'modern-edit-title',
+  'edit-header-title': 'modern-edit-description',
+  'header-action-plus': 'modern-add-header',
+  'header-action-narrow': 'modern-toggle-narrowing',
+};
+const modernEditorActionIds = [
+  'drawer-action-tags',
+  'drawer-action-properties',
+  'drawer-action-deadline',
+  'drawer-action-scheduled',
+];
+
 /**
  * Page object for the /sample route (sample.org).
  *
  * Wraps the interactions most specs repeat: finding a header, selecting it,
- * using the header action drawer, and closing the drawer again.
+ * using its editing controls, and closing the editor drawer.
  */
 class SampleFile {
   constructor(page) {
@@ -45,19 +58,27 @@ class SampleFile {
     return parseFloat(padding) / 20;
   }
 
-  // Selects a header, which opens it and shows the header action drawer.
+  // Selects a header and makes its style-specific editing controls available.
   // Clicks the title: the middle of an opened header may be its description.
   async select(text) {
     const header = this.header(text);
     await header.locator('.title-line-text').click();
-    await expect(this.actionDrawer).toBeVisible();
+    if ((await this.page.locator('.App.app--modern').count()) > 0) {
+      await expect(this.page.getByTestId('modern-edit-title')).not.toHaveClass(/btn--disabled/);
+    } else {
+      await expect(this.actionDrawer).toBeVisible();
+    }
     return header;
   }
 
   // Deselects the current header by tapping the title in the headerbar.
   async deselect() {
     await this.page.locator('.header-bar__title').click();
-    await expect(this.actionDrawer).toHaveCount(0);
+    if ((await this.page.locator('.App.app--modern').count()) > 0) {
+      await expect(this.page.getByTestId('modern-edit-title')).toHaveClass(/btn--disabled/);
+    } else {
+      await expect(this.actionDrawer).toHaveCount(0);
+    }
   }
 
   // Opens the given headers one after another, e.g. expand('Actions', 'Tags').
@@ -77,14 +98,42 @@ class SampleFile {
     });
   }
 
-  // Clicks an icon in the header action drawer or the drawer action bar.
+  // Uses Modern's bottom-bar entry points when available; field editors open
+  // from the title editor, while Legacy retains the inline header drawer.
   async action(testId) {
+    const isModern = (await this.page.locator('.App.app--modern').count()) > 0;
+    const isEditingHeader = (await this.page.getByTestId('unified-header-editor').count()) > 0;
+
+    if (isModern && !isEditingHeader) {
+      if (modernActionIds[testId]) {
+        await this.page.getByTestId(modernActionIds[testId]).click();
+        await this.settle();
+        return;
+      }
+
+      if (modernEditorActionIds.includes(testId)) {
+        await this.page.getByTestId('modern-edit-title').click();
+        await this.settle();
+      }
+    }
+
     await this.firefoxHelper.clickClickCatcherButton(testId);
     await this.settle();
   }
 
-  // Clicks a header action drawer icon that has no data-testid, by its title.
+  // Clicks a contextual editor action by title, opening the editor first in Modern.
   async actionByTitle(title) {
+    const isModern = (await this.page.locator('.App.app--modern').count()) > 0;
+    const editorIsOpen = (await this.page.getByTestId('unified-header-editor').count()) > 0;
+    if (isModern && title === 'Add a note' && !editorIsOpen) {
+      await this.page.getByTestId('modern-edit-title').click();
+      await this.settle();
+    } else if (isModern && title === 'Widen') {
+      await this.page.getByTestId('modern-toggle-narrowing').click();
+      await this.settle();
+      return;
+    }
+
     await this.page
       .locator(`.header-action-drawer__ff-click-catcher-container[title^="${title}"]`)
       .dispatchEvent('click');

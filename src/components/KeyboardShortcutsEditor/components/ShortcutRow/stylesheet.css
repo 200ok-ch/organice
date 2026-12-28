@@ -36,3 +36,7 @@
   border: 2px solid var(--base2);
   background-color: var(--base00);
 }
+
+.App.app--modern .keyboard-shortcut-container__shortcut-key {
+  font-family: var(--bs-font-monospace, monospace);
+}

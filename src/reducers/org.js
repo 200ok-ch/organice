@@ -531,12 +531,16 @@ const moveHeaderLeft = (state, action) => {
 
 const moveHeaderRight = (state, action) => {
   const headers = state.get('headers');
-  const headerIndex = indexOfHeaderWithId(headers, action.headerId);
+  const headerId = action.headerId || state.get('selectedHeaderId');
+  if (!headerId) {
+    return state;
+  }
+  const headerIndex = indexOfHeaderWithId(headers, headerId);
 
-  const previousParentHeaderId = parentIdOfHeaderWithId(headers, action.headerId);
+  const previousParentHeaderId = parentIdOfHeaderWithId(headers, headerId);
 
   state = shiftTreeNestingLevel({ state, headerIndex }, '+');
-  state = openDirectParent(state, action.headerId);
+  state = openDirectParent(state, headerId);
   state = updateCookies(state, previousParentHeaderId, action);
 
   return state;

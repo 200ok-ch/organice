@@ -80,3 +80,17 @@
 .header-bar__actions__item--disabled {
   opacity: 0.5;
 }
+
+.App.app--modern .header-bar__back-button__directory-path {
+  margin-left: 0.4em;
+}
+
+.App.app--modern .header-bar__actions {
+  gap: 0.25em;
+}
+
+.App.app--modern .header-bar__title-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

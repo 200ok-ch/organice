@@ -92,6 +92,24 @@ export const persistableFields = [
     name: 'shouldTapTodoToAdvance',
     type: 'boolean',
   },
+  {
+    category: 'base',
+    name: 'visualStyle',
+    type: 'string',
+    default: 'Modern',
+  },
+  {
+    category: 'base',
+    name: 'enableHeaderSwipeActions',
+    type: 'boolean',
+    default: false,
+  },
+  {
+    category: 'base',
+    name: 'enableHeaderDragReordering',
+    type: 'boolean',
+    default: false,
+  },
 
   {
     category: 'base',
@@ -185,7 +203,7 @@ export const persistableFields = [
     category: 'base',
     name: 'theme',
     type: 'string',
-    default: 'Solarized',
+    default: 'One Dark (Organice)',
   },
   {
     category: 'capture',

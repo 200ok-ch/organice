@@ -30,6 +30,17 @@
   margin-bottom: 10px;
 }
 
+.setting-container--theme .tab-buttons {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.setting-container--theme .tab-buttons__btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
 .setting-label__description {
   font-size: 14px;
   color: var(--base0);

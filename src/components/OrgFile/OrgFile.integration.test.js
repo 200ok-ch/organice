@@ -62,6 +62,7 @@ describe('Render all views', () => {
         base: new fromJS({
           customKeybindings: {},
           shouldTapTodoToAdvance: true,
+          visualStyle: 'Legacy',
           isLoading: Set(),
           finderTab: 'Search',
           agendaTimeframe: 'Week',
