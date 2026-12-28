@@ -138,6 +138,94 @@ test.describe('WebDAV Mock Tests', () => {
     await expect(pathTextToggle).toHaveText('[file:images/example.svg]');
   });
 
+  test('uploads images beside the Org file and inserts links in title and body', async ({
+    page,
+  }) => {
+    const orgContent = '* Heading\nBody text\n';
+    const oldImage =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"><circle cx="6" cy="6" r="5" fill="#999"/></svg>';
+    const newImage =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><circle cx="8" cy="8" r="7" fill="#287a70"/></svg>';
+    webdavMock.addMockFile('/notes/image.org', orgContent);
+    webdavMock.addMockFile('/notes/photo test.svg', oldImage);
+
+    await signInViaLocalStorage(page);
+    await page.goto('/file/notes/image.org');
+    await page.locator('.title-line-text', { hasText: 'Heading' }).click();
+    await page.getByTestId('modern-edit-description').click();
+
+    const buttonAppearance = (button) =>
+      button.evaluate((element) => {
+        const style = window.getComputedStyle(element);
+        return {
+          backgroundColor: style.backgroundColor,
+          border: style.border,
+          color: style.color,
+          fontFamily: style.fontFamily,
+          fontSize: style.fontSize,
+          minHeight: style.minHeight,
+          padding: style.padding,
+        };
+      });
+    await expect(page.getByRole('button', { name: 'Add image' })).toBeVisible();
+    expect(await buttonAppearance(page.getByRole('button', { name: 'Add image' }))).toEqual(
+      await buttonAppearance(page.getByRole('button', { name: 'Insert timestamp' }))
+    );
+
+    const description = page.getByTestId('description-textarea');
+    await description.evaluate((textarea) => {
+      textarea.focus();
+      textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+    });
+    await page.getByTestId('add-image-description').click();
+    await page.getByTestId('image-file-input').setInputFiles({
+      name: 'photo test.svg',
+      mimeType: 'image/svg+xml',
+      buffer: Buffer.from(newImage),
+    });
+    const bodyLinkText = page.getByTestId('image-attachment-link-text');
+    await expect(bodyLinkText).toHaveValue('photo test.svg');
+    await bodyLinkText.fill('Body diagram');
+    await page.getByTestId('insert-image-confirm').click();
+
+    await expect(description).toHaveValue(
+      'Body text\n[[file:photo%20test%20(2).svg][Body diagram]]'
+    );
+    await page
+      .locator('[data-testid="drawer-outer-container"]')
+      .click({ position: { x: 5, y: 5 } });
+    await expect(page.locator('[data-testid="drawer-outer-container"]')).not.toBeVisible();
+    await expect
+      .poll(() => webdavMock.mockFiles.get('/notes/image.org'))
+      .toContain('[[file:photo%20test%20(2).svg][Body diagram]]');
+    expect(webdavMock.mockFiles.get('/notes/photo test.svg')).toBe(oldImage);
+    expect(webdavMock.mockFiles.get('/notes/photo test (2).svg')).toBe(newImage);
+
+    const bodyImage = page.getByRole('img', { name: 'Body diagram' });
+    await expect(bodyImage).toBeVisible();
+    await expect.poll(() => bodyImage.evaluate((element) => element.naturalWidth)).toBe(16);
+
+    await page.locator('.title-line-text', { hasText: 'Heading' }).click();
+    await page.getByTestId('modern-edit-title').click();
+    await page.getByTestId('add-image-title').click();
+    await page.getByTestId('image-file-input').setInputFiles({
+      name: 'title diagram.svg',
+      mimeType: 'image/svg+xml',
+      buffer: Buffer.from(newImage),
+    });
+    const titleLinkText = page.getByTestId('image-attachment-link-text');
+    await expect(titleLinkText).toHaveValue('title diagram.svg');
+    await titleLinkText.fill('Title diagram');
+    await page.getByTestId('insert-image-confirm').click();
+
+    const title = page.getByTestId('titleLineInput');
+    await expect(title).toHaveValue('Heading[[file:title%20diagram.svg][Title diagram]]');
+    await title.press('Enter');
+    await expect(page.locator('[data-testid="drawer-outer-container"]')).not.toBeVisible();
+    await expect(page.getByRole('img', { name: 'Title diagram' })).toBeVisible();
+    await expect.poll(() => webdavMock.mockFiles.get('/notes/title diagram.svg')).toBe(newImage);
+  });
+
   test.describe('Settings', () => {
     test('persists interface style and independent header gesture preferences', async ({
       page,

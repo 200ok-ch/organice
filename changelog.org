@@ -15,6 +15,8 @@ When there are updates to the changelog, you will be notified and see a 'gift' i
     - Header swipe actions and long-press header reordering are separate options, both disabled by default. Movement buttons remain available in either style.
 *** Display linked images inline
     - Org links to common image files now display the image in the document. Relative file links use the configured sync backend; HTTP(S) image links display directly.
+*** Add image attachments from the editor
+    - Choose an image while editing a heading title or body; organice uploads it beside the Org file and inserts a relative link. The link text defaults to the image filename and can be changed before insertion; existing attachments are never overwritten.
 
 ** Changed
 *** Toggle and resize inline images
@@ -25,6 +27,9 @@ When there are updates to the changelog, you will be notified and see a 'gift' i
     - Modern now uses compact 40px circular controls with transparent backgrounds and no divider after the movement arrows. The toolbar scrolls horizontally when its controls do not fit and uses an inbox icon to distinguish capture from adding a header; a smaller high-contrast sync spinner is centered over the cloud icon.
 *** Make search filters easier to discover
     - Search and Task List now show a concise guide to title and body searches, tag and property filters, alternatives and exclusions.
+** Fixed
+*** Match the image attachment control to the editor
+    - The =Add image= control now follows the lightweight text-button style used by the surrounding editor actions.
 
 * [2026-12-14 Mon]
 ** Added

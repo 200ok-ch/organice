@@ -116,7 +116,20 @@ class WebDAVMockHelper {
    */
   async mockPutFile(route, url) {
     const path = this.extractPath(url);
-    const content = route.request().postData();
+    const request = route.request();
+    if (request.headers()['if-none-match'] === '*' && this.mockFiles.has(path)) {
+      await route.fulfill({
+        status: 412,
+        body: 'File already exists',
+      });
+      return;
+    }
+
+    const contentBuffer = request.postDataBuffer();
+    const textContent = contentBuffer.toString('utf8');
+    const content = Buffer.from(textContent, 'utf8').equals(contentBuffer)
+      ? textContent
+      : contentBuffer;
 
     this.mockFiles.set(path, content);
 
@@ -196,7 +209,13 @@ class WebDAVMockHelper {
       if (fullPathNormalized.startsWith(basePathNormalized)) {
         const path = fullPath.substring(basePathNormalized.length);
         // Ensure path starts with /
-        const result = path.startsWith('/') ? path : '/' + path;
+        const encodedResult = path.startsWith('/') ? path : '/' + path;
+        let result;
+        try {
+          result = decodeURIComponent(encodedResult);
+        } catch {
+          result = encodedResult;
+        }
         return result || '/';
       }
       return fullPath;

@@ -166,4 +166,27 @@ describe('Forgejo client', () => {
     expect(blob).toBeInstanceOf(Blob);
     expect(await readBlobBytes(blob)).toEqual(Array.from(bytes));
   });
+
+  test('uploads binary attachments to an unused path', async () => {
+    const bytes = new Uint8Array([0, 137, 80, 78, 71, 255]);
+    const image = new Blob([bytes], { type: 'image/png' });
+    globalThis.fetch
+      .mockResolvedValueOnce(response(200, { content: '' }))
+      .mockResolvedValueOnce(response(404))
+      .mockResolvedValueOnce(response(201, {}));
+
+    const uploadedPath = await createForgejoSyncBackendClient().createAttachmentFile(
+      '/notes/photo.png',
+      image
+    );
+
+    expect(uploadedPath).toBe('/notes/photo (2).png');
+    expect(globalThis.fetch.mock.calls[2][0]).toBe(
+      'https://codeberg.org/api/v1/repos/owner/repo/contents/notes/photo%20(2).png'
+    );
+    expect(JSON.parse(globalThis.fetch.mock.calls[2][1].body)).toEqual({
+      content: globalThis.btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join('')),
+      message: '[organice] Create notes/photo (2).png\n\nAutomatic commit from organice app.',
+    });
+  });
 });

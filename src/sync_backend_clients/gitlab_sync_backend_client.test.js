@@ -9,6 +9,7 @@ import {
 import { Capacitor } from '@capacitor/core';
 import { Browser } from '@capacitor/browser';
 import { NATIVE_OAUTH_REDIRECT_URI, PENDING_OAUTH_SERVICE_FIELD } from '../lib/native_app';
+import { persistField } from '../util/settings_persister';
 
 // The real plugin object is a Proxy that jest.spyOn cannot wrap.
 jest.mock('@capacitor/browser', () => ({ Browser: { open: jest.fn(), close: jest.fn() } }));
@@ -166,6 +167,56 @@ describe('isSignedIn', () => {
   test('is signed out when GitLab rejects the token', async () => {
     const client = clientWithToken(() => Promise.reject(new ErrorInvalidGrant()));
     expect(await client.isSignedIn()).toBe(false);
+  });
+});
+
+describe('GitLab image attachments', () => {
+  const response = (status, body = {}) => ({
+    ok: status >= 200 && status < 300,
+    status,
+    json: () => Promise.resolve(body),
+    headers: { get: () => null },
+  });
+
+  beforeEach(() => {
+    globalThis.fetch = jest.fn();
+    persistField('gitLabProject', 'test-project');
+  });
+
+  afterEach(() => {
+    delete globalThis.fetch;
+    localStorage.clear();
+    jest.restoreAllMocks();
+  });
+
+  test('checks for name collisions and sends binary content as Base64', async () => {
+    globalThis.fetch
+      .mockResolvedValueOnce(response(200, { default_branch: 'main' }))
+      .mockResolvedValueOnce(response(200))
+      .mockResolvedValueOnce(response(404))
+      .mockResolvedValueOnce(response(201));
+
+    const client = createGitLabSyncBackendClient({
+      decorateFetchHTTPClient: (fetch) => fetch,
+      isAuthorized: () => true,
+      getAccessToken: () => Promise.resolve(),
+    });
+    const bytes = new Uint8Array([0, 137, 80, 78, 71, 255]);
+    const image = new Blob([bytes], { type: 'image/png' });
+
+    await expect(client.createAttachmentFile('/notes/photo.png', image)).resolves.toBe(
+      '/notes/photo (2).png'
+    );
+
+    const commit = JSON.parse(globalThis.fetch.mock.calls[3][1].body);
+    expect(commit.actions).toEqual([
+      {
+        action: 'create',
+        file_path: 'notes/photo (2).png',
+        content: btoa(String.fromCharCode(...bytes)),
+        encoding: 'base64',
+      },
+    ]);
   });
 });
 

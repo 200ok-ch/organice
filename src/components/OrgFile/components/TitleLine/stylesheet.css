@@ -36,12 +36,18 @@
 }
 
 .title-line__insert-timestamp-button {
+  appearance: none;
+  background: transparent;
+  border: 0;
   color: var(--base0);
 
   font-family: Verdana, sans-serif;
 
   display: flex;
   align-items: center;
+  cursor: pointer;
+  min-height: 44px;
+  padding: 8px 12px;
 }
 
 .insert-timestamp-icon {

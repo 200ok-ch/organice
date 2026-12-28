@@ -7,7 +7,7 @@ import _ from 'lodash';
 // TODO: Extract all match groups of `beginningRegexp` (for example
 // like `emailRegexp`), so that they can be documented and are less
 // unwieldly.
-const beginningRegexp = /(\[\[([^\]]*)\]\]|\[\[([^\]]*)\]\[([^\]]*)\]\])|(\[((\d*%)|(\d*\/\d*))\])|((^|\s|[({'"])([*/~=_+])([^\s,'](.*?))\11([\s\-.,:;!?'")}]?))/;
+const beginningRegexp = /(\[\[((?:\\.|[^\]])*)\]\]|\[\[((?:\\.|[^\]])*)\]\[((?:\\.|[^\]])*)\]\])|(\[((\d*%)|(\d*\/\d*))\])|((^|\s|[({'"])([*/~=_+])([^\s,'](.*?))\11([\s\-.,:;!?'")}]?))/;
 
 // Regexp taken from https://stackoverflow.com/a/3809435/999007
 const httpUrlRegexp = /(https?:\/\/(www\.)?[-a-zA-Z0-9@:%._\\+~#=]{1,256}\.[a-zA-Z0-9()]{1,6}\b([-a-zA-Z0-9()@:%_\\+.~#?&//=]*))/;
@@ -58,6 +58,8 @@ const markupAndCookieRegex = new RegExp(
   ].join('|'),
   'g'
 );
+
+const unescapeOrgLinkPart = (text) => text.replace(/\\\\/g, '\\').replace(/\\\]/g, ']');
 
 // INFO: https://www.debuggex.com/ is a good tool to inspect how the
 // matches work.
@@ -146,15 +148,15 @@ export const parseMarkupAndCookies = (rawText, { shouldAppendNewline = false } =
       matches.push({
         type: 'link',
         rawText: match[0],
-        uri: match[2],
+        uri: unescapeOrgLinkPart(match[2]),
         index: match.index,
       });
     } else if (!!match[3] && !!match[4]) {
       matches.push({
         type: 'link',
         rawText: match[0],
-        uri: match[3],
-        title: match[4],
+        uri: unescapeOrgLinkPart(match[3]),
+        title: unescapeOrgLinkPart(match[4]),
         index: match.index,
       });
     } else if (!!match[7]) {

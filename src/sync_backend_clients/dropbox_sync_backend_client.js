@@ -116,6 +116,20 @@ export default () => {
   const updateFile = uploadFile;
   const createFile = uploadFile;
 
+  const createAttachmentFile = (path, contents) =>
+    dbxPromise
+      .then((dbx) =>
+        dbx.filesUpload({
+          path,
+          contents,
+          mode: {
+            '.tag': 'add',
+          },
+          autorename: true,
+        })
+      )
+      .then((response) => response.result.path_display || response.result.path_lower || path);
+
   const getFileContentsAndMetadata = (path) =>
     dbxPromise
       .then((dbx) => dbx.filesDownload({ path }))
@@ -213,6 +227,7 @@ export default () => {
     getMoreDirectoryListing,
     updateFile,
     createFile,
+    createAttachmentFile,
     getFileContentsAndMetadata,
     getFileContents,
     getFileContentsAsBlob,

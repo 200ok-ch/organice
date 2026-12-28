@@ -18,6 +18,7 @@ import {
 import { getPersistedField, persistField } from '../util/settings_persister';
 
 import { fromJS, Map } from 'immutable';
+import { blobToBase64, findAvailableAttachmentPath } from './attachment_file_utils';
 
 // The library's `fetchAuthorizationCode` navigates the page itself
 // (`location.replace`) and has no option to change that. In the native
@@ -320,7 +321,9 @@ export default (oauthClient) => {
       `${getProjectApi()}/repository/files/${encodedPath}/raw?${params}`
     );
     if (!response.ok) {
-      throw new Error(`Unexpected response from file API. Status code: ${response.status}`);
+      const error = new Error(`Unexpected response from file API. Status code: ${response.status}`);
+      error.status = response.status;
+      throw error;
     }
     return response;
   };
@@ -405,6 +408,28 @@ export default (oauthClient) => {
     });
   };
 
+  const createAttachmentFile = async (path, file) => {
+    const availablePath = await findAvailableAttachmentPath(path, async (candidate) => {
+      try {
+        await getRawFileResponse(candidate);
+        return true;
+      } catch (error) {
+        if (error.status === 404) {
+          return false;
+        }
+        throw error;
+      }
+    });
+
+    await doCommit({
+      action: 'create',
+      file_path: availablePath.replace(/^\//, ''),
+      content: await blobToBase64(file),
+      encoding: 'base64',
+    });
+    return availablePath;
+  };
+
   const updateFile = async (path, content) => {
     await doCommit({
       action: 'update',
@@ -428,6 +453,7 @@ export default (oauthClient) => {
     getMoreDirectoryListing,
     updateFile,
     createFile,
+    createAttachmentFile,
     getFileContentsAndMetadata,
     getFileContents,
     getFileContentsAsBlob,

@@ -295,6 +295,8 @@ Image file links are displayed inline:
 
 Tap an image to show its link text, then tap the text to restore the image. Drag the grip in its lower-right corner to resize it inline; the surrounding text reflows without moving the image onto its own line.
 
+To add your own image, open a synced Org file and choose =Add image= in the title or body editor. Select the image, edit its link text if needed, then insert it; organice stores the image beside the Org file without replacing files that already exist.
+
 International/US phone numbers:
 
   - 123-456-7890

@@ -939,6 +939,9 @@ class OrgFile extends PureComponent {
                 <UnifiedHeaderEditor
                   activePopupType={activePopupType}
                   activePopupData={activePopupData}
+                  filePath={this.props.loadedPath}
+                  canAddImage={this.props.canAddImage}
+                  createAttachmentFile={this.props.syncBackend.createAttachmentFile}
                   selectedHeader={
                     this.state.captureMode ? this.state.captureHeader : this.props.selectedHeader
                   }
@@ -1008,6 +1011,7 @@ class OrgFile extends PureComponent {
 const mapStateToProps = (state) => {
   const files = state.org.present.get('files');
   const path = state.org.present.get('path');
+  const syncBackendClient = state.syncBackend.get('client');
   const loadedFiles = Set.fromKeys(files);
   const fileIsLoaded = (path) => loadedFiles.includes(path);
   const file = state.org.present.getIn(['files', path], Map());
@@ -1018,6 +1022,11 @@ const mapStateToProps = (state) => {
 
   return {
     loadedPath: path,
+    canAddImage:
+      !!path &&
+      !path.startsWith(STATIC_FILE_PREFIX) &&
+      !!syncBackendClient &&
+      typeof syncBackendClient.createAttachmentFile === 'function',
     files,
     headers,
     linesBeforeHeadings,

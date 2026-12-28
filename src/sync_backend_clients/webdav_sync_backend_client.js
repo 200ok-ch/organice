@@ -2,6 +2,7 @@ import { fromJS } from 'immutable';
 // Parcel does not resolve the browser export from the package root.
 import { createClient } from 'webdav/dist/web/index.js';
 import { isEmpty } from 'lodash';
+import { attachmentPathWithSuffix, blobToArrayBuffer } from './attachment_file_utils';
 
 /**
  * Gets a directory listing ready to be rendered by organice.
@@ -95,6 +96,21 @@ export default (url, login, password) => {
   const updateFile = uploadFile;
   const createFile = uploadFile;
 
+  const createAttachmentFile = async (path, contents) => {
+    const bytes = await blobToArrayBuffer(contents);
+    for (let suffix = 1; suffix <= 100; suffix += 1) {
+      const candidate = suffix === 1 ? path : attachmentPathWithSuffix(path, suffix);
+      const created = await webdavClient.putFileContents(candidate, bytes, {
+        overwrite: false,
+      });
+      if (created) {
+        return candidate;
+      }
+    }
+
+    throw new Error(`Could not find an available filename for ${path}`);
+  };
+
   // A missing file rejects without an error; callers report that as "not
   // found". Other errors (e.g. no network) are passed on.
   const fileReadError = (error) => {
@@ -170,6 +186,7 @@ export default (url, login, password) => {
     getMoreDirectoryListing,
     updateFile,
     createFile,
+    createAttachmentFile,
     getFileContentsAndMetadata,
     getFileContents,
     getFileContentsAsBlob,

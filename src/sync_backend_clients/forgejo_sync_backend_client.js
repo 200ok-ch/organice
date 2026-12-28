@@ -2,6 +2,7 @@ import { orgFileExtensions } from '../lib/org_utils';
 import { getPersistedField } from '../util/settings_persister';
 
 import { fromJS, Map } from 'immutable';
+import { blobToBase64, findAvailableAttachmentPath } from './attachment_file_utils';
 
 // First path segments of Forgejo pages below a repository, such as
 // /owner/repo/src/branch/main.
@@ -178,7 +179,11 @@ export default () => {
       body: body == null ? null : JSON.stringify(body),
     });
     if (!response.ok) {
-      throw new Error(`Unexpected response from contents API. Status code: ${response.status}`);
+      const error = new Error(
+        `Unexpected response from contents API. Status code: ${response.status}`
+      );
+      error.status = response.status;
+      throw error;
     }
     const data = await response.json();
     return data;
@@ -228,6 +233,26 @@ export default () => {
     });
   };
 
+  const createAttachmentFile = async (path, file) => {
+    const availablePath = await findAvailableAttachmentPath(path, async (candidate) => {
+      try {
+        await callContentsApi(candidate);
+        return true;
+      } catch (error) {
+        if (error.status === 404) {
+          return false;
+        }
+        throw error;
+      }
+    });
+
+    await callContentsApi(availablePath, 'POST', {
+      content: await blobToBase64(file),
+      message: commitMessage('Create', availablePath),
+    });
+    return availablePath;
+  };
+
   const updateFile = async (path, content) => {
     const currentFile = await callContentsApi(path);
     await callContentsApi(path, 'PUT', {
@@ -253,6 +278,7 @@ export default () => {
     getMoreDirectoryListing,
     updateFile,
     createFile,
+    createAttachmentFile,
     getFileContentsAndMetadata,
     getFileContents,
     getFileContentsAsBlob,

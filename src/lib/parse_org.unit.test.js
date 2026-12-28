@@ -23,6 +23,14 @@ describe('Test the parser', () => {
       const result = parseMarkupAndCookies(' *bold*;');
       expectType(result).toEqual(['text', 'inline-markup', 'text']);
     });
+    test('Parses escaped closing brackets in a link description', () => {
+      const result = parseMarkupAndCookies('[[file:photo%5D.png][Photo \\]]]');
+      expect(result[0].type).toEqual('link');
+      expect(result[0].contents).toEqual({
+        uri: 'file:photo%5D.png',
+        title: 'Photo ]',
+      });
+    });
   });
 
   describe('Parse an header with empty description', () => {

@@ -89,3 +89,25 @@ describe('WebDAV file reads', () => {
     expect(await readBlobBytes(blob)).toEqual(Array.from(bytes));
   });
 });
+
+describe('WebDAV attachment uploads', () => {
+  test('adds a suffix rather than overwriting an existing attachment', async () => {
+    const putFileContents = jest.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    createClient.mockReturnValue({ putFileContents });
+
+    const client = createWebDAVSyncBackendClient('https://example.com/webdav', 'u', 'p');
+    const imageBytes = [0, 137, 80, 78, 71];
+    const image = new Blob([new Uint8Array(imageBytes)], { type: 'image/png' });
+    const expectedContents = new Uint8Array(imageBytes).buffer;
+
+    await expect(client.createAttachmentFile('/notes/photo.png', image)).resolves.toBe(
+      '/notes/photo (2).png'
+    );
+    expect(putFileContents).toHaveBeenNthCalledWith(1, '/notes/photo.png', expectedContents, {
+      overwrite: false,
+    });
+    expect(putFileContents).toHaveBeenNthCalledWith(2, '/notes/photo (2).png', expectedContents, {
+      overwrite: false,
+    });
+  });
+});

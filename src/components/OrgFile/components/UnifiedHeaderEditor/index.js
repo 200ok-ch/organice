@@ -16,6 +16,7 @@ import { generateTitleLine, createRawDescriptionText } from '../../../../lib/exp
 import { getCurrentTimestampAsText } from '../../../../lib/timestamps';
 import { todoKeywordSetForKeyword, timestampWithId, headerWithId } from '../../../../lib/org_utils';
 import { isMobileBrowser } from '../../../../lib/browser_utils';
+import ImageAttachmentEditor from './ImageAttachmentEditor';
 
 // Header-editing popup types that use the unified editor
 export const UNIFIED_EDITOR_POPUP_TYPES = [
@@ -41,6 +42,8 @@ class UnifiedHeaderEditor extends PureComponent {
       'handleTitleInsertTimestamp',
       'handleTitleTodoChange',
       'handleNextTodoKeywordSet',
+      'handleImagePendingChange',
+      'handleImageInserted',
       'handleDescriptionTextareaRef',
       'handleDescriptionChange',
       'handleDescriptionKeyDown',
@@ -72,10 +75,12 @@ class UnifiedHeaderEditor extends PureComponent {
           ? this.calculateRawDescription(header)
           : header.get('rawDescription')
         : '',
+      pendingImageTarget: null,
       editorDescriptionHeightValue: props.editorDescriptionHeightValue
         ? props.editorDescriptionHeightValue
         : '8',
     };
+    this.hasMounted = false;
   }
 
   // --- Title editor methods ---
@@ -127,6 +132,28 @@ class UnifiedHeaderEditor extends PureComponent {
     });
     this.titleTextarea.focus();
     event.stopPropagation();
+  }
+
+  handleImagePendingChange(target) {
+    if (this.hasMounted) {
+      this.setState({ pendingImageTarget: target });
+    }
+  }
+
+  handleImageInserted({ target, link, start, end }) {
+    const valueKey = target === 'title' ? 'titleValue' : 'descriptionValue';
+    const value = this.state[valueKey];
+    const newValue = value.substring(0, start) + link + value.substring(end);
+    const cursorPosition = start + link.length;
+
+    this.setState({ [valueKey]: newValue }, () => {
+      const textarea = target === 'title' ? this.titleTextarea : this.descriptionTextarea;
+      if (textarea) {
+        textarea.focus();
+        textarea.selectionStart = cursorPosition;
+        textarea.selectionEnd = cursorPosition;
+      }
+    });
   }
 
   handleTitleTodoChange(newTodoKeyword) {
@@ -269,6 +296,7 @@ class UnifiedHeaderEditor extends PureComponent {
   // --- Lifecycle ---
 
   componentDidMount() {
+    this.hasMounted = true;
     this.updateCloseActionAccessor();
     // Title textarea: ensure cursor is at end after mount
     if (this.props.activePopupType === 'title-editor' && this.titleTextarea) {
@@ -276,6 +304,10 @@ class UnifiedHeaderEditor extends PureComponent {
       this.titleTextarea.selectionStart = len;
       this.titleTextarea.selectionEnd = len;
     }
+  }
+
+  componentWillUnmount() {
+    this.hasMounted = false;
   }
 
   componentDidUpdate(prevProps) {
@@ -384,16 +416,29 @@ class UnifiedHeaderEditor extends PureComponent {
             rows="3"
             ref={this.handleTitleTextareaRef}
             value={titleValue}
+            readOnly={this.state.pendingImageTarget === 'title'}
             onFocus={this.handleTitleTextareaFocus}
             onChange={this.handleTitleChange}
             onClick={this.handleTitleFieldClick}
           />
-          <div
-            className="title-line__insert-timestamp-button"
-            onClick={this.handleTitleInsertTimestamp}
-          >
-            <i className="fas fa-plus insert-timestamp-icon" />
-            Insert timestamp
+          <div className="header-editor__field-actions">
+            <button
+              type="button"
+              className="title-line__insert-timestamp-button"
+              onClick={this.handleTitleInsertTimestamp}
+            >
+              <i className="fas fa-plus insert-timestamp-icon" aria-hidden="true" />
+              Insert timestamp
+            </button>
+            <ImageAttachmentEditor
+              target="title"
+              getTextarea={() => this.titleTextarea}
+              filePath={this.props.filePath}
+              canAddImage={this.props.canAddImage}
+              createAttachmentFile={this.props.createAttachmentFile}
+              onPendingChange={this.handleImagePendingChange}
+              onInsert={this.handleImageInserted}
+            />
           </div>
         </div>
       </>
@@ -418,15 +463,28 @@ class UnifiedHeaderEditor extends PureComponent {
             rows={isMobileBrowser ? '8' : editorDescriptionHeightValue}
             ref={this.handleDescriptionTextareaRef}
             value={descriptionValue}
+            readOnly={this.state.pendingImageTarget === 'description'}
             onChange={this.handleDescriptionChange}
             onKeyDown={this.handleDescriptionKeyDown}
           />
-          <div
-            className="header-content__insert-timestamp-button"
-            onClick={this.handleDescriptionInsertTimestamp}
-          >
-            <i className="fas fa-plus insert-timestamp-icon" />
-            Insert timestamp
+          <div className="header-editor__field-actions">
+            <button
+              type="button"
+              className="header-content__insert-timestamp-button"
+              onClick={this.handleDescriptionInsertTimestamp}
+            >
+              <i className="fas fa-plus insert-timestamp-icon" aria-hidden="true" />
+              Insert timestamp
+            </button>
+            <ImageAttachmentEditor
+              target="description"
+              getTextarea={() => this.descriptionTextarea}
+              filePath={this.props.filePath}
+              canAddImage={this.props.canAddImage}
+              createAttachmentFile={this.props.createAttachmentFile}
+              onPendingChange={this.handleImagePendingChange}
+              onInsert={this.handleImageInserted}
+            />
           </div>
         </div>
       </>

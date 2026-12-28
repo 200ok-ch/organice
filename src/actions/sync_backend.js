@@ -271,3 +271,28 @@ export const createFile = (path, content) => {
       });
   };
 };
+
+export const createAttachmentFile = (path, file) => {
+  return (dispatch, getState) => {
+    dispatch(setLoadingMessage(`Uploading image: ${path}`));
+    const client = getState().syncBackend.get('client');
+
+    if (!client || typeof client.createAttachmentFile !== 'function') {
+      dispatch(hideLoadingMessage());
+      return Promise.resolve(null);
+    }
+
+    return client
+      .createAttachmentFile(path, file)
+      .then((uploadedPath) => {
+        dispatch(hideLoadingMessage());
+        return uploadedPath;
+      })
+      .catch((error) => {
+        console.error(`Uploading image to ${path} failed`, error);
+        dispatch(hideLoadingMessage());
+        dispatch(reportFileError(path, 'create', error));
+        return null;
+      });
+  };
+};

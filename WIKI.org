@@ -621,15 +621,16 @@ easy:
    happen to know how the API of your new synchronization back-end
    works, you can pick the closest one. Ultimately, it doesn't make a
    big difference from where you start off.
-2. Implement the [[https://github.com/200ok-ch/organice/blob/d00e1e31b3c675b3be71c0e0150f8ad7292766b0/src/sync_backend_clients/webdav_sync_backend_client.js#L133-L143][8 functions defined by the strategy pattern]]:
+2. Implement the functions defined by the sync backend strategy:
    1. =isSignedIn=
    2. =getDirectoryListing=
    3. =getMoreDirectoryListing=
    4. =updateFile=
    5. =createFile=
-   6. =getFileContentsAndMetadata=
-   7. =getFileContents=
-   8. =deleteFile=
+   6. =createAttachmentFile= (upload a binary file without replacing an existing attachment)
+   7. =getFileContentsAndMetadata=
+   8. =getFileContents=
+   9. =deleteFile=
 3. That's it😂
 
 

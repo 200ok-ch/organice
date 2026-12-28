@@ -20,7 +20,15 @@ import * as orgActions from '../../../../actions/org';
 
 import classNames from 'classnames';
 
-const imageExtensionRegexp = /\.(?:apng|avif|bmp|gif|jpe?g|png|svg|tiff?|webp)$/i;
+const imageExtensionRegexp = /\.(?:apng|avif|bmp|gif|heic|heif|jpe?g|png|svg|tiff?|webp)$/i;
+
+const decodeFilePath = (path) => {
+  try {
+    return decodeURIComponent(path);
+  } catch (error) {
+    return path;
+  }
+};
 
 const AttributedString = ({ org, parts, subPartDataAndHandlers }) => {
   let className;
@@ -42,7 +50,7 @@ const AttributedString = ({ org, parts, subPartDataAndHandlers }) => {
       return null;
     }
 
-    let filePath = uri.substr(5);
+    let filePath = decodeFilePath(uri.substr(5));
     if (filePath.startsWith('~')) {
       return null;
     }

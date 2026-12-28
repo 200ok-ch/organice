@@ -420,6 +420,14 @@ text reflows and the image remains inline. The grip appears on hover or
 keyboard focus on desktop and stays visible on touch screens. Resizing
 and toggling only affect the current view and do not modify the Org file.
 
+When editing a synced Org file, use =Add image= in the title or body editor
+to choose an image from your device. organice uploads it beside the Org
+file and inserts a relative =file:= link at the cursor. The link text
+defaults to the image filename and can be changed before insertion; if
+that filename already exists, organice adds a numeric suffix instead of
+replacing the existing file. HEIC/HEIF images display only in browsers
+that support those formats.
+
 * Customization
   :PROPERTIES:
   :CUSTOM_ID: customization
