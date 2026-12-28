@@ -7,6 +7,7 @@ import './stylesheet.css';
 
 import classNames from 'classnames';
 import HeaderListView from './components/HeaderListView';
+import SearchHelp from './components/SearchHelp';
 
 import { isMobileBrowser, isIos } from '../../../../lib/browser_utils';
 import { millisDuration } from '../../../../lib/timestamps';
@@ -114,7 +115,9 @@ function SearchModal(props) {
                 className={classNames('textfield', 'task-list__filter-input', {
                   'task-list__filter-input--invalid': !!searchFilter && !searchFilterValid,
                 })}
-                placeholder="e.g. -DONE doc|man :simple|easy :assignee:nobody|none"
+                data-testid="search-filter-input"
+                aria-label="Search headings, TODO keywords, tags and properties"
+                placeholder="Search or filter..."
                 list="task-list__datalist-filter"
                 onChange={handleFilterChange}
               />
@@ -129,6 +132,7 @@ function SearchModal(props) {
               onClick={onBookmarkButtonClick}
             />
           </div>
+          <SearchHelp />
         </div>
       )}
 

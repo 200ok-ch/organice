@@ -2,8 +2,7 @@ import { test, expect } from '../../fixtures.js';
 
 // sample.org, "Search / Task List / Clock List".
 test.describe('Search', () => {
-  const filterInput = (page) =>
-    page.getByPlaceholder('e.g. -DONE doc|man :simple|easy :assignee:nobody|none');
+  const filterInput = (page) => page.getByTestId('search-filter-input');
   const results = (page) => page.locator('.task-list__headers-container .title-line');
   const suggestions = (page) =>
     page
@@ -31,6 +30,21 @@ test.describe('Search', () => {
     await expect(results(page)).toHaveText([/Example with properties/]);
   });
 
+  test('explains the search syntax next to the filter', async ({ page, sample }) => {
+    await sample.openSearch('Search');
+
+    const help = page.getByTestId('search-help');
+    await expect(help).toBeVisible();
+    await expect(help).toContainText('Search heading titles and TODO keywords');
+    await expect(help).toContainText('desc:word');
+    await expect(help).toContainText(':property:value');
+    await expect(help).toContainText('Space combines filters');
+    await expect(help).toContainText(':work -DONE');
+
+    await page.locator('.tab-buttons__btn', { hasText: 'Task List' }).click();
+    await expect(help).toBeVisible();
+  });
+
   test('tapping a result jumps to its header', async ({ page, sample }) => {
     await sample.openSearch('Search');
     await filterInput(page).fill('custom TODO states are colored');
@@ -39,7 +53,7 @@ test.describe('Search', () => {
     await expect(page.getByTestId('drawer')).toHaveCount(0);
     const header = sample.header('See that custom TODO states are colored correctly');
     await expect(header).toBeVisible();
-    await expect(header.getByTestId('header-action-drawer')).toBeVisible();
+    await expect(page.getByTestId('header-action-drawer')).toHaveCount(0);
   });
 
   test('opens on the tab that was used last', async ({ page, sample }) => {
@@ -52,6 +66,9 @@ test.describe('Search', () => {
   });
 
   test('a running clock adds the Clock List tab', async ({ page, sample }) => {
+    await page.evaluate(() => localStorage.setItem('visualStyle', 'Legacy'));
+    await page.reload({ waitUntil: 'domcontentloaded' });
+
     await page.getByTitle('Show Search / Task List').click();
     await sample.settle();
     await expect(page.locator('.tab-buttons__btn', { hasText: 'Clock List' })).toHaveCount(0);

@@ -12,6 +12,14 @@
   align-items: center;
 }
 
+.search-input-container {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.5em;
+  margin-bottom: 1em;
+}
+
 .task-list__filter-input {
   box-sizing: border-box;
   width: 100%;

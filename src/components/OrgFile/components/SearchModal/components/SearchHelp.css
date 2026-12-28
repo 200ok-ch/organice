@@ -1,0 +1,28 @@
+@import '../../../../../colors.css';
+
+.search-help {
+  color: var(--base03);
+  font-size: 0.85em;
+  line-height: 1.4;
+}
+
+.search-help p {
+  margin: 0;
+}
+
+.search-help p + p {
+  margin-top: 0.2em;
+}
+
+.search-help code {
+  padding: 0.05em 0.25em;
+  border-radius: 3px;
+  background-color: var(--base2);
+  color: var(--base03);
+}
+
+@media (max-width: 600px) {
+  .search-help {
+    font-size: 0.8em;
+  }
+}

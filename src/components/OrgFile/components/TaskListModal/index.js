@@ -6,6 +6,7 @@ import './stylesheet.css';
 
 import classNames from 'classnames';
 import TaskListView from './components/TaskListView';
+import SearchHelp from '../SearchModal/components/SearchHelp';
 
 import { isMobileBrowser, isIos } from '../../../../lib/browser_utils';
 
@@ -72,7 +73,9 @@ function TaskListModal(props) {
               className={classNames('textfield', 'task-list__filter-input', {
                 'task-list__filter-input--invalid': !!searchFilter && !searchFilterValid,
               })}
-              placeholder="e.g. -DONE doc|man :simple|easy :assignee:nobody|none"
+              data-testid="search-filter-input"
+              aria-label="Search headings, TODO keywords, tags and properties"
+              placeholder="Search or filter..."
               list="task-list__datalist-filter"
               onChange={handleFilterChange}
             />
@@ -87,6 +90,7 @@ function TaskListModal(props) {
             onClick={onBookmarkButtonClick}
           />
         </div>
+        <SearchHelp />
       </div>
 
       <div
