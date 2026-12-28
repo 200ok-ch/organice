@@ -222,6 +222,7 @@ export default () => {
 
   return {
     type: 'Dropbox',
+    binaryCacheNamespace: 'Dropbox',
     isSignedIn,
     getDirectoryListing,
     getMoreDirectoryListing,

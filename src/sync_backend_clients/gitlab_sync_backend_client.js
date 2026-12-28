@@ -444,6 +444,7 @@ export default (oauthClient) => {
 
   return {
     type: 'GitLab',
+    binaryCacheNamespace: `GitLab:${getPersistedField('gitLabProject')}`,
     isSignedIn,
     isProjectAccessible,
     getDirectoryListing,

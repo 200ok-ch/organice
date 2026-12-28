@@ -1,4 +1,4 @@
-/* global process */
+/* global Buffer, process */
 
 /**
  * WebDAVMockHelper - Mock WebDAV server responses for e2e testing

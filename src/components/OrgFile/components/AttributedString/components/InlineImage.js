@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
+import { getCachedBinaryFile } from '../../../../../util/binary_file_cache';
 
 const MIME_TYPES = {
   apng: 'image/apng',
@@ -64,8 +65,12 @@ const InlineImage = ({ alt, filePath, src, toggleText }) => {
       };
     }
 
-    client
-      .getFileContentsAsBlob(filePath)
+    const cacheKey = JSON.stringify([
+      client.binaryCacheNamespace || client.type || 'sync',
+      filePath,
+    ]);
+
+    getCachedBinaryFile(cacheKey, () => client.getFileContentsAsBlob(filePath))
       .then((contents) => {
         objectUrl = URL.createObjectURL(
           new Blob([contents], {

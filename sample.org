@@ -294,6 +294,7 @@ Image file links are displayed inline:
 [[file:inline-image-example.svg][A sample inline image]]
 
 Tap an image to show its link text, then tap the text to restore the image. Drag the grip in its lower-right corner to resize it inline; the surrounding text reflows without moving the image onto its own line.
+Images loaded from the sync backend are cached on this device, reused on later opens, and remain available offline; organice refreshes them after 24 hours when it can reach the backend.
 
 To add your own image, open a synced Org file and choose =Add image= in the title or body editor. Select the image, edit its link text if needed, then insert it; organice stores the image beside the Org file without replacing files that already exist.
 

@@ -272,6 +272,7 @@ export default () => {
 
   return {
     type: 'Forgejo',
+    binaryCacheNamespace: `Forgejo:${getRepositoryApi()}`,
     isSignedIn,
     isRepositoryAccessible,
     getDirectoryListing,

@@ -1,5 +1,4 @@
 /* global globalThis */
-import v8 from 'v8';
 import { fromJS, List, Map } from 'immutable';
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
@@ -19,10 +18,33 @@ import thunk from 'redux-thunk';
 import rootReducer from '../reducers';
 import { readInitialState } from './settings_persister';
 
-// jsdom has no structuredClone, which fake-indexeddb uses when storing.
+const cloneForFakeIndexedDb = (value) => {
+  if (value instanceof Blob) {
+    return value.slice(0, value.size, value.type);
+  }
+  if (Array.isArray(value)) {
+    return value.map(cloneForFakeIndexedDb);
+  }
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, nestedValue]) => [key, cloneForFakeIndexedDb(nestedValue)])
+    );
+  }
+  return value;
+};
+
+// jsdom may not provide structuredClone, which fake-indexeddb uses when storing.
 if (typeof globalThis.structuredClone === 'undefined') {
-  globalThis.structuredClone = (value) => v8.deserialize(v8.serialize(value));
+  globalThis.structuredClone = cloneForFakeIndexedDb;
 }
+
+const readBlobAsText = (blob) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.addEventListener('loadend', () => resolve(reader.result));
+    reader.addEventListener('error', () => reject(reader.error));
+    reader.readAsText(blob);
+  });
 
 const stateWith = ({ loadedPaths = [], startupPaths = [] } = {}) => ({
   org: {
@@ -54,6 +76,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  fileStore.resetFileStoreConnection();
   jest.restoreAllMocks();
 });
 
@@ -64,6 +87,16 @@ describe('file store', () => {
     const record = await fileStore.getFileRecord('/a.org');
     expect(record).toMatchObject({ path: '/a.org', contents: '* A', isDirty: false });
     expect(record.updatedAt).toBeTruthy();
+  });
+
+  test('stores binary Blobs in the cache store', async () => {
+    const blob = new Blob(['image bytes'], { type: 'image/png' });
+    await fileStore.putBinaryCacheRecord({ cacheKey: 'GitLab:project:/image.png', blob });
+
+    const record = await fileStore.getBinaryCacheRecord('GitLab:project:/image.png');
+    expect(record.blob.type).toBe('image/png');
+    expect(await readBlobAsText(record.blob)).toBe('image bytes');
+    expect(record.lastAccessedAt).toBeTruthy();
   });
 
   test('updates fields of an existing record and keeps the rest', async () => {
@@ -84,8 +117,13 @@ describe('file store', () => {
 
   test('clears all records', async () => {
     await fileStore.putFileRecord({ path: '/a.org', contents: '* A' });
+    await fileStore.putBinaryCacheRecord({
+      cacheKey: 'GitLab:project:/image.png',
+      blob: new Blob(['image']),
+    });
     await fileStore.clearFileStore();
     expect(await fileStore.getAllFileRecords()).toEqual([]);
+    expect(await fileStore.getBinaryCacheRecord('GitLab:project:/image.png')).toBeUndefined();
   });
 });
 
@@ -139,6 +177,37 @@ describe('folder listings', () => {
     expect(await fileStore.getFileRecord('/a.org')).toMatchObject({ contents: '* A' });
     await fileStore.putListingRecord({ path: '', listing: [] });
     expect(await fileStore.getListingRecord('')).toBeTruthy();
+  });
+
+  test('upgrading from version 2 adds the binary cache without losing records', async () => {
+    await new Promise((resolve, reject) => {
+      const request = indexedDB.open('organice', 2);
+      request.onupgradeneeded = () => {
+        const database = request.result;
+        database.createObjectStore('files', { keyPath: 'path' });
+        database.createObjectStore('listings', { keyPath: 'path' });
+      };
+      request.onsuccess = () => {
+        const database = request.result;
+        const transaction = database.transaction(['files', 'listings'], 'readwrite');
+        transaction.objectStore('files').put({ path: '/a.org', contents: '* A' });
+        transaction.objectStore('listings').put({ path: '/', listing: [] });
+        transaction.oncomplete = () => {
+          database.close();
+          resolve();
+        };
+        transaction.onerror = () => reject(transaction.error);
+      };
+      request.onerror = () => reject(request.error);
+    });
+
+    expect(await fileStore.getFileRecord('/a.org')).toMatchObject({ contents: '* A' });
+    expect(await fileStore.getListingRecord('/')).toMatchObject({ listing: [] });
+    await fileStore.putBinaryCacheRecord({
+      cacheKey: 'GitLab:project:/image.png',
+      blob: new Blob(['image']),
+    });
+    expect(await fileStore.getBinaryCacheRecord('GitLab:project:/image.png')).toBeTruthy();
   });
 
   describe('getDirectoryListing', () => {

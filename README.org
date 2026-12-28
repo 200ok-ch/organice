@@ -332,8 +332,15 @@ unsynchronized changes and never one of a file loaded on startup.
 
 The object store =listings= holds the last listing of every folder
 visited in the file browser: its =path=, the =listing= (name, path and
-type of each entry), and =savedAt=. Signing out deletes both object
-stores.
+type of each entry), and =savedAt=.
+
+The object store =binaryCache= holds binary files requested from the sync
+back-end, currently linked images. Fresh entries are reused for 24 hours;
+after that, organice refreshes them the next time they are opened. If a
+refresh fails because the network is unavailable, a cached copy is still
+shown. When a cache write runs out of browser storage, organice evicts
+the least recently used binary entries first. Signing out deletes all
+three object stores.
 
 *localStorage* holds small data that organice needs right at startup:
 
@@ -414,6 +421,9 @@ Relative file links are resolved from the current Org file and read
 through the configured sync backend. HTTP(S) links to image files are
 displayed inline as well. The sample file includes an example under
 "Automatic/Implicit links".
+Images read from the sync backend are cached on the device for reuse and
+offline viewing; see [[#browser_storage][Data stored in your browser]] for
+cache expiry and storage details.
 Tap an image or its link text to switch between them. Drag the grip in
 the image's lower-right corner to resize it in place; the surrounding
 text reflows and the image remains inline. The grip appears on hover or

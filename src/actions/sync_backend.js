@@ -17,6 +17,7 @@ import {
   getOfflinePaths,
   putListingRecord,
 } from '../util/file_store';
+import { clearInFlightBinaryFileRequests } from '../util/binary_file_cache';
 import { createGitlabOAuth } from '../sync_backend_clients/gitlab_sync_backend_client';
 import { cancelAllNotifications } from '../lib/native_notifications';
 
@@ -29,6 +30,7 @@ import pathParse from 'path-parse';
 import { List, Map, Set } from 'immutable';
 
 export const signOut = () => (dispatch, getState) => {
+  clearInFlightBinaryFileRequests();
   switch (getState().syncBackend.get('client', {}).type) {
     case 'WebDAV':
       ['Endpoint', 'Username', 'Password'].forEach((e) => {

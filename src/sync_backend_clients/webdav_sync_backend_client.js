@@ -181,6 +181,7 @@ export default (url, login, password) => {
 
   return {
     type: 'WebDAV',
+    binaryCacheNamespace: `WebDAV:${url}`,
     isSignedIn,
     getDirectoryListing,
     getMoreDirectoryListing,

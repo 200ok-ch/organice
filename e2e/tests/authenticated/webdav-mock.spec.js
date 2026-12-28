@@ -1,3 +1,5 @@
+/* global Buffer */
+
 import { test, expect } from '@playwright/test';
 import WebDAVMockHelper from '../../helpers/webdav-mock-helper';
 
@@ -111,6 +113,13 @@ test.describe('WebDAV Mock Tests', () => {
   });
 
   test('renders a relative image file link through WebDAV', async ({ page }) => {
+    let imageRequests = 0;
+    page.on('request', (request) => {
+      const url = new URL(request.url());
+      if (request.method() === 'GET' && url.pathname.endsWith('/webdav/notes/images/example.svg')) {
+        imageRequests += 1;
+      }
+    });
     const imageOrg = `* Image
 [[file:images/example.svg][WebDAV image]]
 [[file:images/example.svg]]
@@ -127,6 +136,19 @@ test.describe('WebDAV Mock Tests', () => {
     const image = page.getByRole('img', { name: 'WebDAV image' });
     await expect(image).toBeVisible();
     await expect.poll(() => image.evaluate((element) => element.naturalWidth)).toBe(24);
+    await expect.poll(() => imageRequests).toBe(1);
+
+    await page.getByRole('link', { name: 'File browser' }).click();
+    await expect(page.locator('.file-browser-container')).toBeVisible();
+    await page.click('text=image.org');
+    await expect(page.locator('.org-file-container')).toBeVisible();
+    const reloadedImage = page.getByRole('img', { name: 'WebDAV image' });
+    if (!(await reloadedImage.isVisible())) {
+      await page.locator('.header').filter({ hasText: 'Image' }).first().click();
+    }
+    await expect(reloadedImage).toBeVisible();
+    await expect.poll(() => reloadedImage.evaluate((element) => element.naturalWidth)).toBe(24);
+    expect(imageRequests).toBe(1);
 
     const untitledImageResizeHandle = page.getByRole('button', {
       name: /^Resize image: \[file:images\/example\.svg\];/,

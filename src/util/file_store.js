@@ -2,11 +2,14 @@
 // to about 2.6 million characters on iOS Safari, which a few large Org
 // files exceed. IndexedDB may use a large share of the free disk space.
 //
-// One record per file:
+// One record per Org file:
 //   { path, contents, isDirty, lastSyncAt, updatedAt }
 // Contents and the dirty flag live in the same record, so they are always
 // written together. Otherwise unsynced edits could be stored while the
 // flag marking them as unsynced is lost.
+//
+// Binary files are cached separately:
+//   { cacheKey, blob, cachedAt, lastAccessedAt }
 //
 // The last known listing of every visited folder, for browsing offline:
 //   { path, listing, savedAt }
@@ -17,11 +20,13 @@
 const OPEN_TIMEOUT_MS = 5000;
 
 const DB_NAME = 'organice';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const STORE_NAME = 'files';
 const LISTINGS_STORE_NAME = 'listings';
+const BINARY_CACHE_STORE_NAME = 'binaryCache';
 
 let databasePromise = null;
+let openDatabase = null;
 
 const requestToPromise = (request) =>
   new Promise((resolve, reject) => {
@@ -63,12 +68,17 @@ export const openFileStore = () => {
               database.createObjectStore(name, { keyPath: 'path' });
             }
           });
+          if (!database.objectStoreNames.contains(BINARY_CACHE_STORE_NAME)) {
+            database.createObjectStore(BINARY_CACHE_STORE_NAME, { keyPath: 'cacheKey' });
+          }
         };
         request.onsuccess = () => {
           const database = request.result;
+          openDatabase = database;
           // Another tab upgrading or deleting the database: let it.
           database.onversionchange = () => {
             database.close();
+            openDatabase = null;
             databasePromise = null;
           };
           resolveOnce(database);
@@ -210,6 +220,89 @@ export const putListingRecord = (record) =>
     LISTINGS_STORE_NAME
   );
 
+export const getBinaryCacheRecord = async (cacheKey) => {
+  const database = await openFileStore();
+  if (!database) {
+    return undefined;
+  }
+  const transaction = database.transaction(BINARY_CACHE_STORE_NAME, 'readwrite');
+  const done = transactionDone(transaction);
+  const store = transaction.objectStore(BINARY_CACHE_STORE_NAME);
+  let record;
+  try {
+    record = await requestToPromise(store.get(cacheKey));
+  } catch (error) {
+    done.catch(() => {});
+    throw error;
+  }
+  if (record) {
+    store.put({ ...record, lastAccessedAt: Date.now() });
+  }
+  try {
+    await done;
+  } catch (error) {
+    console.warn('Could not update binary cache access time', error);
+  }
+  return record;
+};
+
+export const getAllBinaryCacheRecords = async () => {
+  const database = await openFileStore();
+  if (!database) {
+    return [];
+  }
+  const transaction = database.transaction(BINARY_CACHE_STORE_NAME, 'readonly');
+  return requestToPromise(transaction.objectStore(BINARY_CACHE_STORE_NAME).getAll());
+};
+
+export const deleteBinaryCacheRecord = (cacheKey) =>
+  withStore('readwrite', (store) => store.delete(cacheKey), BINARY_CACHE_STORE_NAME);
+
+const putBinaryCacheRecordOnce = (record) =>
+  withStore(
+    'readwrite',
+    (store) => {
+      const now = Date.now();
+      store.put({
+        ...record,
+        cachedAt: record.cachedAt || now,
+        lastAccessedAt: now,
+      });
+    },
+    BINARY_CACHE_STORE_NAME
+  );
+
+const evictBinaryCacheAndRetry = async (record, originalError) => {
+  const records = await getAllBinaryCacheRecords();
+  const oldestFirst = records.sort(
+    (a, b) => (a.lastAccessedAt || a.cachedAt || 0) - (b.lastAccessedAt || b.cachedAt || 0)
+  );
+
+  for (const { cacheKey } of oldestFirst) {
+    await deleteBinaryCacheRecord(cacheKey);
+    try {
+      await putBinaryCacheRecordOnce(record);
+      return;
+    } catch (error) {
+      if (!isQuotaExceeded(error)) {
+        throw error;
+      }
+    }
+  }
+  throw originalError;
+};
+
+export const putBinaryCacheRecord = async (record) => {
+  try {
+    await putBinaryCacheRecordOnce(record);
+  } catch (error) {
+    if (!isQuotaExceeded(error)) {
+      throw error;
+    }
+    await evictBinaryCacheAndRetry(record, error);
+  }
+};
+
 // Paths with a local copy and folders with a saved listing: what can be
 // opened offline. Reads only the keys, not the file contents.
 export const getOfflinePaths = async () => {
@@ -230,13 +323,21 @@ export const clearFileStore = async () => {
   if (!database) {
     return;
   }
-  const transaction = database.transaction([STORE_NAME, LISTINGS_STORE_NAME], 'readwrite');
+  const transaction = database.transaction(
+    [STORE_NAME, LISTINGS_STORE_NAME, BINARY_CACHE_STORE_NAME],
+    'readwrite'
+  );
   transaction.objectStore(STORE_NAME).clear();
   transaction.objectStore(LISTINGS_STORE_NAME).clear();
+  transaction.objectStore(BINARY_CACHE_STORE_NAME).clear();
   await transactionDone(transaction);
 };
 
 // Only for tests: forget the cached connection.
 export const resetFileStoreConnection = () => {
+  if (openDatabase) {
+    openDatabase.close();
+    openDatabase = null;
+  }
   databasePromise = null;
 };
