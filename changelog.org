@@ -19,6 +19,7 @@ When there are updates to the changelog, you will be notified and see a 'gift' i
     - Choose an image while editing a heading title or body; organice uploads it beside the Org file and inserts a relative link. The link text defaults to the image filename and can be changed before insertion; existing attachments are never overwritten.
 *** Cache linked images locally
     - Images loaded from the sync back-end are cached in IndexedDB, reused for 24 hours, and remain available offline. When browser storage is low, least recently used image cache entries are evicted first.
+    - PR: https://github.com/200ok-ch/organice/pull/1173
 
 ** Changed
 *** Toggle and resize inline images
