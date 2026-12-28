@@ -7,6 +7,21 @@ All user visible changes to organice will be documented in this file.
 
 When there are updates to the changelog, you will be notified and see a 'gift' icon appear on the top right corner.
 
+* [2026-12-28 Mon]
+** Added
+*** Modern and Legacy interface styles
+    - Choose Modern or Legacy in Settings. Modern is the default for new installations and has no per-heading action drawer: title/body editing controls are in the existing bottom toolbar, and editing actions are available in the editor. Legacy keeps the existing master layout with contextual actions below each heading.
+    - The One Dark (Organice) palette is available alongside the existing themes and is the default for new installations. Saved theme preferences are preserved.
+    - Header swipe actions and long-press header reordering are separate options, both disabled by default. Movement buttons remain available in either style.
+
+** Changed
+*** Keep the Modern action order consistent
+    - The bottom toolbar now follows the original sequence for title/body editing, movement, header creation, narrowing, search, agenda and sync. When a heading is selected, Modern shows the original four movement actions; Legacy retains master’s two additional controls for moving only the selected heading.
+    - Dedicated heading and text-edit icons make the title and body controls easier to tell apart.
+    - Movement controls now have stronger contrast and larger touch targets. The toolbar centers when it fits, stays scrollable when crowded, and uses an inbox icon to distinguish capture from adding a header.
+*** Make search filters easier to discover
+    - Search and Task List now show a concise guide to title and body searches, tag and property filters, alternatives and exclusions.
+
 * [2026-12-14 Mon]
 ** Added
 *** Open links to emails in Apple Mail

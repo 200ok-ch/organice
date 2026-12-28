@@ -517,6 +517,38 @@ These themes come bundled with organice:
 #+html: <img style="height: 30em;"src="https://github.com/200ok-ch/organice/wiki/images/themes/one_dark.png"/>
 #+html: </p>
 
+*** One Dark (Organice)
+
+This theme keeps the existing One Light palette and adds the darker,
+more colorful palette used by the Modern interface. It is the default
+theme for new installations. A theme you have already selected is
+preserved when you upgrade.
+
+** Interface style and header gestures
+   :PROPERTIES:
+   :CUSTOM_ID: interface-style
+   :END:
+
+The Settings view has an =Interface style= selector. =Modern= is the
+default for new installations and uses a compact bottom action area,
+visible movement buttons, stronger heading typography and additional
+heading colors. It has no per-heading action drawer. Select a heading
+to enable its title and body editing controls in the existing bottom
+bar; while editing, the editor's own action bar provides tags,
+properties, scheduling and other editing actions.
+=Legacy= keeps the current master layout, including the expandable
+movement-button group and contextual actions below the heading. The
+style does not change the selected color theme.
+
+Header swipe actions are optional and off by default. When enabled,
+swiping right advances the TODO state and swiping left removes the
+header and its subtree. Header reordering by long-press and drag is a
+separate option and is also off by default. Modern provides four
+heading movement buttons: left/right move the heading with its subtree,
+and up/down reorder that subtree. Legacy also exposes the two additional
+master controls for moving only the selected heading left or right.
+Movement buttons are independent of the drag-reordering option.
+
 ** Other customizations
 
 For some customizations, organice exposes a mobile friendly user

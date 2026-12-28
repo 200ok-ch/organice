@@ -37,12 +37,12 @@ This header has a few TODO items as subheaders.
 *** DONE Follow the organice tutorial
 This interactive tutorial helps you get to know organice really quickly.
 *** TODO Learn how to use TODOs in organice
-To advance the todo state of a header, swipe right on it until the background turns green.
+Header swipe actions are off by default. After enabling "Header swipe actions" in Settings, swipe right on it until the background turns green to advance its TODO state.
 
 Try advancing the todo state of this header a few times!
 **** There's also a setting once you're signed in to enable tapping on the TODO label itself to advance the todo state. Its off by default because I thought the behavior would be confusing unless explained, but I recommend turning it on!
 *** START Investigate custom TODO states
-organice also supports [[http://orgmode.org/manual/Workflow-states.html#Workflow-states][custom todo states]] (if declared at the top of the file). Swipe right on this header a few times.
+organice also supports [[http://orgmode.org/manual/Workflow-states.html#Workflow-states][custom todo states]] (if declared at the top of the file). With header swipe actions enabled, swipe right on this header a few times.
 
 Note that when the cycle restarts, it defaults to the first set of todo states. Manually edit the header to get back to a different todo state cycle (more on editing headers below!)
 *** FINISHED See that custom TODO states are colored correctly
@@ -79,15 +79,15 @@ Example: You can narrow on the "Groceries" list when you go to the grocery store
 - [ ] Dark chocolate
 - [ ] Carrots
 ** Adding and removing headers
-To add a new header, press the + button in the header action drawer
+In Modern style, select a header to enable its title/body editing controls in the bottom toolbar; there is no action drawer below the heading. Tagging, scheduling and other editing actions are available from the editor's own action bar. In Legacy style, the contextual actions appear below the selected header. Press the + button in the Modern toolbar or Legacy drawer to add a new header.
 
-To remove a header, swipe left on the header until the background turns red.
+To remove a header, first enable "Header swipe actions" in Settings (off by default), then swipe left on it until the background turns red.
 ** Moving headers
-To move a header, click on the four-way arrows button at the bottom of the screen with a header selected. 6 buttons will appear for moving headers.
+In Modern style, a selected heading has four movement buttons in the bottom action bar. The left and right arrows move the heading and its entire nested subtree; the up and down arrows reorder that subtree among its siblings. These work even when drag-reordering is disabled.
 
-The center 4 move the header up, down, left, and right. The 2 outermost buttons move the header and its entire nested subtree.
+In Legacy style, click the four-way arrows button to expand six movement controls. The four arrows move the selected heading, and the two outer chevrons move the heading with its entire nested subtree left or right.
 
-You can also long-press and drag headers directly in the list on desktop and mobile. Parent headers move together with their subheaders, and top-level headers can only be dropped between other top-level headers.
+You can also long-press and drag headers directly in the list on desktop and mobile after enabling "Reorder headers by long-press" in Settings. This option is off by default. Parent headers move together with their subheaders, and top-level headers can only be dropped between other top-level headers.
 
 Give them a try on these nested headers to get a feel for how they operate:
 *** A few of my favorite things:
@@ -427,6 +427,8 @@ Below, there is a button to open up a generic search and a task list. The modal 
 Tap a header in the view to jump to it.
 
 Using the filter input, you can search for headlines. Specifically, you can search for headline text, TODO keywords, tags, and [[https://orgmode.org/guide/Properties.html][orgmode properties]]. It also supports alternatives, and you can exclude headlines by negating a filter.
+
+The search field includes a short guide: use =desc:word= for body text, =:tag= for tags, and =:property:value= for properties. Separate filters with spaces (AND), use =|= for alternatives (OR), and prefix =-= to exclude results.
 
 When a header is narrowed, and the user uses the 'search' or 'task list' feature, then the searched header list is automatically narrowed to only subheaders of the originally narrowed header.
 

@@ -71,7 +71,10 @@ another port with =E2E_PORT=.
 
 Tests of the sample file import =test= from =e2e/fixtures.js=. Every
 such test starts on a freshly loaded =/sample=, and the =sample=
-fixture wraps the common interactions with it.
+fixture wraps the common interactions with it. In Modern, selecting a
+header enables the title/body controls in the global action bar and
+field-specific actions are opened from the editor; Legacy keeps the
+per-heading action drawer.
 
 #+BEGIN_SRC javascript
 import { test, expect } from '../../fixtures.js';
@@ -89,6 +92,8 @@ test('should edit a header title', async ({ page, sample }) => {
 
 - =e2e/fixtures.js=: the =sample= fixture (=select=, =deselect=,
   =expand=, =action=, =closeDrawer=, =openSearch=, =header=, =titles=).
+  Its =action= helper follows the active style and opens Modern's
+  editor before using field-specific actions.
 - =helpers/gestures.js=: =swipe(page, locator, 'left' | 'right')= with
   touch events on mobile projects and the mouse on desktop.
 - =helpers/firefox-helper.js=: clicks header action drawer icons, which
