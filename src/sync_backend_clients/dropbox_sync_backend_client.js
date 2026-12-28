@@ -150,6 +150,14 @@ export default () => {
     );
   };
 
+  const getFileContentsAsBlob = (path) => {
+    if (isEmpty(path)) return Promise.reject('No path given');
+    return dbxPromise
+      .then((dbx) => dbx.filesDownload({ path }))
+      .then((response) => response.result.fileBlob)
+      .catch((error) => Promise.reject(isNotFoundError(error) ? undefined : error));
+  };
+
   const deleteFile = (path) =>
     new Promise((resolve, reject) =>
       dbxPromise.then((dbx) => {
@@ -207,6 +215,7 @@ export default () => {
     createFile,
     getFileContentsAndMetadata,
     getFileContents,
+    getFileContentsAsBlob,
     deleteFile,
   };
 };

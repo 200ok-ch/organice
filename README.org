@@ -403,6 +403,18 @@ from these links:
   threads (=notmuch:thread:...=), folders (=gnus:GROUP=) and Gnus
   article numbers (=gnus:GROUP#1234=).
 
+** Inline images
+   :PROPERTIES:
+   :CUSTOM_ID: inline_images
+   :END:
+
+Org links to common image files are displayed inline, for example
+=[[file:images/diagram.png][Architecture diagram]]=.
+Relative file links are resolved from the current Org file and read
+through the configured sync backend. HTTP(S) links to image files are
+displayed inline as well. The sample file includes an example under
+"Automatic/Implicit links".
+
 * Customization
   :PROPERTIES:
   :CUSTOM_ID: customization

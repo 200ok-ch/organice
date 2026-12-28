@@ -154,7 +154,7 @@ class WebDAVMockHelper {
   /**
    * Add a mock file for testing
    * @param {string} path - File path (relative to WebDAV root)
-   * @param {string} content - File content (typically Org mode content)
+   * @param {string|Buffer} content - File content (Org text or binary data)
    */
   addMockFile(path, content) {
     // Ensure path starts with /

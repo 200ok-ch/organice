@@ -310,7 +310,7 @@ export default (oauthClient) => {
   const getMoreDirectoryListing = async (additionalSyncBackendState) =>
     await fetchDirectory(additionalSyncBackendState.get('cursor'));
 
-  const getRawFile = async (path) => {
+  const getRawFileResponse = async (path) => {
     const params = new URLSearchParams({
       ref: await getDefaultBranch(),
     });
@@ -322,6 +322,11 @@ export default (oauthClient) => {
     if (!response.ok) {
       throw new Error(`Unexpected response from file API. Status code: ${response.status}`);
     }
+    return response;
+  };
+
+  const getRawFile = async (path) => {
+    const response = await getRawFileResponse(path);
     return {
       contents: await response.text(),
       commit: response.headers.get('x-gitlab-last-commit-id'),
@@ -358,6 +363,7 @@ export default (oauthClient) => {
   // Parentheses are necessarily to await the actual promise. Yay,
   // foot-guns.
   const getFileContents = async (path) => (await getRawFile(path)).contents;
+  const getFileContentsAsBlob = async (path) => (await getRawFileResponse(path)).blob();
 
   const doCommit = async (action) => {
     const capitalizedAction = action.action.charAt(0).toUpperCase() + action.action.slice(1);
@@ -424,6 +430,7 @@ export default (oauthClient) => {
     createFile,
     getFileContentsAndMetadata,
     getFileContents,
+    getFileContentsAsBlob,
     deleteFile,
   };
 };

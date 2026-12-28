@@ -40,6 +40,14 @@ describe('isSignedIn', () => {
 });
 
 describe('WebDAV file reads', () => {
+  const readBlobBytes = (blob) =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(Array.from(new Uint8Array(reader.result)));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsArrayBuffer(blob);
+    });
+
   beforeEach(() => {
     jest.spyOn(console, 'error').mockImplementation(() => {});
   });
@@ -66,5 +74,18 @@ describe('WebDAV file reads', () => {
     });
     const client = createWebDAVSyncBackendClient('https://example.com/webdav', 'u', 'p');
     await expect(client.getFileContents('/missing.org')).rejects.toBeUndefined();
+  });
+
+  test('reads binary file contents as a Blob', async () => {
+    const bytes = new Uint8Array([0, 137, 80, 78, 71, 255]);
+    const getFileContents = jest.fn().mockResolvedValue(bytes);
+    createClient.mockReturnValue({ getFileContents });
+
+    const client = createWebDAVSyncBackendClient('https://example.com/webdav', 'u', 'p');
+    const blob = await client.getFileContentsAsBlob('/images/example.png');
+
+    expect(getFileContents).toHaveBeenCalledWith('/images/example.png');
+    expect(blob).toBeInstanceOf(Blob);
+    expect(await readBlobBytes(blob)).toEqual(Array.from(bytes));
   });
 });

@@ -289,6 +289,10 @@ organice recognizes various types of hyperlinks automatically which Emacs Org mo
 
 For example, when you read this in organice, then the text https://organice.200ok.ch will implicitly be rendered as a clickable link (as it would be in Emacs Org mode). The same also works for other web links like www.200ok.ch, email addresses like info@200ok.ch, and different kinds of phone numbers. For these, Emacs Org mode doesn't create an explicit link, but organice can and does.
 
+Image file links are displayed inline:
+
+[[file:inline-image-example.svg][A sample inline image]]
+
 International/US phone numbers:
 
   - 123-456-7890

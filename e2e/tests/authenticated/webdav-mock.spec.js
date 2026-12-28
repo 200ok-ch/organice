@@ -110,6 +110,24 @@ test.describe('WebDAV Mock Tests', () => {
     });
   });
 
+  test('renders a relative image file link through WebDAV', async ({ page }) => {
+    const imageOrg = `* Image
+[[file:images/example.svg][WebDAV image]]
+`;
+    const imageSvg =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><circle cx="12" cy="12" r="10" fill="#287a70"/></svg>';
+    webdavMock.addMockFile('/notes/image.org', imageOrg);
+    webdavMock.addMockFile('/notes/images/example.svg', Buffer.from(imageSvg));
+
+    await signInViaLocalStorage(page);
+    await page.goto('/file/notes/image.org');
+    await page.locator('.title-line-text', { hasText: 'Image' }).click();
+
+    const image = page.getByRole('img', { name: 'WebDAV image' });
+    await expect(image).toBeVisible();
+    await expect.poll(() => image.evaluate((element) => element.naturalWidth)).toBe(24);
+  });
+
   test.describe('Settings', () => {
     test('persists interface style and independent header gesture preferences', async ({
       page,

@@ -207,6 +207,13 @@ export default () => {
 
   const getFileContents = async (path) => (await getFileContentsAndMetadata(path)).contents;
 
+  const getFileContentsAsBlob = async (path) => {
+    const file = await callContentsApi(path);
+    const binary = atob((file.content || '').replace(/\s/g, ''));
+    const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+    return new Blob([bytes]);
+  };
+
   // Two newlines because Git commits should have an empty line between
   // title and body.
   const commitMessage = (action, path) =>
@@ -248,6 +255,7 @@ export default () => {
     createFile,
     getFileContentsAndMetadata,
     getFileContents,
+    getFileContentsAsBlob,
     deleteFile,
   };
 };

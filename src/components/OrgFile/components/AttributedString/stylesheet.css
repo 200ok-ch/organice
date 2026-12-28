@@ -32,3 +32,16 @@
 .attributed-string__inline-markup--underline {
   text-decoration: underline;
 }
+
+.attributed-string__image {
+  display: inline-block;
+  max-width: 100%;
+  max-height: 70vh;
+  height: auto;
+  object-fit: contain;
+  vertical-align: middle;
+}
+
+.attributed-string__image-fallback {
+  text-decoration: underline;
+}

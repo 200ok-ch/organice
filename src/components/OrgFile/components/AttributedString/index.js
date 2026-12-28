@@ -9,8 +9,10 @@ import './stylesheet.css';
 import TablePart from './components/TablePart';
 import ListPart from './components/ListPart';
 import TimestampPart from './components/TimestampPart';
+import InlineImage from './components/InlineImage';
 import ExternalLink from '../../../UI/ExternalLink';
 
+import inlineImageExample from 'url:../../../../images/inline-image-example.svg';
 import { orgFileExtensions } from '../../../../lib/org_utils';
 import { appleMailLink } from '../../../../lib/mail_links';
 import { isApplePlatform } from '../../../../lib/browser_utils';
@@ -18,15 +20,68 @@ import * as orgActions from '../../../../actions/org';
 
 import classNames from 'classnames';
 
+const imageExtensionRegexp = /\.(?:apng|avif|bmp|gif|jpe?g|png|svg|tiff?|webp)$/i;
+
 const AttributedString = ({ org, parts, subPartDataAndHandlers }) => {
   let className;
 
   let location = useLocation();
 
+  const isImageLink = (uri) => imageExtensionRegexp.test(uri.split(/[?#]/, 1)[0]);
+
+  const renderImageLink = (part, uri, alt) => {
+    if (!isImageLink(uri)) {
+      return null;
+    }
+
+    if (/^https?:\/\//i.test(uri)) {
+      return <InlineImage key={part.get('id')} src={uri} alt={alt} />;
+    }
+
+    if (!uri.startsWith('file:')) {
+      return null;
+    }
+
+    let filePath = uri.substr(5);
+    if (filePath.startsWith('~')) {
+      return null;
+    }
+
+    const isRelativeFileLink = !filePath.startsWith('/');
+    if (isRelativeFileLink) {
+      const originalFilePath = filePath;
+      filePath = normalisePath(filePath);
+      if (
+        (filePath === originalFilePath && originalFilePath.startsWith('../')) ||
+        filePath.split('/').includes('..')
+      ) {
+        return null;
+      }
+    }
+
+    if (['/sample', '/changelog'].includes(location.pathname)) {
+      const src = filePath === '/inline-image-example.svg' ? inlineImageExample : filePath;
+      return <InlineImage key={part.get('id')} src={src} alt={alt} />;
+    }
+
+    return (
+      <InlineImage
+        key={part.get('id')}
+        filePath={filePath.replace(/^\/file\//, '/')}
+        alt={alt}
+      />
+    );
+  };
+
   const renderLink = (part) => {
     const id = part.get('id');
     const uri = part.getIn(['contents', 'uri']);
     const title = part.getIn(['contents', 'title']) || uri;
+    const image = renderImageLink(part, uri, title);
+    if (image) {
+      return image;
+    }
+
     let target = uri;
     if (uri.startsWith('file:')) {
       target = uri.substr(5);
@@ -83,7 +138,7 @@ const AttributedString = ({ org, parts, subPartDataAndHandlers }) => {
   };
 
   const normalisePath = (target) => {
-    let dir = location.pathname.match(/(.*)\//)[1];
+    let dir = location.pathname.substring(0, location.pathname.lastIndexOf('/'));
     let normalised = target;
     while (normalised.startsWith('../')) {
       if (!dir.match(/^\/file\/.+/)) {
@@ -166,12 +221,30 @@ const AttributedString = ({ org, parts, subPartDataAndHandlers }) => {
               />
             );
           case 'url':
+            if (isImageLink(part.get('content'))) {
+              return (
+                <InlineImage
+                  key={part.get('id')}
+                  src={part.get('content')}
+                  alt={part.get('content')}
+                />
+              );
+            }
             return (
               <ExternalLink href={part.get('content')} key={part.get('id')}>
                 {part.get('content')}
               </ExternalLink>
             );
           case 'www-url':
+            if (isImageLink(part.get('content'))) {
+              return (
+                <InlineImage
+                  key={part.get('id')}
+                  src={`https://${part.get('content')}`}
+                  alt={part.get('content')}
+                />
+              );
+            }
             return (
               <ExternalLink href={`https://${part.get('content')}`} key={part.get('id')}>
                 {part.get('content')}

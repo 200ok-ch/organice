@@ -146,6 +146,11 @@ export default (url, login, password) => {
     );
   };
 
+  const getFileContentsAsBlob = (path) => {
+    if (isEmpty(path)) return Promise.reject('No path given');
+    return webdavClient.getFileContents(path).then((contents) => new Blob([contents]));
+  };
+
   const deleteFile = (path) =>
     new Promise((resolve, reject) =>
       webdavClient
@@ -167,6 +172,7 @@ export default (url, login, password) => {
     createFile,
     getFileContentsAndMetadata,
     getFileContents,
+    getFileContentsAsBlob,
     deleteFile,
   };
 };

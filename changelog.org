@@ -13,6 +13,8 @@ When there are updates to the changelog, you will be notified and see a 'gift' i
     - Choose Modern or Legacy in Settings. Modern is the default for new installations and has no per-heading action drawer: title/body editing controls are in the existing bottom toolbar, and editing actions are available in the editor. Legacy keeps the existing master layout with contextual actions below each heading.
     - The One Dark (Organice) palette is available alongside the existing themes and is the default for new installations. Saved theme preferences are preserved.
     - Header swipe actions and long-press header reordering are separate options, both disabled by default. Movement buttons remain available in either style.
+*** Display linked images inline
+    - Org links to common image files now display the image in the document. Relative file links use the configured sync backend; HTTP(S) image links display directly.
 
 ** Changed
 *** Keep the Modern action order consistent

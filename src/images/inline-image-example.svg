@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="240" viewBox="0 0 640 240">
+  <rect width="640" height="240" rx="24" fill="#e7f1ed"/>
+  <circle cx="512" cy="72" r="34" fill="#e9ab49"/>
+  <path d="M0 190 176 74l143 112 91-66 230 120H0z" fill="#78a69a"/>
+  <path d="m150 240 176-128 182 128H150z" fill="#34736d"/>
+  <text x="32" y="48" fill="#203b3a" font-family="sans-serif" font-size="24" font-weight="700">
+    An inline Org image
+  </text>
+</svg>

@@ -32,4 +32,14 @@ test.describe('Implicit links', () => {
       await expect(link(number)).toHaveAttribute('href', `tel:${number}`);
     }
   });
+
+  test('renders Org image file links inline', async ({ sample }) => {
+    const header = await sample.select('Automatic/Implicit links');
+    const image = header.getByRole('img', { name: 'A sample inline image' });
+
+    await expect(image).toBeVisible();
+    await expect
+      .poll(() => image.evaluate((element) => element.naturalWidth))
+      .toBeGreaterThan(0);
+  });
 });

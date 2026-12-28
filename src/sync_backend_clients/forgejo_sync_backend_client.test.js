@@ -79,6 +79,14 @@ describe('Base64 conversion', () => {
 });
 
 describe('Forgejo client', () => {
+  const readBlobBytes = (blob) =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(Array.from(new Uint8Array(reader.result)));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsArrayBuffer(blob);
+    });
+
   const response = (status, body = {}) => ({
     ok: status >= 200 && status < 300,
     status,
@@ -143,5 +151,19 @@ describe('Forgejo client', () => {
     expect(globalThis.fetch.mock.calls[0][0]).toEqual(
       'https://codeberg.org/api/v1/repos/owner/repo/contents/my%20notes/%231%20%3F.org'
     );
+  });
+
+  test('reads binary file contents as a Blob', async () => {
+    const bytes = new Uint8Array([0, 137, 80, 78, 71, 255]);
+    globalThis.fetch.mockResolvedValue(
+      response(200, {
+        content: globalThis.btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join('')),
+      })
+    );
+
+    const blob = await createForgejoSyncBackendClient().getFileContentsAsBlob('/image.png');
+
+    expect(blob).toBeInstanceOf(Blob);
+    expect(await readBlobBytes(blob)).toEqual(Array.from(bytes));
   });
 });
