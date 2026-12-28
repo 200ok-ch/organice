@@ -1018,19 +1018,21 @@ an OAuth application by going to [[https://gitlab.com/-/profile/applications][Gi
 your profile]] and filling out the form with the following details:
 
 - Name: "organice test" (or whatever you prefer)
-- Redirect URI: ~http://localhost:3000/~ for local development, or
-  whatever domain you are hosting it with.
+- Redirect URI: ~http://localhost:3000~ for local development, or the
+  exact origin of your hosted instance, such as
+  ~https://organice.pages.dev~ (no trailing slash or path).
 - Confidential: /uncheck/ this
 - Expire access tokens: leave checked
 - Scopes: =api= only
 
 Once filled out, click "save application" and keep this page open.
-Then, create a new ~.env~ file (analogous to ~.env.sample~) and set
-the following variables:
+Create a new ~.env~ file (analogous to ~.env.sample~) and set:
 
 - =REACT_APP_GITLAB_CLIENT_ID=: The value that GitLab provides for
   =Application ID=
-- =REACT_APP_GITLAB_SECRET=: The value that GitLab provides for =Secret=.
+
+organice uses PKCE as a public OAuth client, so it does not need the
+GitLab client secret. Do not put a client secret in the browser build.
 
 You may also refer to [[https://docs.gitlab.com/ee/integration/oauth_provider.html#user-owned-applications][GitLab's documentation]] for more information
 regarding OAuth applications, if interested.

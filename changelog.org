@@ -30,6 +30,8 @@ When there are updates to the changelog, you will be notified and see a 'gift' i
 ** Fixed
 *** Match the image attachment control to the editor
     - The =Add image= control now follows the lightweight text-button style used by the surrounding editor actions.
+*** Keep the GitLab PKCE client public
+    - GitLab sign-in no longer sends a client secret from the browser; configure the OAuth application as non-confidential and use its Application ID.
 
 * [2026-12-14 Mon]
 ** Added
