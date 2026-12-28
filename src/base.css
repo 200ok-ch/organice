@@ -203,13 +203,13 @@ body,
 }
 
 .App.app--modern:not(.landing-page) .action-drawer__btn {
-  width: 44px;
-  min-width: 44px;
-  height: 44px;
-  border-radius: 12px;
+  width: 60px;
+  min-width: 60px;
+  height: 60px;
+  border-radius: 50%;
   padding: 0;
   box-shadow: none;
-  background-color: var(--base3);
+  background-color: transparent !important;
   color: var(--base03) !important;
   flex: 0 0 auto;
 }
@@ -222,25 +222,19 @@ body,
   display: flex;
   flex: 0 0 auto;
   gap: 4px;
-  padding-right: 4px;
-  border-right: 1px solid var(--base1);
 }
 
 .App.app--modern:not(.landing-page)
   .action-drawer__movement-buttons
   .action-drawer__movement-button {
-  width: 44px;
-  min-width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background-color: var(--base3);
+  background-color: transparent !important;
   color: var(--base03) !important;
 }
 
 .App.app--modern:not(.landing-page)
   .action-drawer__movement-buttons
   .action-drawer__movement-button:hover:not(.btn--disabled) {
-  background-color: var(--base2);
+  color: var(--blue) !important;
 }
 
 .App.app--modern:not(.landing-page)
@@ -256,8 +250,8 @@ body,
 
 .App.app--modern:not(.landing-page) .action-drawer__capture-buttons-container {
   flex: 0 0 auto;
-  min-width: 44px;
-  min-height: 44px;
+  min-width: 60px;
+  min-height: 60px;
 }
 
 .App.app--modern:not(.landing-page) .action-drawer__capture-buttons-container--modern {

@@ -44,22 +44,35 @@ test.describe('Interface style and optional header gestures', () => {
       'Sync changes',
     ]);
 
-    const modernControlColors = await page.evaluate(() => {
+    const modernControlColor = await page.evaluate(() => {
       const probe = document.createElement('span');
       document.body.appendChild(probe);
-      probe.style.backgroundColor = 'var(--base3)';
-      const background = getComputedStyle(probe).backgroundColor;
-      probe.style.backgroundColor = 'transparent';
       probe.style.color = 'var(--base03)';
       const color = getComputedStyle(probe).color;
       probe.remove();
-      return { background, color };
+      return color;
     });
     await expect(page.getByTestId('modern-move-up')).toHaveCSS(
       'background-color',
-      modernControlColors.background
+      'rgba(0, 0, 0, 0)'
     );
-    await expect(page.getByTestId('modern-move-up')).toHaveCSS('color', modernControlColors.color);
+    await expect(page.getByTestId('modern-move-up')).toHaveCSS('color', modernControlColor);
+    await expect(page.getByTestId('modern-move-up')).toHaveCSS('width', '60px');
+    await expect(page.getByTestId('modern-move-up')).toHaveCSS('height', '60px');
+    await expect(page.getByTestId('modern-move-up')).toHaveCSS('border-radius', '50%');
+    await expect(page.getByTestId('modern-add-header')).toHaveCSS('width', '60px');
+    await expect(page.getByTestId('modern-add-header')).toHaveCSS(
+      'background-color',
+      'rgba(0, 0, 0, 0)'
+    );
+    await expect(page.locator('.action-drawer__movement-buttons')).toHaveCSS(
+      'border-right-width',
+      '0px'
+    );
+    await expect(page.locator('.action-drawer__movement-buttons')).toHaveCSS(
+      'padding-right',
+      '0px'
+    );
 
     const modernToolbar = page.locator('.action-drawer-container--modern');
     await expect(modernToolbar).toHaveCSS('justify-content', 'center');

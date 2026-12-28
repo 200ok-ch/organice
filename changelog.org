@@ -18,7 +18,7 @@ When there are updates to the changelog, you will be notified and see a 'gift' i
 *** Keep the Modern action order consistent
     - The bottom toolbar now follows the original sequence for title/body editing, movement, header creation, narrowing, search, agenda and sync. When a heading is selected, Modern shows the original four movement actions; Legacy retains master’s two additional controls for moving only the selected heading.
     - Dedicated heading and text-edit icons make the title and body controls easier to tell apart.
-    - Movement controls now have stronger contrast and larger touch targets. The toolbar centers when it fits, stays scrollable when crowded, and uses an inbox icon to distinguish capture from adding a header.
+    - Modern toolbar buttons now match feature/mine's 60px circular targets with transparent backgrounds and no divider after the movement arrows. The toolbar centers when it fits, stays scrollable when crowded, and uses an inbox icon to distinguish capture from adding a header.
 *** Make search filters easier to discover
     - Search and Task List now show a concise guide to title and body searches, tag and property filters, alternatives and exclusions.
 
