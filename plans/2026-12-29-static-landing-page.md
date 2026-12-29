@@ -80,6 +80,11 @@ public repository. Agreed with munen on 2026-12-29:
 - Not copied: the demo pictures (not covered by the MIT licence) and the
   plugins (jQuery, slick, AOS, fancyBox, which is GPL or paid, maps). A few
   lines of JavaScript open the menu on phones.
+- The two phones at the top are fanned out: the agenda leans to the right, so
+  that its title and entries are not hidden behind the lists and new users
+  see what it is.
+- Pictures are lossless WebP in exactly the sizes shown, for 1x, 2x and 3x
+  (`bin/resize_site_images.sh`): lossy compression blurs thin coloured text.
 - Pictures: new screenshots of organice with a Getting Things Done setup
   (inbox, next, projects, waiting, contexts), and the profile pictures of the
   quoted users, served from our server.
@@ -87,6 +92,9 @@ public repository. Agreed with munen on 2026-12-29:
   iOS app (beta), Android home screen, browser on computers.
   Its picture is one centred group of computer, tablet and phone. Check the
   page at 390, 768, 1024, 1280 and 2000 pixels.
+- The phone pictures look like the app on an iPhone 18 Pro: status bar in the
+  colour of the header bar, Dynamic Island, its proportions and corners, and
+  fonts like Courier and Verdana, which Linux does not have.
 - The text names no method: organice is not tied to Getting Things Done, the
   screenshots only show one way to set it up.
 - The main buttons are the live demo and signing in. The App Store button
