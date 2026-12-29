@@ -48,7 +48,7 @@ function WebDAVForm() {
               persistField('webdavEndpoint', url);
               persistField('webdavUsername', username);
               persistField('webdavPassword', password);
-              window.location = window.location.origin + '/';
+              window.location = window.location.origin + '/index.html';
             }}
           >
             <p>
@@ -200,7 +200,7 @@ function Forgejo() {
       });
       if (await createForgejoSyncBackendClient().isRepositoryAccessible()) {
         persistField('authenticatedSyncService', 'Forgejo');
-        window.location = window.location.origin + '/';
+        window.location = window.location.origin + '/index.html';
         return;
       }
     }
