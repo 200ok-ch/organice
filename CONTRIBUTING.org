@@ -171,7 +171,8 @@ with =bin/ci_changes.sh=:
   =doc/org2html/=, =bin/compile_doc.sh=, =bin/compile_doc_and_upload.sh=
 - Build and deploy of the [[#landing_page][landing page]] and the server rules:
   =site/=, =.htaccess=, =bin/test_htaccess.sh=, =bin/compile_site.sh=,
-  =bin/compile_site_and_upload.sh=
+  =bin/compile_site_and_upload.sh=, =bin/make_link_preview.js=,
+  =bin/resize_site_images.sh=
 - Nothing: =ios/=, =.github/workflows/testflight.yml=,
   =bin/ios_testflight.sh=
 - Everything: =.github/workflows/ci.yml= and the =bin/ci_*.sh= scripts

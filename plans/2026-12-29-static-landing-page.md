@@ -116,6 +116,16 @@ public repository. Agreed with munen on 2026-12-29:
   `site` (build, test of the Apache rules), job `deploy-prod-site` with
   marker `deployed-site.sha`, and an extra step in `deploy-stage`.
 
+### Link preview and search engines
+
+- `og:image` is a picture made for it (1200x630, `link-preview.jpg`): logo,
+  headline and the two phones. The screenshot used so far doesn't say what
+  organice is. `bin/make_link_preview.js` takes it from the built page.
+- `og:image:width`, `height` and `alt`, and `twitter:card` for a large picture.
+- Structured data (schema.org, JSON-LD) on the landing page: the website is
+  called organice, and organice is a web application by 200ok GmbH under the
+  AGPL. No ratings, because we have none.
+
 ## Verification
 
 - `bin/test_htaccess.sh`: starts Apache in Docker with `.htaccess` and checks
