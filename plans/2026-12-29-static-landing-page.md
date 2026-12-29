@@ -87,6 +87,9 @@ public repository. Agreed with munen on 2026-12-29:
   iOS app (beta), Android home screen, browser on computers.
   Its picture is one centred group of computer, tablet and phone. Check the
   page at 390, 768, 1024, 1280 and 2000 pixels.
+- The phone pictures look like the app on an iPhone 18 Pro: status bar in the
+  colour of the header bar, Dynamic Island, its proportions and corners, and
+  fonts like Courier and Verdana, which Linux does not have.
 - The text names no method: organice is not tied to Getting Things Done, the
   screenshots only show one way to set it up.
 - The main buttons are the live demo and signing in. The App Store button
