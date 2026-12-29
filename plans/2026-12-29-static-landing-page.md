@@ -85,6 +85,8 @@ public repository. Agreed with munen on 2026-12-29:
   quoted users, served from our server.
 - One section says where organice runs, by device and without the word PWA:
   iOS app (beta), Android home screen, browser on computers.
+  Its picture is one centred group of computer, tablet and phone. Check the
+  page at 390, 768, 1024, 1280 and 2000 pixels.
 - The text names no method: organice is not tied to Getting Things Done, the
   screenshots only show one way to set it up.
 - The main buttons are the live demo and signing in. The App Store button
