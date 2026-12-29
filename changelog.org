@@ -19,7 +19,9 @@ When there are updates to the changelog, you will be notified and see a 'gift' i
 *** New landing page at https://organice.200ok.ch, and a small welcome screen in the app
     - When you are signed in, https://organice.200ok.ch still takes you to your files.
     - Signed-out users of the iOS app and of self-hosted instances see the welcome screen instead of the landing page.
+    - PR: https://github.com/200ok-ch/organice/pull/1176
 *** The privacy policy is rewritten and linked in the settings
+    - PR: https://github.com/200ok-ch/organice/pull/1176
 *** Swiping a header left shows Archive and Delete
     - Only a swipe all the way to the left still deletes right away.
     - A swipe now counts from where it starts, not from the edge of the screen.
