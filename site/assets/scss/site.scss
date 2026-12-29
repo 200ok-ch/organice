@@ -133,21 +133,26 @@ p a:hover,
   box-shadow: 0 0 0 2px #4a5057, 0 16px 40px rgba(0, 0, 0, 0.3);
 }
 
+// Fanned out like cards: the phone in the back leans to the right, so that the
+// left side of its screen, where the text begins, stays visible.
 .phones {
   display: flex;
   justify-content: center;
   align-items: center;
+  padding-right: 9%; // the width that leaning adds
 
   .phone {
-    width: 54%;
+    width: 50%;
     max-width: 260px;
   }
 
   .phone + .phone {
     z-index: -1;
-    width: 46%;
+    width: 42.7%;
     max-width: 222px;
-    margin-left: -36px;
+    margin-left: -10px;
+    transform: rotate(7deg);
+    transform-origin: 0 100%;
   }
 }
 
