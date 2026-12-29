@@ -102,7 +102,9 @@ jobs:
           key: playwright-${{ runner.os }}-${{ matrix.browser }}-${{ hashFiles('yarn.lock') }}
       - name: Install Playwright Browser
         if: needs.changes.outputs.app != 'false'
-        run: npx playwright install --with-deps ${{ matrix.browser }}
+        run: |
+          ./bin/ci_install.sh ./node_modules/.bin/playwright install-deps ${{ matrix.browser }}
+          npx playwright install ${{ matrix.browser }}
       - name: Run E2E Tests
         if: needs.changes.outputs.app != 'false'
         env:
@@ -124,7 +126,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install Documentation Dependencies
-        run: sudo apt-get update -yq && sudo apt-get install -yq pandoc emacs
+        run: ./bin/ci_install.sh sh -c 'apt-get update -yq && apt-get install -yq pandoc emacs'
       - name: Compile documentation
         run: ./bin/compile_doc.sh
 
@@ -151,7 +153,7 @@ jobs:
           node-version-file: .nvmrc
           cache: yarn
       - name: Install dependencies
-        run: sudo apt-get update -yq && sudo apt-get install -yq lftp
+        run: ./bin/ci_install.sh sh -c 'apt-get update -yq && apt-get install -yq lftp'
       - name: Deploy to https://organice.200ok.ch
         run: ./bin/compile_and_upload.sh
       - name: Record deployed commit in deployed-app.sha
@@ -170,7 +172,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install dependencies
-        run: sudo apt-get update -yq && sudo apt-get install -yq lftp pandoc emacs
+        run: ./bin/ci_install.sh sh -c 'apt-get update -yq && apt-get install -yq lftp pandoc emacs'
       - name: Deploy documentation to https://organice.200ok.ch/documentation.html
         run: ./bin/compile_doc_and_upload.sh
       - name: Record deployed commit in deployed-docs.sha
@@ -197,7 +199,7 @@ jobs:
           node-version-file: .nvmrc
           cache: yarn
       - name: Install dependencies
-        run: sudo apt-get update -yq && sudo apt-get install -yq lftp pandoc gvfs emacs
+        run: ./bin/ci_install.sh sh -c 'apt-get update -yq && apt-get install -yq lftp pandoc gvfs emacs'
       - name: Deploy to https://staging.organice.200ok.ch
         run: ./bin/compile_and_upload.sh
       - name: Deploy documentation to https://staging.organice.200ok.ch/documentation.html

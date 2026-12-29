@@ -27,8 +27,8 @@ while IFS= read -r path || [ -n "$path" ]; do
             ;;
         ios/* | .github/workflows/testflight.yml | bin/ios_testflight.sh)
             ;;
-        .github/workflows/ci.yml | bin/ci_changes.sh | bin/ci_select_jobs.sh | \
-            bin/ci_upload_marker.sh)
+        .github/workflows/ci.yml | bin/ci_changes.sh | bin/ci_install.sh | \
+            bin/ci_select_jobs.sh | bin/ci_upload_marker.sh)
             app=true
             docs=true
             ;;
