@@ -9,4 +9,4 @@ enableRobotsTXT = true
 disableKinds = ["taxonomy", "term", "section", "RSS"]
 
 [params]
-description = "Free and open source app for Org mode files on your phone and in the browser. Todos, agenda and notes, in sync with Dropbox, GitLab, Forgejo or WebDAV."
+description = "Todo lists, plans and notes in one app, on your phone and your computer. Free, open source and without ads. Your data stays in your own storage, in the Org mode format."

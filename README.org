@@ -1205,6 +1205,10 @@ bin/compile_site.sh          # build into site/public/
 hugo server --source site    # preview while editing
 #+END_SRC
 
+The design is the template [[https://github.com/themefisher/small-apps-bootstrap][Small Apps]] by Themefisher (MIT license) in
+the colours of organice. =site/assets/small-apps/README.md= lists the
+copied files and their licenses.
+
 The pages are uploaded into the same directory as the app. The app keeps
 =/index.html=, the landing page is =/home.html=. The =.htaccess= file of
 the repository decides who gets what:

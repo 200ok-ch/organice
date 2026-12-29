@@ -1,9 +1,17 @@
 {{ define "main" }}
-      <article>
-        <h1>{{ .Title }}</h1>
-        {{- with .Date }}
-        <p class="hint">Last updated: {{ .Format "January 2, 2006" }}</p>
-        {{- end }}
-        {{ .Content }}
-      </article>
+      <section class="privacy section bg-gray">
+        <div class="container">
+          <div class="row justify-content-center">
+            <div class="col-lg-9">
+              <div class="block">
+                <h1>{{ .Title }}</h1>
+                {{- with .Date }}
+                <p class="mb-5">Last updated: {{ .Format "January 2, 2006" }}</p>
+                {{- end }}
+                <div class="policy-details">{{ .Content }}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
 {{ end }}

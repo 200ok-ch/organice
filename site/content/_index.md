@@ -1,3 +1,3 @@
 ---
-title: "organice: Org mode for your phone and the web"
+title: "organice: keep your life nicely organized"
 ---
