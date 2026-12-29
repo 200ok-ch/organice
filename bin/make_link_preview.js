@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 
+/* eslint-env node */
+
 // Makes the picture that chats and social networks show next to a link to the
 // landing page. It is the top of the page itself, without the menu and the
 // buttons. Run it after changing that part, and commit the result:
