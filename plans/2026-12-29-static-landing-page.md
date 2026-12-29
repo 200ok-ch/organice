@@ -31,7 +31,8 @@ Agreed with munen on 2026-12-29:
   `/index.html` before the page is drawn. It looks at
   `authenticatedSyncService` in localStorage. The app never loads `/` again
   by itself when signed out, so there is no redirect loop.
-- Offline, the service worker answers `/` with the cached app, as today.
+- Offline, signed-in users get the cached app at `/`, as today. Signed-out
+  users may see the landing page from the browser's cache for a while.
 - Signed-out users see a welcome screen inside the app, on the web and on
   iOS. Self-hosted instances have no static page and show it at `/`.
 - The privacy policy becomes a static page, rewritten to say what organice

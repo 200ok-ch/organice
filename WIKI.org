@@ -605,7 +605,7 @@ differentiate between the two use cases.
 
 ***** Status
 
-   Accepted
+   Superseded by [[#adr-006][adr-006]]
 
 ***** Consequences
 
@@ -778,6 +778,47 @@ asking for it afterwards can return the version of somebody else.
   protection]].
 - The last common text is known, so organice could merge changes in
   the future.
+
+*** adr-006-static-landing-page
+:PROPERTIES:
+:CUSTOM_ID: adr-006
+:END:
+**** Static landing page outside of the app
+
+***** Context
+
+The landing page was a component of the app (see [[#adr-002][adr-002]]). Search
+engines got an empty page that needs JavaScript, the styles of both
+needed safeguards against each other, and the iOS app and self-hosted
+instances showed marketing for https://organice.200ok.ch.
+
+The app cannot move to another address: sign-ins, settings and local
+files are stored per domain, and people have bookmarks, capture links and
+home-screen installs.
+
+***** Decision
+
+- The landing page and the privacy policy are static pages in =site/=,
+  built with Hugo.
+- The web server shows the landing page only for =/= without a query
+  string. All other addresses stay with the app.
+- A script in the landing page sends signed-in users to =/index.html=.
+- The app has a small welcome screen for signed-out users.
+
+***** Status
+
+   Accepted
+
+***** Consequences
+
+- The landing page works without JavaScript and is independent of the
+  app's styles and packages.
+- The script depends on the localStorage key =authenticatedSyncService=.
+  An e2e test covers it.
+- The rules are in =.htaccess=, which is uploaded by hand.
+  =bin/test_htaccess.sh= tests them.
+- Signed-out users who are already in the app see the welcome screen at
+  =/= until they reload.
 
 
 * Building this documentation
