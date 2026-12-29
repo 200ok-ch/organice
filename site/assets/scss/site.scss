@@ -170,6 +170,14 @@ p a:hover,
     font-family: $secondary-font;
     font-style: italic;
   }
+
+  .image {
+    margin-bottom: 8px;
+
+    img {
+      border-radius: 100%;
+    }
+  }
 }
 
 .policy-details {

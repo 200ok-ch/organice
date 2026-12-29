@@ -13,9 +13,9 @@
             <div class="col-md-6 text-center text-md-left">
               <h1 class="text-white font-weight-bold mb-4">Keep your life nicely organized</h1>
               <p class="text-white mb-5">
-                Shopping lists, holiday plans, work projects: organice keeps your todos and
-                notes together, on your phone and your computer. It is free, has no ads, and
-                your data stays yours.
+                Next steps, projects, appointments: organice keeps your todos and notes
+                together, on your phone and your computer. It is free, has no ads, and your
+                data stays yours.
               </p>
               <a href="/sample" class="btn btn-main-md mb-3">Try the live demo</a>
               <p class="text-white">
@@ -24,7 +24,7 @@
             </div>
             <div class="col-md-6 mt-5 mt-md-0">
               <div class="phones">
-                {{ partial "picture.html" (dict "name" "phone-lists" "width" 260 "class" "phone" "alt" "A shopping list and the plan for a birthday party in organice") }}
+                {{ partial "picture.html" (dict "name" "phone-lists" "width" 260 "class" "phone" "alt" "Lists for the inbox, next steps, projects and errands in organice") }}
                 {{ partial "picture.html" (dict "name" "phone-agenda" "width" 222 "class" "phone" "alt" "The agenda of the week in organice") }}
               </div>
             </div>
@@ -40,7 +40,7 @@
                 <i class="ti-check-box text-primary h1"></i>
                 <h2 class="mt-4 h5">Plan for anything</h2>
                 <p>
-                  Todos, groceries, films to watch. No matter how big or small the task is,
+                  Work, errands, the next holiday. No matter how big or small the task is,
                   organice makes it easy to get it done.
                 </p>
               </div>
@@ -52,7 +52,7 @@
               <div class="col-lg-4 mt-5 mt-lg-0 text-center">
                 <i class="ti-lock text-primary h1"></i>
                 <h2 class="mt-4 h5">Your data stays yours</h2>
-                <p>Your lists and notes are files in your own storage. We never see them.</p>
+                <p>Your data is saved as files in your own storage, not on our servers. We never see it.</p>
               </div>
             </div>
           </div>
@@ -63,19 +63,19 @@
         <div class="container">
           <div class="row">
             <div class="col-lg-6 text-center mb-5 mb-lg-0">
-              {{ partial "picture.html" (dict "name" "phone-holiday" "width" 280 "class" "phone" "lazy" true "alt" "Todos, a packing list and places to see for a holiday in organice") }}
+              {{ partial "picture.html" (dict "name" "phone-projects" "width" 280 "class" "phone" "lazy" true "alt" "Two projects with their todos in organice, a holiday and a website") }}
             </div>
             <div class="col-lg-6 align-self-center">
               <div class="feature-content">
-                <h2>Everything for your plans in one place</h2>
+                <h2>Get it out of your head</h2>
                 <p>
-                  Going on holiday? Keep the todos, the packing list and the places you want to
-                  see together. Tick off what is done, and fold away what you don't need right
-                  now.
+                  Put everything that comes to mind into the inbox. When you have a moment, sort
+                  it: what to do next, what belongs to a bigger project, what you are waiting
+                  for, and what can wait for someday.
                 </p>
                 <p>
-                  Start with a single list. organice grows with you, up to big projects with
-                  tags, deadlines and time tracking.
+                  If you know the Getting Things Done method, you will feel at home. If not,
+                  start with a single list and add more when you need it.
                 </p>
               </div>
             </div>
@@ -90,8 +90,8 @@
               <div class="feature-content">
                 <h2>Never lose sight of your day</h2>
                 <p>
-                  From ordering the cake to the yoga class: the agenda collects everything with a
-                  date from all your lists, so you don't have to remember it yourself.
+                  From calling the dentist to the yoga class: the agenda collects everything with
+                  a date from all your projects, so you don't have to remember it yourself.
                 </p>
               </div>
             </div>
@@ -105,16 +105,16 @@
       <section class="service section bg-gray">
         <div class="container-fluid p-0">
           <div class="section-title px-3">
-            <h2>Your lists belong to you</h2>
+            <h2>Your data belongs to you</h2>
             <p>
-              Most apps keep your data on their servers. organice keeps it where you decide, and
-              you can take it with you at any time.
+              Most apps lock your data in a silo on their servers. With organice, it stays where
+              you decide, in an open format, and you can take it with you at any time.
             </p>
           </div>
           <div class="row no-gutters">
             <div class="col-lg-6 align-self-center">
               <div class="service-thumb mb-5 mb-lg-0">
-                {{ partial "picture.html" (dict "name" "browser-lists" "width" 900 "class" "img-fluid browser" "lazy" true "alt" "The same lists in organice on a computer") }}
+                {{ partial "picture.html" (dict "name" "browser-projects" "width" 900 "class" "img-fluid browser" "lazy" true "alt" "The same projects in organice on a computer") }}
               </div>
             </div>
             <div class="col-lg-5 mx-auto align-self-center">
@@ -138,14 +138,14 @@
                     <div class="service-item">
                       <i class="ti-cloud"></i>
                       <h3>Also works offline</h3>
-                      <p>Your lists are there on the train, too. Changes sync when you are back online.</p>
+                      <p>Your data is there on the train, too. Changes sync when you are back online.</p>
                     </div>
                   </div>
                   <div class="col-md-6">
                     <div class="service-item">
                       <i class="ti-search"></i>
                       <h3>Find it quickly</h3>
-                      <p>Search all your notes and bookmark the searches you need often.</p>
+                      <p>Search all your data and bookmark the searches you need often.</p>
                     </div>
                   </div>
                 </div>
@@ -169,6 +169,9 @@
                   option to self-host your own data organice has created an extremely flexible and
                   secure option to help fulfill everyone's organizational needs.
                 </p>
+                {{- with resources.Get "images/users/dmorlitz.png" }}
+                <div class="image"><img src="{{ .RelPermalink }}" width="60" height="60" alt=""></div>
+                {{- end }}
                 <cite><a href="https://github.com/dmorlitz">@dmorlitz</a>, contributor</cite>
               </div>
             </div>
@@ -178,6 +181,9 @@
                   Been using organice for years. To me, it’s by far the most usable solution for
                   interacting with org files on a mobile device.
                 </p>
+                {{- with resources.Get "images/users/jcpst.png" }}
+                <div class="image"><img src="{{ .RelPermalink }}" width="60" height="60" alt=""></div>
+                {{- end }}
                 <cite><a href="https://github.com/jcpst">@jcpst</a>, user</cite>
               </div>
             </div>
