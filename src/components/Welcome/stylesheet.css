@@ -1,0 +1,31 @@
+@import '../../colors.css';
+
+.welcome-container {
+  max-width: 24em;
+  margin: 0 auto;
+  padding: 15vh 20px 20px;
+
+  font-size: 18px;
+  text-align: center;
+}
+
+.welcome__title {
+  color: var(--base01);
+}
+
+.App .welcome-container .welcome__button {
+  display: block;
+  margin-top: 16px;
+  padding: 14px 16px;
+
+  text-decoration: none;
+}
+
+.welcome__hint,
+.welcome__footer {
+  font-size: 16px;
+}
+
+.welcome__footer {
+  margin-top: 3em;
+}

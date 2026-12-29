@@ -1167,8 +1167,8 @@ For https://organice.200ok.ch we've opted to:
 
 - Use the modern HTML5 history API with [[https://github.com/ReactTraining/react-router/blob/master/packages/react-router-dom/docs/api/BrowserRouter.md][BrowserRouter]]
 - Not configure a back-end for isomorphic routing, because it would
-  complicate application and deployment unnecessarily (SEO is a
-  non-issue for organice)
+  complicate application and deployment unnecessarily. Search engines
+  get the static [[#landing_page][landing page]] instead.
 - Use good old [[https://httpd.apache.org/][Apache Webserver]] for hosting the compiled static assets
 
 Therefore configuring a catchall is as easy as setting up a
@@ -1187,6 +1187,41 @@ N.B.: If you're using WebDAV as a sync back-end, and the =RewriteRule= is
 allowed to apply to a WebDAV directory, it will break PUT requests to
 upload new files! [[https://organice.200ok.ch/documentation.html#webdav_apache_rewrite_engine][Here's documentation]] on how to configure both
 features together correctly.
+
+** Landing page
+   :PROPERTIES:
+   :CUSTOM_ID: landing_page
+   :END:
+
+https://organice.200ok.ch/ shows a static landing page that is not part
+of the app. When you host organice yourself, you don't need it: signed-out
+users then see the welcome screen of the app at =/=.
+
+The landing page and the privacy policy are in =site/=, built with
+[[https://gohugo.io/][Hugo]] (extended edition):
+
+#+BEGIN_SRC shell
+bin/compile_site.sh          # build into site/public/
+hugo server --source site    # preview while editing
+#+END_SRC
+
+The design is the template [[https://github.com/themefisher/small-apps-bootstrap][Small Apps]] by Themefisher (MIT license) in
+the colours of organice. =site/assets/small-apps/README.md= lists the
+copied files and their licenses.
+
+The pages are uploaded into the same directory as the app. The app keeps
+=/index.html=, the landing page is =/home.html=. The =.htaccess= file of
+the repository decides who gets what:
+
+- =/= without a query string shows the landing page. A script in it sends
+  signed-in users on to =/index.html=, the app.
+- Every other address shows the app, also =/?code=...= (the return from a
+  Dropbox or GitLab sign-in) and =/?captureFile=...= ([[#capture_templates][capturing]]).
+- As long as =home.html= does not exist, =/= shows the app.
+
+CI tests =.htaccess= with =bin/test_htaccess.sh= and uploads it with the
+pages. To turn the landing page off, delete =home.html= on the server; the
+next deploy of the pages brings it back.
 
 * Contrib
   :PROPERTIES:
