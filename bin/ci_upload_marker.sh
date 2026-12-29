@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 #
 # Records on the FTP host which commit is deployed: uploads a file named $1
-# (deployed-app.sha or deployed-docs.sha) that contains $GITHUB_SHA.
+# (deployed-app.sha, deployed-docs.sha or deployed-site.sha) that contains $GITHUB_SHA.
 # bin/ci_select_jobs.sh reads these markers to decide what the next run on
 # master has to deploy. Run this only after the deploy succeeded.
 
 set -euo pipefail
 
-name=${1:?Usage: $0 deployed-app.sha|deployed-docs.sha}
+name=${1:?Usage: $0 deployed-app.sha|deployed-docs.sha|deployed-site.sha}
 
 for var in FTP_HOST FTP_USER FTP_PASSWD GITHUB_SHA; do
     if [ -z "${!var:-}" ]; then

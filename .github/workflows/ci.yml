@@ -22,6 +22,7 @@ jobs:
     outputs:
       app: ${{ steps.select.outputs.app }}
       docs: ${{ steps.select.outputs.docs }}
+      site: ${{ steps.select.outputs.site }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -130,6 +131,20 @@ jobs:
       - name: Compile documentation
         run: ./bin/compile_doc.sh
 
+  site:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.site != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Hugo
+        run: ./bin/ci_install.sh sh -c 'apt-get update -yq && apt-get install -yq hugo'
+      - name: Build static pages
+        run: ./bin/compile_site.sh
+      - name: Test .htaccess
+        run: ./bin/test_htaccess.sh
+
   # The deploys run only for an explicit 'true' and only when every job they
   # need succeeded. Each records the deployed commit in a marker file on the
   # production host, but only after its upload succeeded.
@@ -178,6 +193,27 @@ jobs:
       - name: Record deployed commit in deployed-docs.sha
         run: ./bin/ci_upload_marker.sh deployed-docs.sha
 
+  # Uploads the pages only. Whether `/` shows the landing page is decided by
+  # .htaccess, which is uploaded by hand.
+  deploy-prod-site:
+    if: needs.changes.outputs.site == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/master'
+    needs: [changes, site]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency: deploy-prod-site
+    env:
+      FTP_HOST: ${{ secrets.FTP_HOST }}
+      FTP_USER: ${{ secrets.FTP_USER }}
+      FTP_PASSWD: ${{ secrets.FTP_PASSWD }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install dependencies
+        run: ./bin/ci_install.sh sh -c 'apt-get update -yq && apt-get install -yq lftp hugo'
+      - name: Deploy static pages to https://organice.200ok.ch
+        run: ./bin/compile_site_and_upload.sh
+      - name: Record deployed commit in deployed-site.sha
+        run: ./bin/ci_upload_marker.sh deployed-site.sha
+
   deploy-stage:
     # Staging deployments are free of linting and test checks, so that we can
     # quickly build, deploy and iterate.
@@ -199,8 +235,10 @@ jobs:
           node-version-file: .nvmrc
           cache: yarn
       - name: Install dependencies
-        run: ./bin/ci_install.sh sh -c 'apt-get update -yq && apt-get install -yq lftp pandoc gvfs emacs'
+        run: ./bin/ci_install.sh sh -c 'apt-get update -yq && apt-get install -yq lftp pandoc gvfs emacs hugo'
       - name: Deploy to https://staging.organice.200ok.ch
         run: ./bin/compile_and_upload.sh
       - name: Deploy documentation to https://staging.organice.200ok.ch/documentation.html
         run: ./bin/compile_doc_and_upload.sh
+      - name: Deploy static pages to https://staging.organice.200ok.ch
+        run: ./bin/compile_site_and_upload.sh

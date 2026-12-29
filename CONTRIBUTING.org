@@ -169,6 +169,9 @@ with =bin/ci_changes.sh=:
 - Documentation build and deploy: =README.org=, =WIKI.org=,
   =CONTRIBUTING.org=, =AI_POLICY.org=, =CODE_OF_CONDUCT.md=, =doc/setupfile=,
   =doc/org2html/=, =bin/compile_doc.sh=, =bin/compile_doc_and_upload.sh=
+- Build and deploy of the [[#landing_page][landing page]], and test of the server rules:
+  =site/=, =.htaccess=, =bin/test_htaccess.sh=, =bin/compile_site.sh=,
+  =bin/compile_site_and_upload.sh=. The rules are tested, not deployed.
 - Nothing: =ios/=, =.github/workflows/testflight.yml=,
   =bin/ios_testflight.sh=
 - Everything: =.github/workflows/ci.yml= and the =bin/ci_*.sh= scripts
@@ -182,8 +185,8 @@ file is tested and deployed until someone adds it to
   Jobs that are not needed report as skipped; the =e2e= jobs start and
   finish in seconds. Both count as passed checks.
 - On =master=, the changed files are those since the last successful
-  deploy. Two files on the production host record the deployed commit:
-  [[https://organice.200ok.ch/deployed-app.sha][deployed-app.sha]] and [[https://organice.200ok.ch/deployed-docs.sha][deployed-docs.sha]]. A deploy job writes its
+  deploy. Three files on the production host record the deployed commit:
+  [[https://organice.200ok.ch/deployed-app.sha][deployed-app.sha]], [[https://organice.200ok.ch/deployed-docs.sha][deployed-docs.sha]] and [[https://organice.200ok.ch/deployed-site.sha][deployed-site.sha]]. A deploy job writes its
   file only after its upload succeeded, so a cancelled or failed run
   never loses a deploy: the next run deploys those changes, too. When a
   file is missing, unreadable or names a commit that is not an ancestor
