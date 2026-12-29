@@ -80,6 +80,9 @@ public repository. Agreed with munen on 2026-12-29:
 - Not copied: the demo pictures (not covered by the MIT licence) and the
   plugins (jQuery, slick, AOS, fancyBox, which is GPL or paid, maps). A few
   lines of JavaScript open the menu on phones.
+- The two phones at the top are fanned out: the agenda leans to the right, so
+  that its title and entries are not hidden behind the lists and new users
+  see what it is.
 - Pictures are lossless WebP in exactly the sizes shown, for 1x, 2x and 3x
   (`bin/resize_site_images.sh`): lossy compression blurs thin coloured text.
 - Pictures: new screenshots of organice with a Getting Things Done setup
