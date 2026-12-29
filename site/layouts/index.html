@@ -101,49 +101,38 @@
       <section class="service section bg-gray">
         <div class="container-fluid p-0">
           <div class="section-title px-3">
-            <h2>Your data belongs to you</h2>
-            <p>
-              Most apps lock your data in a silo on their servers. With organice, it stays where
-              you decide, in an open format, and you can take it with you at any time.
-            </p>
+            <h2>On your phone, your tablet and your computer</h2>
+            <p>Open organice on any of them and pick up where you left off.</p>
           </div>
           <div class="row no-gutters">
             <div class="col-lg-6 align-self-center">
-              <div class="service-thumb mb-5 mb-lg-0">
-                {{ partial "picture.html" (dict "name" "browser-projects" "width" 900 "class" "img-fluid browser" "lazy" true "alt" "The same projects in organice on a computer") }}
+              <div class="service-thumb devices mb-5 mb-lg-0">
+                {{ partial "picture.html" (dict "name" "browser-projects" "width" 900 "class" "img-fluid browser" "lazy" true "alt" "Projects in organice on a computer") }}
+                {{ partial "picture.html" (dict "name" "phone-projects" "width" 190 "class" "phone" "lazy" true "alt" "The same projects on a phone") }}
               </div>
             </div>
             <div class="col-lg-5 mx-auto align-self-center">
               <div class="service-box">
-                <div class="row align-items-center">
-                  <div class="col-md-6">
-                    <div class="service-item">
-                      <i class="ti-harddrives"></i>
-                      <h3>Your own storage</h3>
-                      <p>Use the Dropbox you already have, or your own Nextcloud, WebDAV, GitLab or Forgejo.</p>
-                    </div>
-                  </div>
-                  <div class="col-md-6">
-                    <div class="service-item">
-                      <i class="ti-heart"></i>
-                      <h3>No ads, no tracking</h3>
-                      <p>organice is free and open source software. It shows you no ads and doesn't follow what you do.</p>
-                    </div>
-                  </div>
-                  <div class="col-md-6">
-                    <div class="service-item">
-                      <i class="ti-cloud"></i>
-                      <h3>Also works offline</h3>
-                      <p>Your data is there on the train, too. Changes sync when you are back online.</p>
-                    </div>
-                  </div>
-                  <div class="col-md-6">
-                    <div class="service-item">
-                      <i class="ti-search"></i>
-                      <h3>Find it quickly</h3>
-                      <p>Search all your data and bookmark the searches you need often.</p>
-                    </div>
-                  </div>
+                <div class="service-item">
+                  <i class="ti-apple"></i>
+                  <h3>iPhone and iPad</h3>
+                  <p>
+                    Get the app, with reminders and Siri. It is
+                    <a href="/documentation.html#ios_app">currently in beta</a>.
+                  </p>
+                </div>
+                <div class="service-item">
+                  <i class="ti-android"></i>
+                  <h3>Android</h3>
+                  <p>
+                    Open organice in the browser and add it to your home screen. It then opens
+                    like any other app.
+                  </p>
+                </div>
+                <div class="service-item">
+                  <i class="ti-desktop"></i>
+                  <h3>Windows, Mac and Linux</h3>
+                  <p>Use it in your browser, or install it from there like an app.</p>
                 </div>
               </div>
             </div>
@@ -151,14 +140,58 @@
         </div>
       </section>
 
-      <section class="section testimonial">
+      <section class="service section">
+        <div class="container">
+          <div class="section-title">
+            <h2>Your data belongs to you</h2>
+            <p>
+              Most apps lock your data in a silo on their servers. With organice, it stays where
+              you decide, in an open format, and you can take it with you at any time.
+            </p>
+          </div>
+          <div class="service-box">
+            <div class="row">
+              <div class="col-lg-3 col-md-6">
+                <div class="service-item">
+                  <i class="ti-harddrives"></i>
+                  <h3>Your own storage</h3>
+                  <p>Use the Dropbox you already have, or your own Nextcloud, WebDAV, GitLab or Forgejo.</p>
+                </div>
+              </div>
+              <div class="col-lg-3 col-md-6">
+                <div class="service-item">
+                  <i class="ti-heart"></i>
+                  <h3>No ads, no tracking</h3>
+                  <p>organice is free and open source software. It shows you no ads and doesn't follow what you do.</p>
+                </div>
+              </div>
+              <div class="col-lg-3 col-md-6">
+                <div class="service-item">
+                  <i class="ti-cloud"></i>
+                  <h3>Also works offline</h3>
+                  <p>Your data is there on the train, too. Changes sync when you are back online.</p>
+                </div>
+              </div>
+              <div class="col-lg-3 col-md-6">
+                <div class="service-item">
+                  <i class="ti-search"></i>
+                  <h3>Find it quickly</h3>
+                  <p>Search all your data and bookmark the searches you need often.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section testimonial bg-gray">
         <div class="container">
           <div class="section-title">
             <h2>What our users say</h2>
           </div>
           <div class="row">
             <div class="col-lg-6 mb-4 mb-lg-0">
-              <div class="block shadow">
+              <div class="block shadow bg-white">
                 <p>
                   This is a SPECTACULAR project and I am glad that I found it. organice takes the
                   extreme power of org mode and makes it simple to use. When combined with the
@@ -172,7 +205,7 @@
               </div>
             </div>
             <div class="col-lg-6">
-              <div class="block shadow">
+              <div class="block shadow bg-white">
                 <p>
                   Been using organice for years. To me, it’s by far the most usable solution for
                   interacting with org files on a mobile device.
@@ -187,7 +220,7 @@
         </div>
       </section>
 
-      <section class="section cta-hire text-center">
+      <section class="section cta-hire bg-white text-center">
         <div class="container">
           <h2>Do you use Org mode?</h2>
           <p>
@@ -209,8 +242,7 @@
         <div class="container">
           <h2>Give it a try</h2>
           <p>
-            organice runs in the browser of your iPhone, Android phone or computer.<br>
-            For iPhone and iPad, there is also an <a href="/documentation.html#ios_app"><u>app in beta</u></a>.
+            The live demo runs in your browser, without an account.
           </p>
           <ul class="list-inline">
             <li class="list-inline-item">

@@ -66,8 +66,9 @@ $black: #000;
       search: '\e610',
       heart: '\e634',
       menu: '\e68e',
-      github: '\e73f',
-      comments: '\e643'
+      apple: '\e744',
+      android: '\e745',
+      desktop: '\e640'
     )
 {
   .ti-#{$name}::before {
@@ -157,6 +158,21 @@ p a:hover,
 .browser {
   border-radius: 0 8px 8px 0;
   box-shadow: 0 7px 20px 0 rgba(0, 0, 0, 0.15);
+}
+
+.devices {
+  position: relative;
+  padding: 0 30px 50px 0;
+
+  .phone {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 28%;
+    max-width: 190px;
+    border-width: 5px;
+    border-radius: 22px;
+  }
 }
 
 .testimonial .block {
