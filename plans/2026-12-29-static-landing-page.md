@@ -80,7 +80,9 @@ public repository. Agreed with munen on 2026-12-29:
 - Not copied: the demo pictures (not covered by the MIT licence) and the
   plugins (jQuery, slick, AOS, fancyBox, which is GPL or paid, maps). A few
   lines of JavaScript open the menu on phones.
-- Pictures: new screenshots of organice with everyday content.
+- Pictures: new screenshots of organice with a Getting Things Done setup
+  (inbox, next, projects, waiting, contexts), and the profile pictures of the
+  quoted users, served from our server.
 - The main buttons are the live demo and signing in. The App Store button
   follows when the app is released.
 
