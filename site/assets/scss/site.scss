@@ -124,12 +124,13 @@ p a:hover,
   color: #a5a5a8;
 }
 
-// The template has pictures of phones, we have plain screenshots.
+// The template has pictures of phones, we have plain screenshots. The corners
+// are relative to the size, as on an iPhone: 15% of its width.
 .phone {
   height: auto;
-  border: 8px solid #17191c;
-  border-radius: 34px;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.3);
+  border: 6px solid #0b0c0e;
+  border-radius: 15.5% / 7.4%;
+  box-shadow: 0 0 0 2px #4a5057, 0 16px 40px rgba(0, 0, 0, 0.3);
 }
 
 .phones {
@@ -194,21 +195,20 @@ p a:hover,
     position: absolute;
     bottom: 0;
     height: auto;
-    border: 8px solid #17191c;
-    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3);
+    box-shadow: 0 0 0 1px #4a5057, 0 12px 30px rgba(0, 0, 0, 0.3);
   }
 
   .tablet {
     right: 0;
     width: 26%;
+    border: 8px solid #0b0c0e;
     border-radius: 16px;
   }
 
   .phone {
     right: 22%;
     width: 15%;
-    border-width: 6px;
-    border-radius: 22px;
+    border-width: 4px;
   }
 
   @include tablet {
@@ -229,8 +229,7 @@ p a:hover,
     }
 
     .phone {
-      border-width: 3px;
-      border-radius: 10px;
+      border-width: 2px;
     }
   }
 }
