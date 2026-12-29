@@ -2,7 +2,7 @@ import { debounce } from 'lodash';
 
 import { setPath, sync } from '../actions/org';
 import { setIsOnline } from '../actions/base';
-import { STATIC_FILE_PREFIX } from './org_utils';
+import { STATIC_FILE_PREFIX, unsyncedFilePaths } from './org_utils';
 
 // When offline, don't sync and don't enable sync button. When online,
 // enable sync button. When newly online, force sync of all things
@@ -70,9 +70,12 @@ const dispatchSync = (store) => {
     ) {
       filesToLoadOnStartup = filesToLoadOnStartup.push(path);
     }
-    filesToLoadOnStartup.forEach((path) => {
-      sync({ path, shouldSuppressMessages: true })(store.dispatch, store.getState);
-    });
+    filesToLoadOnStartup
+      .toOrderedSet()
+      .union(unsyncedFilePaths(store.getState().org.present.get('files')))
+      .forEach((path) => {
+        sync({ path, shouldSuppressMessages: true })(store.dispatch, store.getState);
+      });
   }
 };
 

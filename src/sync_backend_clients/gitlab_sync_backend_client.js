@@ -16,6 +16,7 @@ import {
   PENDING_OAUTH_SERVICE_FIELD,
 } from '../lib/native_app';
 import { getPersistedField, persistField } from '../util/settings_persister';
+import FileChangedError from './file_changed_error';
 
 import { fromJS, Map } from 'immutable';
 
@@ -317,8 +318,15 @@ export default (oauthClient) => {
     const encodedPath = encodeURIComponent(path.replace(/^\//, ''));
     // https://docs.gitlab.com/ee/api/repository_files.html#get-raw-file-from-repository
     const response = await decoratedFetch(
-      `${getProjectApi()}/repository/files/${encodedPath}/raw?${params}`
+      `${getProjectApi()}/repository/files/${encodedPath}/raw?${params}`,
+      // A text from the browser's cache would be outdated.
+      { cache: 'no-store' }
     );
+    // A missing file rejects without an error; callers report that as
+    // "not found".
+    if (response.status === 404) {
+      return Promise.reject(undefined);
+    }
     if (!response.ok) {
       throw new Error(`Unexpected response from file API. Status code: ${response.status}`);
     }
@@ -352,6 +360,7 @@ export default (oauthClient) => {
     return {
       contents: file.contents,
       lastModifiedAt: await getCommitDate(file.commit),
+      version: file.commit,
     };
   };
 
@@ -376,7 +385,7 @@ export default (oauthClient) => {
     //
     // https://docs.gitlab.com/ee/api/commits.html#create-a-commit-with-multiple-files-and-actions
     // https://docs.gitlab.com/ee/api/repository_files.html
-    await decoratedFetch(`${getProjectApi()}/repository/commits`, {
+    const response = await decoratedFetch(`${getProjectApi()}/repository/commits`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -389,6 +398,20 @@ export default (oauthClient) => {
         stats: false,
       }),
     });
+    // E.g. creating a file that exists, or updating one that doesn't.
+    if (!response.ok) {
+      const message = await response.json().then(
+        (data) => String((data && data.message) || ''),
+        () => ''
+      );
+      if (response.status === 400 && /changed since you started editing/.test(message)) {
+        throw new FileChangedError();
+      }
+      if (response.status === 400 && /file with this name already exists/.test(message)) {
+        throw new FileChangedError('The file already exists.');
+      }
+      throw new Error(`Unexpected response from commits API. Status code: ${response.status}`);
+    }
   };
 
   const createFile = async (path, content) => {
@@ -399,11 +422,14 @@ export default (oauthClient) => {
     });
   };
 
-  const updateFile = async (path, content) => {
+  // GitLab refuses the update when the last commit of the file is not
+  // `version`. Without `version`, whatever is there is overwritten.
+  const updateFile = async (path, content, { version } = {}) => {
     await doCommit({
       action: 'update',
       file_path: path.replace(/^\//, ''),
       content,
+      last_commit_id: version,
     });
   };
 

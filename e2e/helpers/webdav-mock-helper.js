@@ -4,12 +4,23 @@
  * WebDAVMockHelper - Mock WebDAV server responses for e2e testing
  *
  * Provides route interception for WebDAV operations to test authenticated
- * flows without needing a real WebDAV server.
+ * flows without needing a real WebDAV server. Like Apache, it gives every
+ * version of a file an ETag, and refuses a PUT whose If-Match or
+ * If-None-Match does not hold.
  */
 class WebDAVMockHelper {
   constructor(page) {
     this.page = page;
     this.mockFiles = new Map();
+    // Like a real server, the modification time of a file changes only
+    // when it is written.
+    this.lastModified = new Map();
+    this.etags = new Map();
+    this.writes = 0;
+    this.changesBeforePut = new Map();
+    // As if CORS did not allow the headers If-Match and If-None-Match: the
+    // browser gets no answer to a request that has one of them.
+    this.blockConditions = false;
     this.baseUrl = process.env.REACT_APP_WEBDAV_URL || 'https://example.com/webdav';
   }
 
@@ -26,6 +37,12 @@ class WebDAVMockHelper {
       const request = route.request();
       const method = request.method().toUpperCase();
       const url = request.url();
+      const headers = request.headers();
+
+      if (this.blockConditions && (headers['if-match'] || headers['if-none-match'])) {
+        await route.abort('failed');
+        return;
+      }
 
       switch (method) {
         case 'PROPFIND':
@@ -71,6 +88,16 @@ class WebDAVMockHelper {
       return;
     }
 
+    const isFolder =
+      path === '/' ||
+      Array.from(this.mockFiles.keys()).some((filePath) =>
+        filePath.startsWith(path.endsWith('/') ? path : `${path}/`)
+      );
+    if (!isFolder) {
+      await route.fulfill({ status: 404, body: 'File not found' });
+      return;
+    }
+
     // This is a directory listing request
     const files = this.getDirectoryContents(path);
     const xml = this.generatePropfindXml(files, path);
@@ -97,7 +124,7 @@ class WebDAVMockHelper {
         status: 200,
         headers: {
           'Content-Type': 'text/plain; charset=utf-8',
-          ETag: `"${Date.now()}"`,
+          ETag: this.etags.get(path),
         },
         body: this.mockFiles.get(path),
       });
@@ -116,15 +143,28 @@ class WebDAVMockHelper {
    */
   async mockPutFile(route, url) {
     const path = this.extractPath(url);
-    const content = route.request().postData();
+    const content = route.request().postData() || '';
+    const headers = route.request().headers();
 
-    this.mockFiles.set(path, content);
+    if (this.changesBeforePut.has(path)) {
+      this.writeFile(path, this.changesBeforePut.get(path));
+      this.changesBeforePut.delete(path);
+    }
+
+    const isRefused =
+      (headers['if-match'] && headers['if-match'] !== this.etags.get(path)) ||
+      (headers['if-none-match'] === '*' && this.mockFiles.has(path));
+    if (isRefused) {
+      await route.fulfill({ status: 412, body: 'Precondition Failed' });
+      return;
+    }
+
+    this.writeFile(path, content);
 
     await route.fulfill({
       status: 201, // Created
       headers: {
         'Content-Type': 'text/plain; charset=utf-8',
-        ETag: `"${Date.now()}"`,
       },
       body: 'Created',
     });
@@ -140,6 +180,8 @@ class WebDAVMockHelper {
 
     if (this.mockFiles.has(path)) {
       this.mockFiles.delete(path);
+      this.lastModified.delete(path);
+      this.etags.delete(path);
       await route.fulfill({
         status: 204, // No Content
       });
@@ -159,7 +201,24 @@ class WebDAVMockHelper {
   addMockFile(path, content) {
     // Ensure path starts with /
     const normalizedPath = path.startsWith('/') ? path : `/${path}`;
-    this.mockFiles.set(normalizedPath, content);
+    this.writeFile(normalizedPath, content);
+  }
+
+  writeFile(path, content) {
+    this.mockFiles.set(path, content);
+    this.lastModified.set(path, new Date().toISOString());
+    this.writes += 1;
+    this.etags.set(path, `"${this.writes}"`);
+  }
+
+  /**
+   * Another client changes the file right before the next PUT of it
+   * arrives, after organice has downloaded it.
+   * @param {string} path - File path (relative to WebDAV root)
+   * @param {string} content - The other client's content
+   */
+  changeBeforeNextPut(path, content) {
+    this.changesBeforePut.set(path, content);
   }
 
   /**
@@ -168,6 +227,9 @@ class WebDAVMockHelper {
    */
   clearMockFiles() {
     this.mockFiles.clear();
+    this.lastModified.clear();
+    this.etags.clear();
+    this.changesBeforePut.clear();
   }
 
   /**
@@ -229,7 +291,7 @@ class WebDAVMockHelper {
         path: filePath,
         name: filePath.split('/').pop(),
         size: content.length,
-        lastModified: new Date().toISOString(),
+        lastModified: this.lastModified.get(filePath),
       }));
   }
 
@@ -252,9 +314,9 @@ class WebDAVMockHelper {
       <D:prop>
         <D:displayname>${this.escapeXml(fileName)}</D:displayname>
         <D:getcontentlength>${content.length}</D:getcontentlength>
-        <D:getlastmodified>${new Date().toISOString()}</D:getlastmodified>
+        <D:getlastmodified>${this.lastModified.get(path)}</D:getlastmodified>
         <D:resourcetype/>
-        <D:getetag>${Date.now()}</D:getetag>
+        <D:getetag>${this.escapeXml(this.etags.get(path))}</D:getetag>
       </D:prop>
       <D:status>HTTP/1.1 200 OK</D:status>
     </D:propstat>

@@ -22,8 +22,10 @@ test.describe('Header actions', () => {
     const plus = page.getByTestId('header-action-plus');
     // Keep the icon clear of the sticky header bar
     await plus.evaluate((icon) => icon.scrollIntoView({ block: 'center' }));
-    // hover() waits until the icon stops moving: if it moved away from under
+    // Wait until no drawer moves anymore: if the icon moved away from under
     // the pointer, mouseleave would cancel the long-press
+    await expect(sample.actionDrawer).toHaveCount(1);
+    await expect(sample.actionDrawer).toHaveAttribute('data-at-rest', 'true');
     // The click catcher overlays the icon, so hover that
     await page
       .locator('.header-action-drawer__ff-click-catcher-container', { has: plus })
@@ -39,6 +41,114 @@ test.describe('Header actions', () => {
     const original = titles.indexOf('Text editors');
     expect(titles.slice(original, original + 3)).toEqual(['Text editors', 'Emacs', 'Text editors']);
     await expect(page.getByTestId('titleLineInput')).toHaveCount(0);
+  });
+
+  // Touch screens: the browser follows a touch with mouse events and a
+  // click, which must not also run the tap action after a long-press.
+  // Chromium only: touches that are held need the DevTools protocol.
+  test.describe('long-press with a finger', () => {
+    test.skip(({ browserName }) => browserName !== 'chromium', 'Needs the DevTools protocol');
+
+    const fingerOn = async (page) => {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+      const touch = (type, x, y) =>
+        cdp.send('Input.dispatchTouchEvent', {
+          type,
+          touchPoints: type === 'touchEnd' ? [] : [{ x, y }],
+        });
+      return {
+        down: (x, y) => touch('touchStart', x, y),
+        move: (x, y) => touch('touchMove', x, y),
+        up: () => touch('touchEnd'),
+      };
+    };
+
+    // Selects `title` and returns the middle of the icon `testId` once the
+    // drawer has stopped moving
+    const iconCenter = async (page, sample, title, testId) => {
+      await sample.select(title);
+      const drawer = page.getByTestId('header-action-drawer');
+      await expect(drawer).toHaveCount(1);
+      await expect(drawer).toHaveAttribute('data-at-rest', 'true');
+      const icon = page.getByTestId(testId);
+      await icon.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+      const box = await icon.boundingBox();
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
+
+    const count = async (sample) => (await sample.titles()).filter((t) => t === 'Tables').length;
+
+    test('duplicates without also adding a new header', async ({ page, sample }) => {
+      const finger = await fingerOn(page);
+      const { x, y } = await iconCenter(page, sample, 'Tables', 'header-action-plus');
+
+      await finger.down(x, y);
+      await expect.poll(() => count(sample)).toBe(2);
+      await finger.up();
+
+      await page.waitForTimeout(500);
+      expect(await count(sample)).toBe(2);
+      await expect(page.getByTestId('titleLineInput')).toHaveCount(0);
+    });
+
+    test('runs the action of the next icon that is tapped', async ({ page, sample }) => {
+      const finger = await fingerOn(page);
+      const { x, y } = await iconCenter(page, sample, 'Tables', 'header-action-plus');
+
+      await finger.down(x, y);
+      await expect.poll(() => count(sample)).toBe(2);
+      await finger.up();
+      await page.waitForTimeout(500);
+
+      // An icon without a long-press action
+      const tags = await page.getByTestId('drawer-action-tags').boundingBox();
+      await finger.down(tags.x + tags.width / 2, tags.y + tags.height / 2);
+      await finger.up();
+
+      await expect(page.getByTestId('tags-editor-modal-title')).toBeVisible();
+    });
+
+    test('does not duplicate when the finger moves away', async ({ page, sample }) => {
+      const finger = await fingerOn(page);
+      const { x, y } = await iconCenter(page, sample, 'Tables', 'header-action-plus');
+
+      await finger.down(x, y);
+      for (let step = 1; step <= 5; step++) {
+        await finger.move(x - step * 30, y);
+      }
+      await page.waitForTimeout(1000);
+      await finger.up();
+
+      expect(await count(sample)).toBe(1);
+    });
+
+    test('does not duplicate when the finger scrolls the page', async ({ page, sample }) => {
+      const finger = await fingerOn(page);
+      // Opened, so that the page is long enough to scroll
+      await sample.expand('Actions');
+      const { x, y } = await iconCenter(page, sample, 'Tables', 'header-action-plus');
+
+      await finger.down(x, y);
+      // A slow drag, as when scrolling
+      for (let step = 1; step <= 12; step++) {
+        await finger.move(x, y - step * 10);
+        await page.waitForTimeout(50);
+      }
+      await page.waitForTimeout(600);
+      await finger.up();
+
+      expect(await count(sample)).toBe(1);
+    });
+  });
+
+  test('tapping refile opens the refile dialog', async ({ page, sample }) => {
+    await sample.select('Tables');
+
+    await sample.action('org-refile');
+
+    await expect(page.locator('.agenda__title', { hasText: 'Refile' })).toBeVisible();
+    await expect(sample.header('Tables')).toBeVisible();
   });
 
   test('add a note adds a time-stamped note to the header', async ({ page, sample }) => {

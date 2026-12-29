@@ -1,0 +1,8 @@
+{{ printf "<?xml version=\"1.0\" encoding=\"utf-8\"?>" | safeHTML }}
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>{{ site.BaseURL }}</loc></url>
+  <url><loc>{{ "documentation.html" | absURL }}</loc></url>
+  {{- range site.RegularPages }}
+  <url><loc>{{ .Permalink }}</loc></url>
+  {{- end }}
+</urlset>

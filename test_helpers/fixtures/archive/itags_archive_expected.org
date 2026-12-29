@@ -1,0 +1,15 @@
+#    -*- mode: org -*-
+
+
+Archived entries from file /todo.org
+
+
+* C                                                                       :c:
+:PROPERTIES:
+:ARCHIVE_TIME: 2026-12-14 Mon 10:00
+:ARCHIVE_FILE: /todo.org
+:ARCHIVE_OLPATH: A/B
+:ARCHIVE_CATEGORY: todo
+:ARCHIVE_ITAGS: a b ft
+:END:
+body

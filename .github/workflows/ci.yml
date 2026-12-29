@@ -22,6 +22,7 @@ jobs:
     outputs:
       app: ${{ steps.select.outputs.app }}
       docs: ${{ steps.select.outputs.docs }}
+      site: ${{ steps.select.outputs.site }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -102,7 +103,9 @@ jobs:
           key: playwright-${{ runner.os }}-${{ matrix.browser }}-${{ hashFiles('yarn.lock') }}
       - name: Install Playwright Browser
         if: needs.changes.outputs.app != 'false'
-        run: npx playwright install --with-deps ${{ matrix.browser }}
+        run: |
+          ./bin/ci_install.sh ./node_modules/.bin/playwright install-deps ${{ matrix.browser }}
+          npx playwright install ${{ matrix.browser }}
       - name: Run E2E Tests
         if: needs.changes.outputs.app != 'false'
         env:
@@ -124,9 +127,23 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install Documentation Dependencies
-        run: sudo apt-get update -yq && sudo apt-get install -yq pandoc emacs
+        run: ./bin/ci_install.sh sh -c 'apt-get update -yq && apt-get install -yq pandoc emacs'
       - name: Compile documentation
         run: ./bin/compile_doc.sh
+
+  site:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.site != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Hugo
+        run: ./bin/ci_install.sh sh -c 'apt-get update -yq && apt-get install -yq hugo'
+      - name: Build static pages
+        run: ./bin/compile_site.sh
+      - name: Test .htaccess
+        run: ./bin/test_htaccess.sh
 
   # The deploys run only for an explicit 'true' and only when every job they
   # need succeeded. Each records the deployed commit in a marker file on the
@@ -151,7 +168,7 @@ jobs:
           node-version-file: .nvmrc
           cache: yarn
       - name: Install dependencies
-        run: sudo apt-get update -yq && sudo apt-get install -yq lftp
+        run: ./bin/ci_install.sh sh -c 'apt-get update -yq && apt-get install -yq lftp'
       - name: Deploy to https://organice.200ok.ch
         run: ./bin/compile_and_upload.sh
       - name: Record deployed commit in deployed-app.sha
@@ -170,11 +187,32 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install dependencies
-        run: sudo apt-get update -yq && sudo apt-get install -yq lftp pandoc emacs
+        run: ./bin/ci_install.sh sh -c 'apt-get update -yq && apt-get install -yq lftp pandoc emacs'
       - name: Deploy documentation to https://organice.200ok.ch/documentation.html
         run: ./bin/compile_doc_and_upload.sh
       - name: Record deployed commit in deployed-docs.sha
         run: ./bin/ci_upload_marker.sh deployed-docs.sha
+
+  # Also uploads .htaccess, the server rules for the whole host. The `site` job
+  # tests them first.
+  deploy-prod-site:
+    if: needs.changes.outputs.site == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/master'
+    needs: [changes, site]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency: deploy-prod-site
+    env:
+      FTP_HOST: ${{ secrets.FTP_HOST }}
+      FTP_USER: ${{ secrets.FTP_USER }}
+      FTP_PASSWD: ${{ secrets.FTP_PASSWD }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install dependencies
+        run: ./bin/ci_install.sh sh -c 'apt-get update -yq && apt-get install -yq lftp hugo'
+      - name: Deploy static pages and .htaccess to https://organice.200ok.ch
+        run: ./bin/compile_site_and_upload.sh
+      - name: Record deployed commit in deployed-site.sha
+        run: ./bin/ci_upload_marker.sh deployed-site.sha
 
   deploy-stage:
     # Staging deployments are free of linting and test checks, so that we can
@@ -197,8 +235,10 @@ jobs:
           node-version-file: .nvmrc
           cache: yarn
       - name: Install dependencies
-        run: sudo apt-get update -yq && sudo apt-get install -yq lftp pandoc gvfs emacs
+        run: ./bin/ci_install.sh sh -c 'apt-get update -yq && apt-get install -yq lftp pandoc gvfs emacs hugo'
       - name: Deploy to https://staging.organice.200ok.ch
         run: ./bin/compile_and_upload.sh
       - name: Deploy documentation to https://staging.organice.200ok.ch/documentation.html
         run: ./bin/compile_doc_and_upload.sh
+      - name: Deploy static pages and .htaccess to https://staging.organice.200ok.ch
+        run: ./bin/compile_site_and_upload.sh

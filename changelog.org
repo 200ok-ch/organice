@@ -7,6 +7,49 @@ All user visible changes to organice will be documented in this file.
 
 When there are updates to the changelog, you will be notified and see a 'gift' icon appear on the top right corner.
 
+* [2026-12-29 Tue]
+** Added
+*** Archive a header
+    - Swipe a header left and tap Archive to move it and its subheaders from =todo.org= to =todo.org_archive=, like =org-archive-subtree-default= in Emacs.
+    - Undo brings back the header you archived last.
+    - PR: https://github.com/200ok-ch/organice/pull/1164
+*** iOS app and Chrome on Android: the phone vibrates when a long-press or swipe takes effect
+    - PR: https://github.com/200ok-ch/organice/pull/1168
+** Changed
+*** New landing page at https://organice.200ok.ch, and a small welcome screen in the app
+    - When you are signed in, https://organice.200ok.ch still takes you to your files.
+    - Signed-out users of the iOS app and of self-hosted instances see the welcome screen instead of the landing page.
+    - PR: https://github.com/200ok-ch/organice/pull/1176
+*** The privacy policy is rewritten and linked in the settings
+    - PR: https://github.com/200ok-ch/organice/pull/1176
+*** Swiping a header left shows Archive and Delete
+    - Only a swipe all the way to the left still deletes right away.
+    - A swipe now counts from where it starts, not from the edge of the screen.
+    - PR: https://github.com/200ok-ch/organice/pull/1169
+*** Undo and redo sync every file they change, like any other edit
+    - If a file was changed elsewhere, organice asks instead of overwriting it.
+    - The undo history starts again when any file is loaded, pulled or created.
+    - PR: https://github.com/200ok-ch/organice/pull/1165
+** Fixed
+*** Edits during a sync no longer overwrite changes made elsewhere
+    - PR: https://github.com/200ok-ch/organice/pull/1165
+*** Pressing the sync button while a sync is running no longer overwrites newer changes
+    - PR: https://github.com/200ok-ch/organice/pull/1164
+*** GitLab and WebDAV: a save that fails shows an error
+    - organice no longer takes the changes for saved, and tries to save them again.
+    - PR: https://github.com/200ok-ch/organice/pull/1164
+*** Long-pressing an icon with a finger no longer also taps it
+    - Moving the finger or scrolling no longer counts as a long-press.
+    - PR: https://github.com/200ok-ch/organice/pull/1164
+*** Unsaved changes in files that are not open are saved when organice starts or returns to the foreground
+    - PR: https://github.com/200ok-ch/organice/pull/1164
+*** Changes made elsewhere while organice syncs are no longer overwritten: organice asks
+    - WebDAV servers on another domain need to allow the header =If-Match=.
+    - PR: https://github.com/200ok-ch/organice/pull/1172
+*** No more false sync conflicts when the clocks of server and device differ
+    - See https://github.com/200ok-ch/organice/issues/1125
+    - PR: https://github.com/200ok-ch/organice/pull/1172
+
 * [2026-12-14 Mon]
 ** Added
 *** Open links to emails in Apple Mail

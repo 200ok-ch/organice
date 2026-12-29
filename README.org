@@ -174,7 +174,8 @@ Turn on "Notifications" in the settings.
   (configurable). Tapping the notification opens the heading.
 - Items without a time are summarised once a day at 08:00
   (configurable), together with overdue TODOs.
-- Done items and files excluded from the agenda are left out.
+- Done items and files excluded from the agenda are left out, and so are
+  archive files, unless you turn on "Include in Agenda?" for them.
 
 Notifications are planned while organice is open, from the files
 loaded on the device. A task changed elsewhere keeps its old
@@ -274,14 +275,11 @@ Following that, if you start modifying your Org file when offline,
 organice will recognize that you are offline and queue up the
 synchronization until you are online again.
 
-organice also understands when it's local Org file is outdated
-compared to the upstream file and will ask you what you want to do -
-pull the one from the synchronization back-end, push the one from
-organice or cancel. This happens when you made changes to your file on
-at least two machines at the same time without synchronizing them in
-the meantime. For this, we recommend putting your Org file under
-version control which is the idiomatic solution for changing text
-based files on multiple machines in parallel.
+When you change a file on at least two machines without synchronizing
+in the meantime, organice asks you which version to keep, see [[#sync_conflicts][Sync
+conflicts]]. If this happens often, we recommend putting your Org file
+under version control which is the idiomatic solution for changing
+text based files on multiple machines in parallel.
 
 ** Offline Support
    :PROPERTIES:
@@ -317,13 +315,15 @@ leaves your device, except through your own synchronization back-end.
 *IndexedDB* (database =organice=, object store =files=) holds the local
 copies of your Org files. There is one record per file:
 
-| Field        | Purpose                                                         |
-|--------------+-----------------------------------------------------------------|
-| =path=       | Path of the file in the synchronization back-end                |
-| =contents=   | Full text of the file                                           |
-| =isDirty=    | Whether the copy has changes that are not synchronized yet      |
-| =lastSyncAt= | Last synchronization; decides between push, pull and asking you |
-| =updatedAt=  | Time the record was last written                                |
+| Field               | Purpose                                                                     |
+|---------------------+-----------------------------------------------------------------------------|
+| =path=              | Path of the file in the synchronization back-end                            |
+| =contents=          | Full text of the file                                                       |
+| =isDirty=           | Whether the copy has changes that are not synchronized yet                  |
+| =syncedContents=    | Text at the last synchronization; decides between push, pull and asking you |
+| =unconfirmedPushes= | Texts sent to the back-end without an answer so far                         |
+| =lastSyncAt=        | Time of the last synchronization                                            |
+| =updatedAt=         | Time the record was last written                                            |
 
 Contents and the =isDirty= flag are always written together. IndexedDB
 may use a large share of the device's free space. Should it ever run
@@ -356,6 +356,29 @@ The settings show an overview of the storage organice uses (section
 "Storage"), including the largest localStorage entries and any writes
 that failed since organice was started. Signing out deletes everything
 organice stored in your browser.
+
+** Sync conflicts
+   :PROPERTIES:
+   :CUSTOM_ID: sync_conflicts
+   :END:
+
+organice asks you what to do when a file has changes that are not
+synchronized yet, and the file on the synchronization back-end has
+changed as well since the last synchronization:
+
+- *Pull latest version from server* replaces the file in organice.
+  Your changes since the last synchronization are lost.
+- *Overwrite server version* replaces the file on the back-end with
+  the one in organice. This covers the version that organice asked
+  about: if the file changes once more before you press the button,
+  organice asks again.
+- *Cancel sync* changes nothing. Your changes stay in organice, and it
+  asks again on the next synchronization.
+
+The back-end checks once more when it saves: a file that changed while
+organice was uploading is not overwritten, organice asks instead. Not
+every WebDAV server can do this, and some need a setting for it, see
+[[#webdav_conditional_uploads][Protecting changes made during an upload]].
 
 ** Multi file support
    :PROPERTIES:
@@ -402,6 +425,82 @@ from these links:
   resolve them: queries (=mu4e:query:...=, =notmuch-search:...=),
   threads (=notmuch:thread:...=), folders (=gnus:GROUP=) and Gnus
   article numbers (=gnus:GROUP#1234=).
+
+** Swipe actions
+   :PROPERTIES:
+   :CUSTOM_ID: swipe_actions
+   :END:
+
+Swipe a header sideways, with the finger or the mouse:
+
+- *Right*, until the background turns green: advances the TODO state.
+- *Left, a little*: shows the buttons *Archive* (see [[#archiving][Archiving]]) and
+  *Delete*. Tap anywhere else, scroll, or swipe right to hide them.
+- *Left, all the way*, until *Delete* covers the whole gap: deletes the
+  header.
+
+The action runs when you let go; move back first to cancel. Deleting and
+archiving can be undone.
+
+On a touch screen, don't start at the very left edge of the screen:
+swipes from there are left to the back gesture of iOS. With "reduce
+motion" enabled in the system settings, headers don't slide.
+
+** Archiving
+   :PROPERTIES:
+   :CUSTOM_ID: archiving
+   :END:
+
+Swipe a header left and tap *Archive* (see [[#swipe_actions][Swipe actions]]) to
+archive the header and its subheaders, like
+=org-archive-subtree-default= (=C-c C-x C-a=) in Emacs with the default
+settings: the subtree always moves to the end of =<file>_archive= in
+the same folder, =todo.org_archive= for =todo.org=. The
+[[https://organice.200ok.ch/sample][interactive tutorial]] lets you try it.
+
+The archived header becomes a top-level header; its subheaders move up
+with it. As in Emacs, the properties =ARCHIVE_TIME=, =ARCHIVE_FILE=,
+=ARCHIVE_OLPATH= (the parent headers), =ARCHIVE_CATEGORY=,
+=ARCHIVE_TODO= and =ARCHIVE_ITAGS= (the inherited tags) record where it
+came from.
+
+- Archiving needs a connection, also when organice keeps an offline
+  copy of the archive file. organice creates the archive file when there
+  is none.
+- If the archive file cannot be loaded or saved, or was changed both
+  here and on the server, organice shows "Not archived" with the reason
+  and changes nothing.
+- organice saves the archive file first, then the file the header came
+  from. Until that second file is saved, the header is in both files on
+  the server.
+- Undo puts the header back, redo archives it again. In most cases, only
+  the last archive action can be undone, and no change before it.
+- Undo saves both files at the same time. If the file the header came
+  from cannot be saved, the header is only in organice until the next
+  sync.
+
+*Undo can lose the header if the file it came from was changed
+elsewhere in the meantime.* organice then reports a sync conflict for
+that file. "Pull latest version from server" discards the header,
+because undo has already removed it from the archive file. "Overwrite
+server version" keeps the header, but discards the changes made
+elsewhere.
+
+** Haptic feedback
+   :PROPERTIES:
+   :CUSTOM_ID: haptic_feedback
+   :END:
+
+In the [[#ios_app][iOS app]] and in Chrome on Android, the phone vibrates briefly when
+
+- a long-press picks up a header, and when you drop it in a new place,
+- a long-press on the plus icon duplicates a header,
+- a [[#swipe_actions][swipe]] has gone far enough that letting go advances the TODO state
+  or deletes the header.
+
+Chrome vibrates only after your first tap on the page. Safari on iOS
+can't vibrate, also when organice is on the home screen. To turn the
+vibration off, use the settings of your phone.
 
 * Customization
   :PROPERTIES:
@@ -622,8 +721,11 @@ yarn test
 End-to-end tests are written with [[https://playwright.dev/][Playwright]] and test the application in real browsers.
 
 #+BEGIN_SRC shell
-# Run all E2E tests (Chromium, Firefox, WebKit, Mobile)
+# Run the E2E tests in Chromium (the local default)
 yarn test:e2e
+
+# Run all browsers (Chromium, Firefox, WebKit, Mobile), as CI does
+E2E_ALL=1 yarn test:e2e
 
 # Run specific browser
 yarn test:e2e --project=chromium
@@ -638,7 +740,11 @@ yarn test:e2e:report
 yarn test:all
 #+END_SRC
 
-E2E tests are located in the ~e2e/~ directory. See ~e2e/README.md~ for detailed E2E testing documentation.
+Locally, =yarn test:e2e= runs only the =chromium= and =chromium-authenticated= projects with 2 workers and is stopped after 5 minutes (30 minutes with =E2E_ALL=1=), so that the tests don't overload your machine. The other browsers (=firefox=, =webkit=, =Mobile Chrome=, =Mobile Safari=) run in CI, or locally with =E2E_ALL=1=.
+
+Every checkout starts its own development server on its own port between 3100 and 3999, derived from the path of the checkout, so that several checkouts can run their tests side by side. Set =E2E_PORT= to use a different port, for example when two checkouts get the same one. A run never reuses a server that is already running. A second run in the same checkout while the first is still running is refused with an error that the port is already used; wait until the first run has finished. The refused run still clears =test-results/=, so check with =pgrep -fl playwright= before you start a run.
+
+E2E tests are located in the ~e2e/~ directory. See ~e2e/README.org~ for detailed E2E testing documentation.
 
 *** Search
 :PROPERTIES:
@@ -1102,8 +1208,8 @@ For https://organice.200ok.ch we've opted to:
 
 - Use the modern HTML5 history API with [[https://github.com/ReactTraining/react-router/blob/master/packages/react-router-dom/docs/api/BrowserRouter.md][BrowserRouter]]
 - Not configure a back-end for isomorphic routing, because it would
-  complicate application and deployment unnecessarily (SEO is a
-  non-issue for organice)
+  complicate application and deployment unnecessarily. Search engines
+  get the static [[#landing_page][landing page]] instead.
 - Use good old [[https://httpd.apache.org/][Apache Webserver]] for hosting the compiled static assets
 
 Therefore configuring a catchall is as easy as setting up a
@@ -1122,6 +1228,37 @@ N.B.: If you're using WebDAV as a sync back-end, and the =RewriteRule= is
 allowed to apply to a WebDAV directory, it will break PUT requests to
 upload new files! [[https://organice.200ok.ch/documentation.html#webdav_apache_rewrite_engine][Here's documentation]] on how to configure both
 features together correctly.
+
+** Landing page
+   :PROPERTIES:
+   :CUSTOM_ID: landing_page
+   :END:
+
+https://organice.200ok.ch/ shows a static landing page that is not part
+of the app. When you host organice yourself, you don't need it: signed-out
+users then see the welcome screen of the app at =/=.
+
+The landing page and the privacy policy are in =site/=, built with
+[[https://gohugo.io/][Hugo]] (extended edition):
+
+#+BEGIN_SRC shell
+bin/compile_site.sh          # build into site/public/
+hugo server --source site    # preview while editing
+#+END_SRC
+
+The pages are uploaded into the same directory as the app. The app keeps
+=/index.html=, the landing page is =/home.html=. The =.htaccess= file of
+the repository decides who gets what:
+
+- =/= without a query string shows the landing page. A script in it sends
+  signed-in users on to =/index.html=, the app.
+- Every other address shows the app, also =/?code=...= (the return from a
+  Dropbox or GitLab sign-in) and =/?captureFile=...= ([[#capture_templates][capturing]]).
+- As long as =home.html= does not exist, =/= shows the app.
+
+CI tests =.htaccess= with =bin/test_htaccess.sh= and uploads it with the
+pages. To turn the landing page off, delete =home.html= on the server; the
+next deploy of the pages brings it back.
 
 * Contrib
   :PROPERTIES:

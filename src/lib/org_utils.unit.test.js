@@ -26,6 +26,7 @@ import {
   getTable,
   getSelectedTable,
   getTableCell,
+  isHeaderInPlace,
 } from './org_utils';
 
 describe('Extracting and computing property names and values', () => {
@@ -311,5 +312,26 @@ describe('Table Functions', () => {
     };
     const actualTableCell = getTableCell(testCellArguments, testStore.getState());
     expect(actualTableCell.equals(testTableCell)).toBeTruthy();
+  });
+});
+
+describe('isHeaderInPlace', () => {
+  const headers = parseOrg('* A\n* B\n** Subheader of B\n* C\n').get('headers');
+  const [a, b, , c] = headers.map((header) => header.get('id')).toArray();
+
+  test('is true right before or after the target', () => {
+    expect(isHeaderInPlace(headers, a, b, 'before')).toBe(true);
+    expect(isHeaderInPlace(headers, b, a, 'after')).toBe(true);
+  });
+
+  test('is true when only subheaders are in between', () => {
+    expect(isHeaderInPlace(headers, b, c, 'before')).toBe(true);
+    expect(isHeaderInPlace(headers, c, b, 'after')).toBe(true);
+  });
+
+  test('is false when the header would move', () => {
+    expect(isHeaderInPlace(headers, a, b, 'after')).toBe(false);
+    expect(isHeaderInPlace(headers, c, b, 'before')).toBe(false);
+    expect(isHeaderInPlace(headers, a, c, 'before')).toBe(false);
   });
 });

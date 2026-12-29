@@ -107,7 +107,7 @@ test.describe('WebDAV Mock Tests', () => {
       const signOutButton = page.locator('button:has-text("Sign out")');
       await signOutButton.click();
 
-      // Verify we're back on the landing page
+      // Verify we're back on the welcome screen
       await expect(page).toHaveURL('/', { timeout: 10000 });
       await expect(page.locator('.file-browser-container')).not.toBeVisible();
     });
@@ -217,8 +217,8 @@ test.describe('WebDAV Mock Tests', () => {
       await page.fill('#input-webdav-password', 'wrongpass');
       await page.click('text=Sign-in');
 
-      // A rejected login signs out again and returns to the landing page
-      await expect(page.getByTestId('landing-sign-in-hero')).toBeVisible();
+      // A rejected login signs out again and returns to the welcome screen
+      await expect(page.getByTestId('welcome-sign-in')).toBeVisible();
       await expect
         .poll(() => page.evaluate(() => localStorage.getItem('authenticatedSyncService')))
         .toBeNull();

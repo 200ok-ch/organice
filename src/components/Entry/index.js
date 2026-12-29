@@ -10,8 +10,7 @@ import { List, Set } from 'immutable';
 import _ from 'lodash';
 import classNames from 'classnames';
 
-import { changelogHash, STATIC_FILE_PREFIX } from '../../lib/org_utils';
-import PrivacyPolicy from '../PrivacyPolicy';
+import { changelogHash, STATIC_FILE_PREFIX, unsyncedFilePaths } from '../../lib/org_utils';
 import HeaderBar from '../HeaderBar';
 import FileBrowser from '../FileBrowser';
 import LoadingIndicator from '../LoadingIndicator';
@@ -185,7 +184,6 @@ class Entry extends PureComponent {
           ) : (
             <Switch>
               {shouldRedirectToCapturePath && <Redirect to={pendingCapturePath} />}
-              <Route path="/privacy-policy" exact component={PrivacyPolicy} />
               <Route path="/file/:path+" render={this.renderFile} />
               <Route path="/files/:path*" render={this.renderFileBrowser} />
               <Route path="/sample" exact={true} render={this.renderSampleFile} />
@@ -216,7 +214,11 @@ const mapStateToProps = (state) => {
   const loadedFiles = Set.fromKeys(files);
   const fileIsLoaded = (path) => loadedFiles.includes(path);
   const filesToLoad = filesToLoadOnStartup.filter((path) => !fileIsLoaded(path));
-  const filesToSync = filesToLoadOnStartup.filter((path) => fileIsLoaded(path));
+  const filesToSync = filesToLoadOnStartup
+    .filter((path) => fileIsLoaded(path))
+    .toOrderedSet()
+    .union(unsyncedFilePaths(files))
+    .toList();
   const hasDirtyFiles = !!files.find((file) => file.get('isDirty'));
   return {
     path,

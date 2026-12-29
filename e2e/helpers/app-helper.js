@@ -39,7 +39,7 @@ class AppHelper {
    *
    * This method ensures that:
    * - DOM load state is reached (not networkidle - more reliable)
-   * - Either org-file-container is visible OR landing page content is visible
+   * - Either org-file-container is visible OR the welcome screen is visible
    *
    * Use this at the start of tests or after navigation to ensure the app
    * is ready before interacting with elements.
@@ -58,7 +58,7 @@ class AppHelper {
     // Wait for page load (not networkidle - more reliable in CI)
     await this.page.waitForLoadState('load', { timeout });
 
-    // Wait for either the org file container OR landing page content to be visible
+    // Wait for either the org file container OR the welcome screen to be visible
     // This indicates the React app has rendered and is ready
     await this.page.waitForSelector('[data-testid="org-file-container"], a[href^="/"]', {
       state: 'attached',
@@ -107,21 +107,21 @@ class AppHelper {
   }
 
   /**
-   * Waits for the landing page to be ready.
+   * Waits for the welcome screen to be ready.
    *
-   * Similar to waitForAppReady but for the landing/login page which doesn't
+   * Similar to waitForAppReady but for the welcome screen which doesn't
    * have the org-file-container element.
    *
    * @param {Object} options - Optional configuration
    * @param {number} options.timeout - Maximum time to wait in milliseconds (default: environment-aware)
    * @returns {Promise<void>}
    */
-  async waitForLandingReady(options = {}) {
+  async waitForWelcomeReady(options = {}) {
     const { timeout = this._getDefaultTimeout() } = options;
 
     await this.page.waitForLoadState('load', { timeout });
 
-    // Wait for landing page links or file list to be present
+    // Wait for the links of the welcome screen or a file list to be present
     await this.page.waitForSelector('a[href^="/"], .component-browser-sync__file-list', {
       state: 'attached',
       timeout,

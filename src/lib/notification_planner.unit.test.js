@@ -261,6 +261,18 @@ describe('notification planner', () => {
       expect(plan(contents, { fileSettings })).toHaveLength(6);
     });
 
+    test('archive files', () => {
+      expect(plan({ '/todo.org_archive': '* TODO A\n  SCHEDULED: <2026-12-01 Tue>\n' })).toEqual(
+        []
+      );
+    });
+
+    test('nothing of an archive file included through its agenda setting', () => {
+      const contents = { '/todo.org_archive': '* TODO A\n  SCHEDULED: <2026-12-08 Tue>\n' };
+      const fileSettings = fromJS([{ path: '/todo.org_archive', includeInAgenda: true }]);
+      expect(plan(contents, { fileSettings })).toHaveLength(6);
+    });
+
     test('static files', () => {
       expect(
         plan({ organice_internal_sample: '* TODO A\n  SCHEDULED: <2026-12-08 Tue>\n' })

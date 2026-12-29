@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="{{ site.LanguageCode }}">
+  <head>
+    <meta charset="utf-8">
+    {{- block "head" . }}{{ end }}
+    {{- /* Not .Permalink for the landing page: it is built as /home.html and served as / */}}
+    {{- $url := cond .IsHome site.BaseURL .Permalink }}
+    {{- $title := cond .IsHome .Title (printf "%s - organice" .Title) }}
+    {{- $description := .Description | default site.Params.description }}
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ $title }}</title>
+    <meta name="description" content="{{ $description }}">
+    <link rel="canonical" href="{{ $url }}">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="organice">
+    <meta property="og:title" content="{{ $title }}">
+    <meta property="og:description" content="{{ $description }}">
+    <meta property="og:url" content="{{ $url }}">
+    {{- with resources.Get "images/screenshot-wide.png" }}
+    <meta property="og:image" content="{{ (.Resize "1200x png").Permalink }}">
+    {{- end }}
+    <meta name="theme-color" content="#fdf6e3" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#002b36" media="(prefers-color-scheme: dark)">
+    <link rel="icon" href="/favicon.ico">
+    {{- with resources.Get "css/site.css" | minify | fingerprint }}
+    <link rel="stylesheet" href="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}">
+    {{- end }}
+  </head>
+  <body>
+    <header class="top">
+      <a class="brand" href="/">
+        {{- with resources.Get "images/organice.svg" }}
+        <img src="{{ .RelPermalink }}" alt="" width="40" height="40">
+        {{- end }}
+        organice
+      </a>
+      <nav>
+        <a href="/documentation.html">Documentation</a>
+        <a href="https://github.com/200ok-ch/organice">Code</a>
+        <a href="https://github.com/sponsors/200ok-ch">Sponsor</a>
+        <a class="button" href="/sign_in">Sign in</a>
+      </nav>
+    </header>
+    <main>
+      {{- block "main" . }}{{ end }}
+    </main>
+    <footer>
+      <p>
+        <a href="https://200ok.ch">200ok GmbH</a>, Glarus, Switzerland<br>
+        <a href="mailto:info@200ok.ch">info@200ok.ch</a> ·
+        <a href="tel:+41764050567">+41 76 405 05 67</a>
+      </p>
+      <p>
+        <a href="/privacy-policy.html">Privacy policy</a> ·
+        <a href="/documentation.html">Documentation</a> ·
+        <a href="https://github.com/200ok-ch/organice">GitHub</a> ·
+        <a href="https://200ok.ch/atom.xml">Blog feed</a>
+      </p>
+    </footer>
+  </body>
+</html>

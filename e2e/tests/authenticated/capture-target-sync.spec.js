@@ -106,12 +106,13 @@ test.describe('Capture target sync', () => {
 
     await expect.poll(() => readLocalCopy(page, '/b.org'), { timeout: 10000 }).toContain('* Inbox');
 
-    const captureUrl = new URL('/', 'http://localhost:3000');
-    captureUrl.searchParams.set('captureTemplateName', 'Inbox to B');
-    captureUrl.searchParams.set('captureContent', 'Saved from capture');
-    captureUrl.searchParams.set('captureFile', '/a.org');
+    const captureParams = new URLSearchParams({
+      captureTemplateName: 'Inbox to B',
+      captureContent: 'Saved from capture',
+      captureFile: '/a.org',
+    });
 
-    await page.goto(`${captureUrl.pathname}${captureUrl.search}`, { waitUntil: 'load' });
+    await page.goto(`/?${captureParams}`, { waitUntil: 'load' });
 
     await expect(page.locator('.org-file-container')).toBeVisible({ timeout: 20000 });
     await expect

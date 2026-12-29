@@ -11,6 +11,12 @@ import { dateForTimestamp } from './timestamps';
 
 export const STATIC_FILE_PREFIX = 'organice_internal_';
 
+/** The paths of the loaded files with unsynced edits, e.g. an archive file that is not open. */
+export const unsyncedFilePaths = (files) =>
+  files
+    .filter((file, path) => file.get('isDirty') && !path.startsWith(STATIC_FILE_PREFIX))
+    .keySeq();
+
 function generateHash(list) {
   return new Promise((resolve, reject) => {
     if (crypto.subtle) {
@@ -89,6 +95,16 @@ export const subheadersOfHeaderWithId = (headers, headerId) => {
 
 export const numSubheadersOfHeaderWithId = (headers, headerId) =>
   subheadersOfHeaderWithId(headers, headerId).size;
+
+// Whether the header already is right before or after the target, a
+// header of the same level (`position` is 'before' or 'after').
+export const isHeaderInPlace = (headers, headerId, targetId, position) => {
+  const [first, second] = position === 'before' ? [headerId, targetId] : [targetId, headerId];
+  const firstTreeSize = 1 + numSubheadersOfHeaderWithId(headers, first);
+  return (
+    indexOfHeaderWithId(headers, first) + firstTreeSize === indexOfHeaderWithId(headers, second)
+  );
+};
 
 export const directParentOfHeaderWithId = (headers, headerId) => {
   const { header, headerIndex } = indexAndHeaderWithId(headers, headerId);
@@ -827,6 +843,22 @@ export const getTodoKeywordSetsAsFlattenedArray = (state) => {
 
 /** Regular expression of file extensions to validate a filename. */
 export const orgFileExtensions = /\.org(_archive)?$/;
+
+/** '[[https://example.com][Bob]]' -> 'Bob'; a link without a description becomes its target. */
+export const replaceLinksWithDescription = (text) =>
+  text.replace(/\[\[([^\]]*)\](?:\[([^\]]*)\])?\]/g, (_match, link, description) =>
+    description === undefined ? link : description
+  );
+
+/** The archive file of `path`, like the Emacs default `org-archive-location` (`%s_archive::`). */
+export const archivePathFor = (path) => `${path}_archive`;
+
+/** The first line Emacs writes into an empty archive file (`org-insert-mode-line-in-empty-file`). */
+export const ARCHIVE_FILE_MODE_LINE = '#    -*- mode: org -*-';
+
+/** What Emacs writes into a new archive file of `path` (`org-archive-file-header-format`). */
+export const archiveFilePreamble = (path) =>
+  `${ARCHIVE_FILE_MODE_LINE}\n\n\nArchived entries from file ${path}\n\n`;
 
 const addBreadcrumbs = (headers, breadcrumbs, headerId) => {
   const parent = directParentOfHeaderWithId(headers, headerId);

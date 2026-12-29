@@ -1,0 +1,10 @@
+#    -*- mode: org -*-
+
+
+* A
+:PROPERTIES:
+:ARCHIVE_TIME: 2026-12-14 Mon 10:00
+:ARCHIVE_FILE: /todo.org
+:ARCHIVE_CATEGORY: todo
+:END:
+body

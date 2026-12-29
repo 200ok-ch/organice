@@ -4,6 +4,7 @@
 #
 #   app=true|false    tests and app deploy
 #   docs=true|false   documentation build and deploy
+#   site=true|false   build and deploy of the static pages in site/
 #
 # on stdout, ready for $GITHUB_OUTPUT. Explanations go to stderr and to
 # $GITHUB_STEP_SUMMARY.
@@ -11,9 +12,9 @@
 # - pull_request: the files the pull request changes (the checkout is the
 #   merge commit, so HEAD^1 is the base branch).
 # - push to master: the files changed since the commit that is deployed,
-#   as recorded in the marker files deployed-app.sha and deployed-docs.sha
-#   on the production host. Diffing against the deployed commit instead of
-#   the previous push means a run that was cancelled or failed never loses
+#   as recorded in the marker files deployed-app.sha, deployed-docs.sha
+#   and deployed-site.sha on the production host. Diffing against the
+#   deployed commit instead of the previous push means a run that was cancelled or failed never loses
 #   a deploy: the next run deploys its changes, too.
 # - anything else: everything.
 #
@@ -67,7 +68,7 @@ deployed_commit() {
 }
 
 # Prints true or false: whether the files changed between commit $2 and HEAD
-# need the part $1 (app or docs).
+# need the part $1 (app, docs or site).
 needed() {
     local part=$1 base=$2 files classes value
     # --no-renames lists a moved file under its old and its new path, so
@@ -97,11 +98,13 @@ log "Event: ${event:-(none)}, ref: ${ref:-(none)}, HEAD: $(git rev-parse HEAD 2>
 
 app=true
 docs=true
+site=true
 
 if [ "$event" = pull_request ]; then
     if base=$(git rev-parse --verify -q 'HEAD^1'); then
         app=$(needed app "$base")
         docs=$(needed docs "$base")
+        site=$(needed site "$base")
     else
         log "HEAD has no parent: running everything"
     fi
@@ -112,6 +115,9 @@ elif [ "$event" = push ] && [ "$ref" = refs/heads/master ]; then
     if base=$(deployed_commit deployed-docs.sha); then
         docs=$(needed docs "$base")
     fi
+    if base=$(deployed_commit deployed-site.sha); then
+        site=$(needed site "$base")
+    fi
 else
     log "Neither a pull request nor a push to master: running everything"
 fi
@@ -119,8 +125,9 @@ fi
 # Anything but an exact "false" means "run".
 [ "$app" = false ] || app=true
 [ "$docs" = false ] || docs=true
+[ "$site" = false ] || site=true
 
-log "Result: app=$app docs=$docs"
+log "Result: app=$app docs=$docs site=$site"
 printf '```\n' >>"$summary"
 
-printf 'app=%s\ndocs=%s\n' "$app" "$docs"
+printf 'app=%s\ndocs=%s\nsite=%s\n' "$app" "$docs" "$site"

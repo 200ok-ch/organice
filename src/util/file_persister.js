@@ -1,9 +1,11 @@
 import { debounce } from 'lodash';
-import { parseISO, addSeconds } from 'date-fns';
+import { List } from 'immutable';
+import { parseISO } from 'date-fns';
 import { localStorageAvailable } from '../util/settings_persister';
 import { exportOrg } from '../lib/export_org';
 import { parseFile } from '../reducers/org';
 import { STATIC_FILE_PREFIX } from '../lib/org_utils';
+import { contentsOnServer } from '../lib/synced_contents';
 import { recordWriteFailure, safeSetItem } from './local_storage';
 import {
   getAllFileRecords,
@@ -76,7 +78,8 @@ export const saveFileContents = async (state, path, contents) => {
       path,
       contents,
       isDirty: false,
-      lastSyncAt: addSeconds(new Date(), 5).toISOString(),
+      syncedContents: contentsOnServer(contents),
+      lastSyncAt: new Date().toISOString(),
     };
     await putFileRecord(record, { protectedPaths: protectedPathsOf(state) });
   } catch (error) {
@@ -85,7 +88,7 @@ export const saveFileContents = async (state, path, contents) => {
 };
 
 // Stores the file as it is in `state`: contents, dirty flag and sync
-// time together. `onFailure` is called when a copy with unsynced edits
+// state together. `onFailure` is called when a copy with unsynced edits
 // could not be stored, because then the edits only exist in memory.
 const saveFileFromState = (state, path, onFailure) => {
   if (path.startsWith(STATIC_FILE_PREFIX) || !state.org.present.hasIn(['files', path, 'headers'])) {
@@ -102,6 +105,10 @@ const saveFileFromState = (state, path, onFailure) => {
     path,
     contents,
     isDirty,
+    syncedContents: state.org.present.getIn(['files', path, 'syncedContents']),
+    unconfirmedPushes: state.org.present
+      .getIn(['files', path, 'unconfirmedPushes'], List())
+      .toArray(),
     lastSyncAt: lastSyncAt && !isNaN(lastSyncAt) ? lastSyncAt.toISOString() : null,
   };
   persistLegacyIsDirty(isDirty, path);
@@ -113,7 +120,7 @@ const saveFileFromState = (state, path, onFailure) => {
   });
 };
 
-// Stores a file after a successful push.
+// Stores a file right away, when its sync state changed.
 export const saveSyncedFile = (state, path) => saveFileFromState(state, path);
 
 const getDebouncedSaveFunction = () =>
@@ -215,12 +222,23 @@ export const readCachedFiles = async () => {
 };
 
 export const loadCachedFiles = (state, files = []) => {
-  files.forEach(({ path, contents, isDirty, lastSyncAt }) => {
+  files.forEach((record) => {
+    const { path, contents, isDirty, syncedContents, unconfirmedPushes, lastSyncAt } = record;
     if (!contents) return;
     state.org.present = state.org.present.update((org) => parseFile(org, { path, contents }));
     state.org.present = state.org.present.setIn(
       ['files', path, 'lastSyncAt'],
       lastSyncAt ? parseISO(lastSyncAt) : undefined
+    );
+    // Local copies from before organice stored `syncedContents` don't have
+    // it. Without unsynced changes, it is the text of the copy.
+    state.org.present = state.org.present.setIn(
+      ['files', path, 'syncedContents'],
+      syncedContents === undefined && !isDirty ? contentsOnServer(contents) : syncedContents
+    );
+    state.org.present = state.org.present.setIn(
+      ['files', path, 'unconfirmedPushes'],
+      List(unconfirmedPushes)
     );
     state.org.present = state.org.present.setIn(['files', path, 'isDirty'], !!isDirty);
   });

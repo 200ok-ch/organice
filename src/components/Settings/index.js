@@ -17,6 +17,7 @@ import StorageDiagnostics from './StorageDiagnostics';
 import NotificationSettings from './NotificationSettings';
 
 import { isNativeApp } from '../../lib/native_app';
+import { PRIVACY_POLICY_URL } from '../../util/misc';
 
 const Settings = ({
   fontSize,
@@ -436,6 +437,13 @@ const Settings = ({
         <button className="btn settings-btn">
           <ExternalLink href={`${documentationHost}/documentation.html`}>
             Documentation
+            <i className="fas fa-external-link-alt fa-sm" />
+          </ExternalLink>{' '}
+        </button>
+
+        <button className="btn settings-btn">
+          <ExternalLink href={PRIVACY_POLICY_URL}>
+            Privacy policy
             <i className="fas fa-external-link-alt fa-sm" />
           </ExternalLink>{' '}
         </button>
