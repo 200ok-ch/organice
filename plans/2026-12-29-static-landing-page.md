@@ -53,13 +53,42 @@ Agreed with munen on 2026-12-29:
 
 ### Site (`site/`)
 
-- Hugo, own templates and one stylesheet, no theme, no JavaScript framework,
-  no analytics and nothing loaded from other hosts.
+- Hugo, no JavaScript framework, no analytics and nothing loaded from other
+  hosts. Design: see below.
 - `bin/compile_site.sh` builds to `site/public/` and renames `index.html` to
   `home.html`. The app owns `/index.html` in the same directory on the
   server; the script fails if the site would still contain that file.
 - `robots.txt` and `sitemap.xml` (landing page, privacy policy,
   documentation).
+
+### Design
+
+The first version had a design of its own, which munen rejected. The design of
+the old landing page (SB UI Kit Pro) is a paid template that must not be in a
+public repository. Agreed with munen on 2026-12-29:
+
+- Audience: people who want a todo and notes app and will install the iOS
+  app later, not only Org mode users. Org mode gets a short section further
+  down.
+- Template: [Small Apps](https://github.com/themefisher/small-apps-bootstrap)
+  by Themefisher, MIT, commit `f2ef917`. Keep its layout and components.
+  Change only the colours (from the logo and the app) and the grey of the
+  text (contrast).
+- `site/assets/small-apps/` has the copied files and their licences: its
+  SCSS, Bootstrap 4.5.3 (MIT) and Themify Icons. Open Sans and Lora (OFL)
+  come from our server instead of Google.
+- Not copied: the demo pictures (not covered by the MIT licence) and the
+  plugins (jQuery, slick, AOS, fancyBox, which is GPL or paid, maps). A few
+  lines of JavaScript open the menu on phones.
+- Pictures: new screenshots of organice with a Getting Things Done setup
+  (inbox, next, projects, waiting, contexts), and the profile pictures of the
+  quoted users, served from our server.
+- One section says where organice runs, by device and without the word PWA:
+  iOS app (beta), Android home screen, browser on computers.
+- The text names no method: organice is not tied to Getting Things Done, the
+  screenshots only show one way to set it up.
+- The main buttons are the live demo and signing in. The App Store button
+  follows when the app is released.
 
 ### Apache (`.htaccess`)
 

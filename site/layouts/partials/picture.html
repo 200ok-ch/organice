@@ -1,0 +1,5 @@
+{{- /* A screenshot in normal and double resolution: name, width, class, alt, lazy */ -}}
+{{- $image := resources.Get (printf "images/%s.png" .name) }}
+{{- $small := $image.Resize (printf "%dx webp" .width) }}
+{{- $large := $image.Resize (printf "%dx webp" (mul .width 2)) -}}
+<img class="{{ .class }}" src="{{ $small.RelPermalink }}" srcset="{{ $small.RelPermalink }} 1x, {{ $large.RelPermalink }} 2x" width="{{ $small.Width }}" height="{{ $small.Height }}" alt="{{ .alt }}"{{ if .lazy }} loading="lazy"{{ end }}>

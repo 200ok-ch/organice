@@ -4,120 +4,254 @@
     {{- end }}
 {{- end }}
 {{ define "main" }}
-      <section class="hero">
-        <div>
-          <h1>organice is the best way to get stuff done</h1>
-          <p class="lead">
-            Plan work projects, share a shopping list with your partner or prepare a
-            holiday. organice brings your <a href="https://orgmode.org/">Org mode</a> files
-            to your phone and your browser.
-          </p>
-          <p class="actions">
-            <a class="button" href="/sample">Live demo</a>
-            <a class="button secondary" href="/sign_in">Sign in</a>
-          </p>
-          <p class="hint">Free and open source. The demo works without signing up.</p>
+      <section class="section gradient-banner">
+        <div class="shapes-container">
+          {{- range seq 16 }}<div class="shape"></div>{{ end }}
         </div>
-        {{- with resources.Get "images/screenshot-overview.png" }}
-        {{- $small := .Resize "360x webp" }}
-        {{- $large := .Resize "720x webp" }}
-        <img src="{{ $small.RelPermalink }}" srcset="{{ $small.RelPermalink }} 1x, {{ $large.RelPermalink }} 2x"
-             width="{{ $small.Width }}" height="{{ $small.Height }}"
-             alt="organice on a phone, showing an Org file with todos">
-        {{- end }}
-      </section>
-
-      <section class="features">
-        <div>
-          <h2>Plan for anything</h2>
-          <p>
-            Organize your to-do, work, grocery and movie lists. No matter how big or small
-            the task is, organice makes it easy to get it done.
-          </p>
-        </div>
-        <div>
-          <h2>See your agenda anytime</h2>
-          <p>
-            Set schedules and deadlines on your todos, for work or just for fun, and see in
-            the agenda what is next.
-          </p>
-        </div>
-        <div>
-          <h2>Privacy and freedom first</h2>
-          <p>
-            We never see your data, only you and your storage provider do. Your files stay
-            in the free Org mode format, so you can open them with any tool at any time.
-          </p>
+        <div class="container">
+          <div class="row align-items-center">
+            <div class="col-md-6 text-center text-md-left">
+              <h1 class="text-white font-weight-bold mb-4">Keep your life nicely organized</h1>
+              <p class="text-white mb-5">
+                Next steps, projects, appointments: organice keeps your todos and notes
+                together, on your phone and your computer. It is free and open source
+                software, has no ads, and your data stays yours.
+              </p>
+              <a href="/sample" class="btn btn-main-md mb-3">Try the live demo</a>
+              <p class="text-white">
+                No account needed. <a class="text-white" href="/sign_in"><u>Sign in</u></a> when you like it.
+              </p>
+            </div>
+            <div class="col-md-6 mt-5 mt-md-0">
+              <div class="phones">
+                {{ partial "picture.html" (dict "name" "phone-lists" "width" 260 "class" "phone" "alt" "Lists for the inbox, next steps, projects and errands in organice") }}
+                {{ partial "picture.html" (dict "name" "phone-agenda" "width" 222 "class" "phone" "alt" "The agenda of the week in organice") }}
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
-      <section class="split">
-        {{- with resources.Get "images/screenshot-wide.png" }}
-        {{- $small := .Resize "560x webp" }}
-        {{- $large := .Resize "1120x webp" }}
-        <img src="{{ $small.RelPermalink }}" srcset="{{ $small.RelPermalink }} 1x, {{ $large.RelPermalink }} 2x"
-             width="{{ $small.Width }}" height="{{ $small.Height }}" loading="lazy"
-             alt="The interactive tutorial of organice in a desktop browser">
-        {{- end }}
-        <div>
-          <h2>Remember all the things</h2>
-          <h3>Work anywhere, also offline</h3>
-          <p>
-            organice runs in the browser on iPhone, Android and desktop, and you can
-            install it to your home screen. There is also an
-            <a href="/documentation.html#ios_app">iOS app</a> with notifications and Siri.
-          </p>
-          <h3>Bring your own storage</h3>
-          <p>organice syncs with Dropbox, GitLab, Forgejo and WebDAV, for example Nextcloud.</p>
-          <h3>Find your content quickly</h3>
-          <p>
-            Search by text, todo keyword, tag and property, and bookmark the searches you
-            need often.
-          </p>
+      <section class="section pt-0 position-relative pull-top">
+        <div class="container">
+          <div class="rounded shadow p-4 p-md-5 bg-white">
+            <div class="row">
+              <div class="col-lg-4 text-center">
+                <i class="ti-check-box text-primary h1"></i>
+                <h2 class="mt-4 h5">Plan for anything</h2>
+                <p>
+                  Work, errands, the next holiday. No matter how big or small the task is,
+                  organice makes it easy to get it done.
+                </p>
+              </div>
+              <div class="col-lg-4 mt-5 mt-lg-0 text-center">
+                <i class="ti-calendar text-primary h1"></i>
+                <h2 class="mt-4 h5">See what is next</h2>
+                <p>Give your todos a date, and the agenda shows you what is on today, this week or this month.</p>
+              </div>
+              <div class="col-lg-4 mt-5 mt-lg-0 text-center">
+                <i class="ti-lock text-primary h1"></i>
+                <h2 class="mt-4 h5">Your data stays yours</h2>
+                <p>Your data is saved as files in your own storage, not on our servers. We never see it.</p>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
-      <section>
-        <h2>What our users say</h2>
-        <div class="quotes">
-          <blockquote>
+      <section class="feature section pt-0">
+        <div class="container">
+          <div class="row">
+            <div class="col-lg-6 text-center mb-5 mb-lg-0">
+              {{ partial "picture.html" (dict "name" "phone-projects" "width" 280 "class" "phone" "lazy" true "alt" "Two projects with their todos in organice, a holiday and a website") }}
+            </div>
+            <div class="col-lg-6 align-self-center">
+              <div class="feature-content">
+                <h2>Organize it your way</h2>
+                <p>
+                  Start with a simple list. Add projects, dates and notes when you need them.
+                  organice doesn't tell you how to work: you decide what your lists are called
+                  and how they fit together.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="feature section pt-0">
+        <div class="container">
+          <div class="row">
+            <div class="col-lg-6 align-self-center order-2 order-lg-1">
+              <div class="feature-content">
+                <h2>Never lose sight of your day</h2>
+                <p>
+                  From calling the dentist to the yoga class: the agenda collects everything with
+                  a date from all your projects, so you don't have to remember it yourself.
+                </p>
+              </div>
+            </div>
+            <div class="col-lg-6 text-center mb-5 mb-lg-0 order-1 order-lg-2">
+              {{ partial "picture.html" (dict "name" "phone-agenda" "width" 280 "class" "phone" "lazy" true "alt" "The agenda with the todos of today and tomorrow") }}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="service section bg-gray">
+        <div class="container-fluid p-0">
+          <div class="section-title px-3">
+            <h2>On your phone, your tablet and your computer</h2>
+            <p>Open organice on any of them and pick up where you left off.</p>
+          </div>
+          <div class="row no-gutters">
+            <div class="col-lg-6 align-self-center">
+              <div class="service-thumb devices mb-5 mb-lg-0">
+                {{ partial "picture.html" (dict "name" "browser-projects" "width" 900 "class" "img-fluid browser" "lazy" true "alt" "Projects in organice on a computer") }}
+                {{ partial "picture.html" (dict "name" "phone-projects" "width" 190 "class" "phone" "lazy" true "alt" "The same projects on a phone") }}
+              </div>
+            </div>
+            <div class="col-lg-5 mx-auto align-self-center">
+              <div class="service-box">
+                <div class="service-item">
+                  <i class="ti-apple"></i>
+                  <h3>iPhone and iPad</h3>
+                  <p>
+                    Get the app, with reminders and Siri. It is
+                    <a href="/documentation.html#ios_app">currently in beta</a>.
+                  </p>
+                </div>
+                <div class="service-item">
+                  <i class="ti-android"></i>
+                  <h3>Android</h3>
+                  <p>
+                    Open organice in the browser and add it to your home screen. It then opens
+                    like any other app.
+                  </p>
+                </div>
+                <div class="service-item">
+                  <i class="ti-desktop"></i>
+                  <h3>Windows, Mac and Linux</h3>
+                  <p>Use it in your browser, or install it from there like an app.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="service section">
+        <div class="container">
+          <div class="section-title">
+            <h2>Your data belongs to you</h2>
             <p>
-              This is a SPECTACULAR project and I am glad that I found it. organice takes the
-              extreme power of org mode and makes it simple to use. When combined with the
-              option to self-host your own data organice has created an extremely flexible and
-              secure option to help fulfill everyone's organizational needs.
+              Most apps lock your data in a silo on their servers. With organice, it stays where
+              you decide, in an open format, and you can take it with you at any time.
             </p>
-            <footer><a href="https://github.com/dmorlitz">@dmorlitz</a>, contributor</footer>
-          </blockquote>
-          <blockquote>
-            <p>
-              Been using organice for years. To me, it’s by far the most usable solution for
-              interacting with org files on a mobile device.
-            </p>
-            <footer><a href="https://github.com/jcpst">@jcpst</a>, user</footer>
-          </blockquote>
+          </div>
+          <div class="service-box">
+            <div class="row">
+              <div class="col-lg-3 col-md-6">
+                <div class="service-item">
+                  <i class="ti-harddrives"></i>
+                  <h3>Your own storage</h3>
+                  <p>Use the Dropbox you already have, or your own Nextcloud, WebDAV, GitLab or Forgejo.</p>
+                </div>
+              </div>
+              <div class="col-lg-3 col-md-6">
+                <div class="service-item">
+                  <i class="ti-heart"></i>
+                  <h3>No ads, no tracking</h3>
+                  <p>organice is free and open source software. It shows you no ads and doesn't follow what you do.</p>
+                </div>
+              </div>
+              <div class="col-lg-3 col-md-6">
+                <div class="service-item">
+                  <i class="ti-cloud"></i>
+                  <h3>Also works offline</h3>
+                  <p>Your data is there on the train, too. Changes sync when you are back online.</p>
+                </div>
+              </div>
+              <div class="col-lg-3 col-md-6">
+                <div class="service-item">
+                  <i class="ti-search"></i>
+                  <h3>Find it quickly</h3>
+                  <p>Search all your data and bookmark the searches you need often.</p>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
-      <section class="start">
-        <h2>Get started</h2>
-        <p>
-          organice is <a href="https://www.gnu.org/philosophy/free-sw.en.html">free software</a>
-          and will stay this way. Leave the closed silos behind and let your knowledge roam free.
-        </p>
-        <p class="actions">
-          <a class="button" href="/sample">Live demo</a>
-          <a class="button secondary" href="/sign_in">Sign in</a>
-        </p>
-        <p>
-          Why did we start organice? Watch the
-          <a href="https://www.youtube.com/watch?v=aQKc0hcFXCk">10 minute introduction</a> from
-          <a href="https://emacsconf.org/2019/">EmacsConf 2019</a>.
-        </p>
-        <p>
-          Questions? Join the community chat on
-          <a href="https://matrix.to/#/#organice:matrix.org">Matrix</a> or on
-          <a href="https://web.libera.chat/">IRC (#organice)</a>.
-        </p>
+      <section class="section testimonial bg-gray">
+        <div class="container">
+          <div class="section-title">
+            <h2>What our users say</h2>
+          </div>
+          <div class="row">
+            <div class="col-lg-6 mb-4 mb-lg-0">
+              <div class="block shadow bg-white">
+                <p>
+                  This is a SPECTACULAR project and I am glad that I found it. organice takes the
+                  extreme power of org mode and makes it simple to use. When combined with the
+                  option to self-host your own data organice has created an extremely flexible and
+                  secure option to help fulfill everyone's organizational needs.
+                </p>
+                {{- with resources.Get "images/users/dmorlitz.png" }}
+                <div class="image"><img src="{{ .RelPermalink }}" width="60" height="60" alt=""></div>
+                {{- end }}
+                <cite><a href="https://github.com/dmorlitz">@dmorlitz</a>, contributor</cite>
+              </div>
+            </div>
+            <div class="col-lg-6">
+              <div class="block shadow bg-white">
+                <p>
+                  Been using organice for years. To me, it’s by far the most usable solution for
+                  interacting with org files on a mobile device.
+                </p>
+                {{- with resources.Get "images/users/jcpst.png" }}
+                <div class="image"><img src="{{ .RelPermalink }}" width="60" height="60" alt=""></div>
+                {{- end }}
+                <cite><a href="https://github.com/jcpst">@jcpst</a>, user</cite>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section cta-hire bg-white text-center">
+        <div class="container">
+          <h2>Do you use Org mode?</h2>
+          <p>
+            organice stores everything as <a href="https://orgmode.org/">Org mode</a> files. That
+            is plain text, which you can also edit in Emacs or any other editor, today and in
+            twenty years. Watch the
+            <a href="https://www.youtube.com/watch?v=aQKc0hcFXCk">10 minute introduction</a> from
+            <a href="https://emacsconf.org/2019/">EmacsConf 2019</a> or read the
+            <a href="/documentation.html">documentation</a>.
+          </p>
+          <p>
+            organice is <a href="https://www.gnu.org/philosophy/free-sw.en.html">free and open source software</a>
+            and will stay this way: everyone can read, change and share its code.
+          </p>
+        </div>
+      </section>
+
+      <section class="call-to-action-app section bg-blue">
+        <div class="container">
+          <h2>Give it a try</h2>
+          <p>
+            The live demo runs in your browser, without an account.
+          </p>
+          <ul class="list-inline">
+            <li class="list-inline-item">
+              <a href="/sample" class="btn btn-rounded-icon">Try the live demo</a>
+            </li>
+            <li class="list-inline-item">
+              <a href="/sign_in" class="btn btn-rounded-icon">Sign in</a>
+            </li>
+          </ul>
+        </div>
       </section>
 {{ end }}

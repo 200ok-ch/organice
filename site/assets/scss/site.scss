@@ -1,0 +1,236 @@
+// The styles of the static pages: the template Small Apps with the colours of
+// organice, see ../small-apps/README.md.
+
+// Variables of the template (_variables.scss)
+$body-color: #ffffff;
+$primary-color: #c22a78;
+$secondary-color: #fff;
+$border-color: #cccccc;
+$primary-font: 'Open Sans', sans-serif;
+$secondary-font: 'Lora', serif;
+$text-color: #5f6b6f;
+$title-color: #5f6b6f;
+$gray: #5f6b6f;
+$light-gray: #fafafa;
+$dark: #073642;
+$light: #fff;
+$black: #000;
+
+@font-face {
+  font-family: 'Open Sans';
+  font-weight: 300 800;
+  font-display: swap;
+  src: url('/fonts/open-sans-latin-wght-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Lora';
+  font-style: italic;
+  font-display: swap;
+  src: url('/fonts/lora-latin-400-italic.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'themify';
+  font-display: block;
+  src: url('/fonts/themify.woff') format('woff');
+}
+
+@import '../small-apps/scss/media-queries';
+@import '../small-apps/scss/typography';
+@import '../small-apps/scss/common';
+@import '../small-apps/scss/button';
+@import '../small-apps/scss/components/navigation';
+@import '../small-apps/scss/components/footer';
+@import '../small-apps/scss/components/call-to-action';
+@import '../small-apps/scss/pages/home';
+@import '../small-apps/scss/pages/privacy';
+
+// Icons, from the template's themify-icons.css
+[class^='ti-'],
+[class*=' ti-'] {
+  font-family: 'themify';
+  font-style: normal;
+  font-weight: normal;
+  line-height: 1;
+}
+
+@each $name,
+  $code
+    in (
+      check-box: '\e64d',
+      calendar: '\e6b6',
+      lock: '\e62b',
+      cloud: '\e6b1',
+      harddrives: '\e69e',
+      search: '\e610',
+      heart: '\e634',
+      menu: '\e68e',
+      apple: '\e744',
+      android: '\e745',
+      desktop: '\e640'
+    )
+{
+  .ti-#{$name}::before {
+    content: $code;
+  }
+}
+
+// Additions
+
+.text-primary {
+  color: $primary-color !important;
+}
+
+p a,
+.policy-details a {
+  color: $primary-color;
+}
+
+p a:hover,
+.policy-details a:hover {
+  text-decoration: underline;
+}
+
+.gradient-banner::before {
+  background-image: linear-gradient(45deg, #2aa198 0%, #1a7f86 20%, #073642 50%);
+}
+
+.navbar-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  color: $dark;
+}
+
+.main-nav .navbar-brand,
+.footer-main .navbar-brand {
+  font-size: 24px;
+}
+
+.footer-main .navbar-brand {
+  color: $light;
+
+  img {
+    margin-bottom: 0;
+  }
+}
+
+.footer-main p,
+.footer-main p a,
+.footer-main .block-2 ul li a {
+  font-size: 14px;
+  color: #a5a5a8;
+}
+
+// The template has pictures of phones, we have plain screenshots.
+.phone {
+  height: auto;
+  border: 8px solid #17191c;
+  border-radius: 34px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.3);
+}
+
+.phones {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  .phone {
+    width: 54%;
+    max-width: 260px;
+  }
+
+  .phone + .phone {
+    z-index: -1;
+    width: 46%;
+    max-width: 222px;
+    margin-left: -36px;
+  }
+}
+
+.gradient-banner .container {
+  position: relative;
+  z-index: 1;
+}
+
+.browser {
+  border-radius: 0 8px 8px 0;
+  box-shadow: 0 7px 20px 0 rgba(0, 0, 0, 0.15);
+}
+
+.devices {
+  position: relative;
+  padding: 0 30px 50px 0;
+
+  .phone {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 28%;
+    max-width: 190px;
+    border-width: 5px;
+    border-radius: 22px;
+  }
+}
+
+.testimonial .block {
+  height: 100%;
+  padding: 40px;
+  text-align: center;
+  border-radius: 5px;
+
+  p {
+    margin-bottom: 20px;
+    font-family: $secondary-font;
+    font-style: italic;
+  }
+
+  .image {
+    margin-bottom: 8px;
+
+    img {
+      border-radius: 100%;
+    }
+  }
+}
+
+.policy-details {
+  h2 {
+    margin: 40px 0 15px;
+    font-size: 24px;
+    line-height: 32px;
+  }
+
+  p,
+  ul {
+    margin-bottom: 20px;
+  }
+
+  li {
+    margin-bottom: 8px;
+  }
+}
+
+@include tablet {
+  .section {
+    padding: 60px 0;
+  }
+
+  .gradient-banner {
+    padding: 50px 0 150px;
+  }
+
+  .section-title {
+    margin-bottom: 40px;
+  }
+
+  .cta-hire p {
+    width: 100%;
+  }
+
+  .privacy .block {
+    padding: 30px 20px;
+  }
+}
