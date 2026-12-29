@@ -68,3 +68,41 @@ describe('WebDAV file reads', () => {
     await expect(client.getFileContents('/missing.org')).rejects.toBeUndefined();
   });
 });
+
+describe('WebDAV uploads', () => {
+  const clientWithPut = (putFileContents) => {
+    createClient.mockReturnValue({ putFileContents });
+    return createWebDAVSyncBackendClient('https://example.com/webdav', 'u', 'p');
+  };
+
+  test.each(['createFile', 'updateFile'])('%s rejects when the PUT fails', async (method) => {
+    const error = Object.assign(new Error('Request failed'), { response: { status: 507 } });
+    const client = clientWithPut(jest.fn(() => Promise.reject(error)));
+    await expect(client[method]('/a.org', '* A\n')).rejects.toBe(error);
+  });
+
+  test.each(['createFile', 'updateFile'])(
+    '%s resolves only once the PUT is done',
+    async (method) => {
+      let finishPut;
+      const putFileContents = jest.fn(
+        () =>
+          new Promise((resolve) => {
+            finishPut = resolve;
+          })
+      );
+      const client = clientWithPut(putFileContents);
+      let settled = false;
+      const upload = client[method]('/a.org', '* A\n').then(() => {
+        settled = true;
+      });
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(settled).toBe(false);
+      finishPut(true);
+      await upload;
+      expect(settled).toBe(true);
+      expect(putFileContents).toHaveBeenCalledWith('/a.org', '* A\n', { overwrite: true });
+    }
+  );
+});

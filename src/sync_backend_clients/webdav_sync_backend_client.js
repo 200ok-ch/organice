@@ -84,13 +84,10 @@ export default (url, login, password) => {
     return new Promise((resolve, reject) => resolve());
   };
 
+  // Settles when the server has answered the PUT, and rejects when it
+  // failed.
   const uploadFile = (path, contents) =>
-    new Promise((resolve, reject) =>
-      webdavClient
-        .putFileContents(path, contents, { overwrite: true })
-        .then(resolve())
-        .catch(reject)
-    );
+    webdavClient.putFileContents(path, contents, { overwrite: true }).then(() => undefined);
 
   const updateFile = uploadFile;
   const createFile = uploadFile;

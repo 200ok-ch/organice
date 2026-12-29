@@ -319,6 +319,11 @@ export default (oauthClient) => {
     const response = await decoratedFetch(
       `${getProjectApi()}/repository/files/${encodedPath}/raw?${params}`
     );
+    // A missing file rejects without an error; callers report that as
+    // "not found".
+    if (response.status === 404) {
+      return Promise.reject(undefined);
+    }
     if (!response.ok) {
       throw new Error(`Unexpected response from file API. Status code: ${response.status}`);
     }
@@ -376,7 +381,7 @@ export default (oauthClient) => {
     //
     // https://docs.gitlab.com/ee/api/commits.html#create-a-commit-with-multiple-files-and-actions
     // https://docs.gitlab.com/ee/api/repository_files.html
-    await decoratedFetch(`${getProjectApi()}/repository/commits`, {
+    const response = await decoratedFetch(`${getProjectApi()}/repository/commits`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -389,6 +394,10 @@ export default (oauthClient) => {
         stats: false,
       }),
     });
+    // E.g. creating a file that exists, or updating one that doesn't.
+    if (!response.ok) {
+      throw new Error(`Unexpected response from commits API. Status code: ${response.status}`);
+    }
   };
 
   const createFile = async (path, content) => {

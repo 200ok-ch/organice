@@ -12,7 +12,7 @@ import {
 import { List } from 'immutable';
 import _ from 'lodash';
 
-import { isTodoKeywordCompleted } from './org_utils';
+import { isTodoKeywordCompleted, replaceLinksWithDescription } from './org_utils';
 import { dateForTimestamp } from './timestamps';
 import { determineIncludedFiles } from '../reducers/org';
 
@@ -26,12 +26,7 @@ const NOTIFIED_TYPES = ['SCHEDULED', 'DEADLINE'];
 
 // '[#A] Call [[https://example.com][Bob]]' -> 'Call Bob'
 export const plainTitle = (rawTitle) =>
-  rawTitle
-    .replace(/^\s*\[#[A-Za-z0-9]\]\s*/, '')
-    .replace(/\[\[([^\]]*)\](?:\[([^\]]*)\])?\]/g, (_match, link, description) =>
-      description === undefined ? link : description
-    )
-    .trim();
+  replaceLinksWithDescription(rawTitle.replace(/^\s*\[#[A-Za-z0-9]\]\s*/, '')).trim();
 
 const planningItemsOfHeader = (header, path, todoKeywordSets) => {
   const todoKeyword = header.getIn(['titleLine', 'todoKeyword']);
@@ -60,11 +55,18 @@ const planningItemsOfHeader = (header, path, todoKeywordSets) => {
     });
 };
 
+// Like Emacs, archive files are not part of the agenda, unless their
+// file setting includes them.
+const isExcludedArchiveFile = (path, fileSettings) =>
+  /\.org_archive$/.test(path) &&
+  !fileSettings.some((setting) => setting.get('path') === path && setting.get('includeInAgenda'));
+
 // The SCHEDULED and DEADLINE items of all open headers in the files
 // that are part of the agenda, regardless of the file being viewed.
 export const collectPlanningItems = (files, fileSettings) =>
   determineIncludedFiles(files, fileSettings, null, 'includeInAgenda', true)
     .entrySeq()
+    .filter(([path]) => !isExcludedArchiveFile(path, fileSettings))
     .flatMap(([path, file]) =>
       file
         .get('headers')

@@ -2,11 +2,73 @@ import React, { PureComponent } from 'react';
 
 import './stylesheet.css';
 
+// How long an icon has to be held for a long-press, in ms
+const LONG_PRESS_DELAY = 600;
+// How far a finger may move while holding an icon, in px
+const LONG_PRESS_MOVE_TOLERANCE = 10;
+// After a touch, browsers emulate mouse events for it. Mouse events
+// within this time after a touch are taken as such, in ms.
+const EMULATED_MOUSE_EVENT_WINDOW = 1000;
+
+const FEEDBACK_CLASS = 'header-action-drawer__long-press-feedback';
+const SUCCESS_CLASS = 'header-action-drawer__long-press-success';
+
 export default class HeaderActionDrawer extends PureComponent {
   constructor(props) {
     super(props);
     this.longPressTimer = null;
+    this.longPressElement = null;
+    this.stopWatchingScroll = null;
+    this.touchStart = null;
+    this.lastTouchAt = 0;
+    // Whether the last press was a long-press: the click that follows it
+    // must not run the tap action.
     this.isLongPressing = false;
+  }
+
+  componentWillUnmount() {
+    this.cancelLongPress();
+  }
+
+  startLongPress(element, onLongPress, event) {
+    this.cancelLongPress();
+    this.isLongPressing = false;
+    this.longPressElement = element;
+    // Visual feedback right away
+    element.classList.add(FEEDBACK_CLASS);
+
+    // Scrolling the page (or any container in it) is not a long-press
+    const onScroll = () => this.cancelLongPress();
+    window.addEventListener('scroll', onScroll, true);
+    this.stopWatchingScroll = () => window.removeEventListener('scroll', onScroll, true);
+
+    this.longPressTimer = setTimeout(() => {
+      this.longPressTimer = null;
+      this.stopWatchingScroll();
+      this.stopWatchingScroll = null;
+      this.isLongPressing = true;
+      onLongPress(event);
+      element.classList.add(SUCCESS_CLASS);
+    }, LONG_PRESS_DELAY);
+  }
+
+  cancelLongPress() {
+    if (this.longPressTimer) {
+      clearTimeout(this.longPressTimer);
+      this.longPressTimer = null;
+    }
+    if (this.stopWatchingScroll) {
+      this.stopWatchingScroll();
+      this.stopWatchingScroll = null;
+    }
+    if (this.longPressElement) {
+      this.longPressElement.classList.remove(FEEDBACK_CLASS, SUCCESS_CLASS);
+      this.longPressElement = null;
+    }
+  }
+
+  isEmulatedMouseEvent() {
+    return Date.now() - this.lastTouchAt < EMULATED_MOUSE_EVENT_WINDOW;
   }
 
   // A nasty hack required to get click handling to work properly in Firefox. No idea why its
@@ -14,43 +76,72 @@ export default class HeaderActionDrawer extends PureComponent {
   iconWithFFClickCatcher({ className, onClick, onLongPress, title, testId = '' }) {
     const handleMouseDown = onLongPress
       ? (e) => {
+          // The mouse events that emulate a touch must not start another
+          // long-press, nor forget the one that fired.
+          if (this.isEmulatedMouseEvent()) return;
+          e.persist();
+          this.startLongPress(e.currentTarget, onLongPress, e);
+        }
+      : undefined;
+
+    const handleTouchStart = onLongPress
+      ? (e) => {
+          this.lastTouchAt = Date.now();
+          const touch = e.touches[0];
+          this.touchStart = touch && { x: touch.clientX, y: touch.clientY };
+          // After a long-press, cancel the end of the touch, so that the
+          // browser emulates no mouse events and no click for it. This
+          // listener is on the touched element itself: the touchend still
+          // reaches it when the long-press removed it from the page (e.g.
+          // the archived header), but no longer the listeners of React.
+          e.target.addEventListener(
+            'touchend',
+            (event) => {
+              if (this.isLongPressing && event.cancelable) {
+                event.preventDefault();
+                // No click follows that would reset it, and the next tap
+                // on an icon must run its action again.
+                this.isLongPressing = false;
+              }
+            },
+            { once: true, passive: false }
+          );
+          e.persist();
+          this.startLongPress(e.currentTarget, onLongPress, e);
+        }
+      : undefined;
+
+    const handleTouchMove = onLongPress
+      ? (e) => {
+          const touch = e.touches[0];
+          if (!this.touchStart || !touch) return;
+          const distance = Math.hypot(
+            touch.clientX - this.touchStart.x,
+            touch.clientY - this.touchStart.y
+          );
+          if (distance > LONG_PRESS_MOVE_TOLERANCE) {
+            this.cancelLongPress();
+          }
+        }
+      : undefined;
+
+    const handleTouchEnd = onLongPress
+      ? () => {
+          this.lastTouchAt = Date.now();
+          this.touchStart = null;
+          this.cancelLongPress();
+        }
+      : undefined;
+
+    // No click follows a cancelled touch, so nothing else would reset it.
+    const handleTouchCancel = onLongPress
+      ? () => {
+          handleTouchEnd();
           this.isLongPressing = false;
-          // Store reference to the target element to avoid React event pooling issues
-          const targetElement = e.currentTarget;
-          // Add visual feedback class immediately for better UX
-          targetElement.classList.add('header-action-drawer__long-press-feedback');
-          this.longPressTimer = setTimeout(() => {
-            this.isLongPressing = true;
-            onLongPress(e);
-            // Add success feedback class
-            targetElement.classList.add('header-action-drawer__long-press-success');
-          }, 600);
         }
       : undefined;
 
-    const handleMouseUp = onLongPress
-      ? (e) => {
-          if (this.longPressTimer) {
-            clearTimeout(this.longPressTimer);
-            this.longPressTimer = null;
-          }
-          // Remove visual feedback classes
-          e.currentTarget.classList.remove('header-action-drawer__long-press-feedback');
-          e.currentTarget.classList.remove('header-action-drawer__long-press-success');
-        }
-      : undefined;
-
-    const handleMouseLeave = onLongPress
-      ? (e) => {
-          if (this.longPressTimer) {
-            clearTimeout(this.longPressTimer);
-            this.longPressTimer = null;
-          }
-          // Remove visual feedback classes
-          e.currentTarget.classList.remove('header-action-drawer__long-press-feedback');
-          e.currentTarget.classList.remove('header-action-drawer__long-press-success');
-        }
-      : undefined;
+    const handlePressEnd = onLongPress ? () => this.cancelLongPress() : undefined;
 
     const handleClick = onClick
       ? (e) => {
@@ -67,11 +158,12 @@ export default class HeaderActionDrawer extends PureComponent {
         title={title}
         onClick={handleClick}
         onMouseDown={handleMouseDown}
-        onMouseUp={handleMouseUp}
-        onMouseLeave={handleMouseLeave}
-        onTouchStart={handleMouseDown}
-        onTouchEnd={handleMouseUp}
-        onTouchCancel={handleMouseLeave}
+        onMouseUp={handlePressEnd}
+        onMouseLeave={handlePressEnd}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        onTouchCancel={handleTouchCancel}
         className="header-action-drawer__ff-click-catcher-container"
       >
         <div className="header-action-drawer__ff-click-catcher" />
@@ -96,6 +188,7 @@ export default class HeaderActionDrawer extends PureComponent {
       hasActiveClock,
       onShareHeader,
       onRefileHeader,
+      onArchiveHeader,
       onAddNote,
       onDuplicateHeader,
     } = this.props;
@@ -200,8 +293,9 @@ export default class HeaderActionDrawer extends PureComponent {
           {this.iconWithFFClickCatcher({
             className: 'fas fa-file-export fa-lg',
             onClick: onRefileHeader,
+            onLongPress: onArchiveHeader,
             testId: 'org-refile',
-            title: 'Refile this header to another header',
+            title: 'Refile this header to another header (long-press to archive)',
           })}
           {this.iconWithFFClickCatcher({
             className: 'far fa-sticky-note fa-lg',

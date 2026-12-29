@@ -174,7 +174,8 @@ Turn on "Notifications" in the settings.
   (configurable). Tapping the notification opens the heading.
 - Items without a time are summarised once a day at 08:00
   (configurable), together with overdue TODOs.
-- Done items and files excluded from the agenda are left out.
+- Done items and files excluded from the agenda are left out, and so are
+  archive files, unless you turn on "Include in Agenda?" for them.
 
 Notifications are planned while organice is open, from the files
 loaded on the device. A task changed elsewhere keeps its old
@@ -402,6 +403,46 @@ from these links:
   resolve them: queries (=mu4e:query:...=, =notmuch-search:...=),
   threads (=notmuch:thread:...=), folders (=gnus:GROUP=) and Gnus
   article numbers (=gnus:GROUP#1234=).
+
+** Archiving
+   :PROPERTIES:
+   :CUSTOM_ID: archiving
+   :END:
+
+Long-press the refile icon in the header action drawer to archive the
+selected header and its subheaders, like =org-archive-subtree-default=
+(=C-c C-x C-a=) in Emacs with the default settings: the subtree always
+moves to the end of =<file>_archive= in the same folder,
+=todo.org_archive= for =todo.org=. A short tap still opens the refile
+dialog. The [[https://organice.200ok.ch/sample][interactive tutorial]] lets you try it.
+
+The archived header becomes a top-level header; its subheaders move up
+with it. As in Emacs, the properties =ARCHIVE_TIME=, =ARCHIVE_FILE=,
+=ARCHIVE_OLPATH= (the parent headers), =ARCHIVE_CATEGORY=,
+=ARCHIVE_TODO= and =ARCHIVE_ITAGS= (the inherited tags) record where it
+came from.
+
+- Archiving needs a connection, also when organice keeps an offline
+  copy of the archive file. organice creates the archive file when there
+  is none.
+- If the archive file cannot be loaded or saved, or was changed both
+  here and on the server, organice shows "Not archived" with the reason
+  and changes nothing.
+- organice saves the archive file first, then the file the header came
+  from. Until that second file is saved, the header is in both files on
+  the server.
+- Undo puts the header back, redo archives it again. In most cases, only
+  the last archive action can be undone, and no change before it.
+- Undo saves both files at the same time. If the file the header came
+  from cannot be saved, the header is only in organice until the next
+  sync.
+
+*Undo can lose the header if the file it came from was changed
+elsewhere in the meantime.* organice then reports a sync conflict for
+that file. "Pull latest version from server" discards the header,
+because undo has already removed it from the archive file. "Overwrite
+server version" keeps the header, but discards the changes made
+elsewhere.
 
 * Customization
   :PROPERTIES:
