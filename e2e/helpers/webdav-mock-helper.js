@@ -10,6 +10,9 @@ class WebDAVMockHelper {
   constructor(page) {
     this.page = page;
     this.mockFiles = new Map();
+    // Like a real server, the modification time of a file changes only
+    // when it is written.
+    this.lastModified = new Map();
     this.baseUrl = process.env.REACT_APP_WEBDAV_URL || 'https://example.com/webdav';
   }
 
@@ -118,7 +121,7 @@ class WebDAVMockHelper {
     const path = this.extractPath(url);
     const content = route.request().postData();
 
-    this.mockFiles.set(path, content);
+    this.writeFile(path, content);
 
     await route.fulfill({
       status: 201, // Created
@@ -140,6 +143,7 @@ class WebDAVMockHelper {
 
     if (this.mockFiles.has(path)) {
       this.mockFiles.delete(path);
+      this.lastModified.delete(path);
       await route.fulfill({
         status: 204, // No Content
       });
@@ -159,7 +163,12 @@ class WebDAVMockHelper {
   addMockFile(path, content) {
     // Ensure path starts with /
     const normalizedPath = path.startsWith('/') ? path : `/${path}`;
-    this.mockFiles.set(normalizedPath, content);
+    this.writeFile(normalizedPath, content);
+  }
+
+  writeFile(path, content) {
+    this.mockFiles.set(path, content);
+    this.lastModified.set(path, new Date().toISOString());
   }
 
   /**
@@ -168,6 +177,7 @@ class WebDAVMockHelper {
    */
   clearMockFiles() {
     this.mockFiles.clear();
+    this.lastModified.clear();
   }
 
   /**
@@ -229,7 +239,7 @@ class WebDAVMockHelper {
         path: filePath,
         name: filePath.split('/').pop(),
         size: content.length,
-        lastModified: new Date().toISOString(),
+        lastModified: this.lastModified.get(filePath),
       }));
   }
 
@@ -252,7 +262,7 @@ class WebDAVMockHelper {
       <D:prop>
         <D:displayname>${this.escapeXml(fileName)}</D:displayname>
         <D:getcontentlength>${content.length}</D:getcontentlength>
-        <D:getlastmodified>${new Date().toISOString()}</D:getlastmodified>
+        <D:getlastmodified>${this.lastModified.get(path)}</D:getlastmodified>
         <D:resourcetype/>
         <D:getetag>${Date.now()}</D:getetag>
       </D:prop>
