@@ -34,8 +34,7 @@ This data stays on your device. We have no access to it.
 
 ## Visiting the website
 
-Our website is hosted by Hetzner Online GmbH in Germany. As usual for web servers, it logs each request: IP address, time, requested address and browser. We use these logs only to operate the website and to protect it against misuse. The iOS app contains all of its pages and does not load them from our website.
-
+Our website is hosted by Hetzner Online GmbH in Germany. As usual for web servers, it logs each request: IP address, time, requested address and browser. We use these logs only to operate the website and to protect it against misuse.
 The website uses no analytics and loads nothing from other companies.
 
 ## Deleting your data
@@ -54,4 +53,6 @@ When this policy changes, we publish the new version here and update the date ab
 
 ## Contact
 
-[200ok GmbH](https://200ok.ch), Glarus, Switzerland
+[200ok GmbH](https://200ok.ch), Glarus, Switzerland  
+[info@200ok.ch](mailto:info@200ok.ch)  
+[+41 76 405 05 67](tel:+41764050567)
