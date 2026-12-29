@@ -49,8 +49,9 @@ test.describe('TODO cycling', () => {
 
     await swipe(page, header, 'right');
 
-    // The task stays open and its deadline moves by the +1w repeater. The
-    // swipe also selects the header, so reselect it to show its content.
+    // The task stays open and its deadline moves by the +1w repeater.
+    // Logging the repeat selects the header (updateHeadlines in
+    // src/reducers/org.js), so reselect it to show its content.
     await expect(header.locator('.todo-keyword')).toHaveText('TODO');
     await sample.deselect();
     await sample.select('An item with a repeater');

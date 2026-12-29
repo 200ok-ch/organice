@@ -404,17 +404,37 @@ from these links:
   threads (=notmuch:thread:...=), folders (=gnus:GROUP=) and Gnus
   article numbers (=gnus:GROUP#1234=).
 
+** Swipe actions
+   :PROPERTIES:
+   :CUSTOM_ID: swipe_actions
+   :END:
+
+Swipe a header sideways, with the finger or the mouse:
+
+- *Right*, until the background turns green: advances the TODO state.
+- *Left, a little*: shows the buttons *Archive* (see [[#archiving][Archiving]]) and
+  *Delete*. Tap anywhere else, scroll, or swipe right to hide them.
+- *Left, all the way*, until *Delete* covers the whole gap: deletes the
+  header.
+
+The action runs when you let go; move back first to cancel. Deleting and
+archiving can be undone.
+
+On a touch screen, don't start at the very left edge of the screen:
+swipes from there are left to the back gesture of iOS. With "reduce
+motion" enabled in the system settings, headers don't slide.
+
 ** Archiving
    :PROPERTIES:
    :CUSTOM_ID: archiving
    :END:
 
-Long-press the refile icon in the header action drawer to archive the
-selected header and its subheaders, like =org-archive-subtree-default=
-(=C-c C-x C-a=) in Emacs with the default settings: the subtree always
-moves to the end of =<file>_archive= in the same folder,
-=todo.org_archive= for =todo.org=. A short tap still opens the refile
-dialog. The [[https://organice.200ok.ch/sample][interactive tutorial]] lets you try it.
+Swipe a header left and tap *Archive* (see [[#swipe_actions][Swipe actions]]) to
+archive the header and its subheaders, like
+=org-archive-subtree-default= (=C-c C-x C-a=) in Emacs with the default
+settings: the subtree always moves to the end of =<file>_archive= in
+the same folder, =todo.org_archive= for =todo.org=. The
+[[https://organice.200ok.ch/sample][interactive tutorial]] lets you try it.
 
 The archived header becomes a top-level header; its subheaders move up
 with it. As in Emacs, the properties =ARCHIVE_TIME=, =ARCHIVE_FILE=,
