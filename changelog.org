@@ -7,7 +7,7 @@ All user visible changes to organice will be documented in this file.
 
 When there are updates to the changelog, you will be notified and see a 'gift' icon appear on the top right corner.
 
-* [2026-12-21 Mon]
+* [2026-12-29 Tue]
 ** Added
 *** Archive a header with a long-press on the refile icon
     - Long-press the icon to move the header and its subheaders from =todo.org= to =todo.org_archive=, like =org-archive-subtree-default= in Emacs.
