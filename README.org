@@ -1209,6 +1209,11 @@ The design is the template [[https://github.com/themefisher/small-apps-bootstrap
 the colours of organice. =site/assets/small-apps/README.md= lists the
 copied files and their licenses.
 
+The pictures are generated and committed. After changing a screenshot or
+its width, run =bin/resize_site_images.sh=. After changing the top of the
+page, run =bin/make_link_preview.js=, which makes the picture that chats
+show next to a link to the page.
+
 The pages are uploaded into the same directory as the app. The app keeps
 =/index.html=, the landing page is =/home.html=. The =.htaccess= file of
 the repository decides who gets what:

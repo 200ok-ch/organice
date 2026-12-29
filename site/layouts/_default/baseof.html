@@ -16,8 +16,30 @@
     <meta property="og:title" content="{{ $title }}">
     <meta property="og:description" content="{{ $description }}">
     <meta property="og:url" content="{{ $url }}">
-    {{- with resources.Get "images/computer-projects.png" }}
-    <meta property="og:image" content="{{ (.Resize "1200x png").Permalink }}">
+    {{- /* Made by bin/make_link_preview.js */}}
+    {{- $preview := resources.Get "images/link-preview.jpg" | fingerprint }}
+    <meta property="og:image" content="{{ $preview.Permalink }}">
+    <meta property="og:image:width" content="{{ $preview.Width }}">
+    <meta property="og:image:height" content="{{ $preview.Height }}">
+    <meta property="og:image:alt" content="Keep your life nicely organized: organice on two phones, with lists and an agenda">
+    <meta name="twitter:card" content="summary_large_image">
+    {{- if .IsHome }}
+    {{- $publisher := dict "@type" "Organization" "name" "200ok GmbH" "url" "https://200ok.ch/" }}
+    {{- $website := dict "@type" "WebSite" "name" "organice" "url" $url "publisher" $publisher }}
+    {{- $app := dict
+      "@type" "WebApplication"
+      "name" "organice"
+      "url" $url
+      "description" $description
+      "image" $preview.Permalink
+      "applicationCategory" "ProductivityApplication"
+      "operatingSystem" "Any"
+      "browserRequirements" "Requires JavaScript"
+      "isAccessibleForFree" true
+      "license" "https://www.gnu.org/licenses/agpl-3.0.html"
+      "sameAs" "https://github.com/200ok-ch/organice"
+      "publisher" $publisher }}
+    <script type="application/ld+json">{{ dict "@context" "https://schema.org" "@graph" (slice $website $app) | jsonify | safeJS }}</script>
     {{- end }}
     <meta name="theme-color" content="#ffffff">
     <link rel="icon" href="/favicon.ico">

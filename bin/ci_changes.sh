@@ -33,6 +33,7 @@ while IFS= read -r path || [ -n "$path" ]; do
             site=true
             ;;
         site/* | .htaccess | bin/test_htaccess.sh | \
+            bin/make_link_preview.js | bin/resize_site_images.sh | \
             bin/compile_site.sh | bin/compile_site_and_upload.sh)
             site=true
             ;;
