@@ -155,23 +155,83 @@ p a:hover,
   z-index: 1;
 }
 
-.browser {
-  border-radius: 0 8px 8px 0;
-  box-shadow: 0 7px 20px 0 rgba(0, 0, 0, 0.15);
-}
-
+// A computer with a phone and a tablet in front of the empty part of its
+// screen. All sizes are relative
+// to the width of the group, so that it looks the same on every screen.
 .devices {
   position: relative;
-  padding: 0 30px 50px 0;
+  max-width: 920px;
+  margin: 0 auto 70px;
 
+  .computer {
+    width: 80%;
+    margin-left: 4%;
+    padding-bottom: 5%;
+  }
+
+  .screen {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 12px solid #17191c;
+    border-radius: 16px 16px 0 0;
+  }
+
+  // The base of the computer
+  .computer::after {
+    content: '';
+    display: block;
+    width: 110%;
+    height: 16px;
+    margin-left: -5%;
+    border-radius: 0 0 16px 16px;
+    background: linear-gradient(#d9dcde, #a9aeb2);
+    box-shadow: 0 16px 30px rgba(0, 0, 0, 0.2);
+  }
+
+  .tablet,
   .phone {
     position: absolute;
-    right: 0;
     bottom: 0;
-    width: 28%;
-    max-width: 190px;
-    border-width: 5px;
+    height: auto;
+    border: 8px solid #17191c;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3);
+  }
+
+  .tablet {
+    right: 0;
+    width: 26%;
+    border-radius: 16px;
+  }
+
+  .phone {
+    right: 22%;
+    width: 15%;
+    border-width: 6px;
     border-radius: 22px;
+  }
+
+  @include tablet {
+    margin-bottom: 40px;
+
+    .screen {
+      border-width: 6px;
+      border-radius: 8px 8px 0 0;
+    }
+
+    .computer::after {
+      height: 8px;
+    }
+
+    .tablet {
+      border-width: 4px;
+      border-radius: 8px;
+    }
+
+    .phone {
+      border-width: 3px;
+      border-radius: 10px;
+    }
   }
 }
 

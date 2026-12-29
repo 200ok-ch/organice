@@ -99,20 +99,21 @@
       </section>
 
       <section class="service section bg-gray">
-        <div class="container-fluid p-0">
-          <div class="section-title px-3">
+        <div class="container">
+          <div class="section-title">
             <h2>On your phone, your tablet and your computer</h2>
             <p>Open organice on any of them and pick up where you left off.</p>
           </div>
-          <div class="row no-gutters">
-            <div class="col-lg-6 align-self-center">
-              <div class="service-thumb devices mb-5 mb-lg-0">
-                {{ partial "picture.html" (dict "name" "browser-projects" "width" 900 "class" "img-fluid browser" "lazy" true "alt" "Projects in organice on a computer") }}
-                {{ partial "picture.html" (dict "name" "phone-projects" "width" 190 "class" "phone" "lazy" true "alt" "The same projects on a phone") }}
-              </div>
+          <div class="devices">
+            <div class="computer">
+              {{ partial "picture.html" (dict "name" "computer-projects" "width" 800 "class" "screen" "lazy" true "alt" "Projects in organice on a computer") }}
             </div>
-            <div class="col-lg-5 mx-auto align-self-center">
-              <div class="service-box">
+            {{ partial "picture.html" (dict "name" "tablet-agenda" "width" 260 "class" "tablet" "lazy" true "alt" "The agenda on a tablet") }}
+            {{ partial "picture.html" (dict "name" "phone-lists" "width" 170 "class" "phone" "lazy" true "alt" "The list of next steps on a phone") }}
+          </div>
+          <div class="service-box">
+            <div class="row">
+              <div class="col-lg-4">
                 <div class="service-item">
                   <i class="ti-apple"></i>
                   <h3>iPhone and iPad</h3>
@@ -121,6 +122,8 @@
                     <a href="/documentation.html#ios_app">currently in beta</a>.
                   </p>
                 </div>
+              </div>
+              <div class="col-lg-4">
                 <div class="service-item">
                   <i class="ti-android"></i>
                   <h3>Android</h3>
@@ -129,6 +132,8 @@
                     like any other app.
                   </p>
                 </div>
+              </div>
+              <div class="col-lg-4">
                 <div class="service-item">
                   <i class="ti-desktop"></i>
                   <h3>Windows, Mac and Linux</h3>
