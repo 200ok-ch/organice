@@ -1,5 +1,6 @@
 import { orgFileExtensions } from '../lib/org_utils';
 import { getPersistedField } from '../util/settings_persister';
+import FileChangedError from './file_changed_error';
 
 import { fromJS, Map } from 'immutable';
 
@@ -176,6 +177,9 @@ export default () => {
         ...authorizationHeader(),
       },
       body: body == null ? null : JSON.stringify(body),
+      // The text and the `sha` of a file from the browser's cache would be
+      // outdated.
+      cache: 'no-store',
     });
     if (!response.ok) {
       const error = new Error(
@@ -184,6 +188,10 @@ export default () => {
       // Not `status`: `getDirectoryListing` signs out on an error with
       // status 400 or 401, which deletes unsynced local copies.
       error.httpStatus = response.status;
+      error.apiMessage = await response.json().then(
+        (data) => (data && data.message) || '',
+        () => ''
+      );
       throw error;
     }
     const data = await response.json();
@@ -215,6 +223,7 @@ export default () => {
     return {
       contents: base64ToUnicode(file.content),
       lastModifiedAt: file.last_commit_when,
+      version: file.sha,
     };
   };
 
@@ -225,22 +234,42 @@ export default () => {
   const commitMessage = (action, path) =>
     `[organice] ${action} ${path.replace(/^\//, '')}\n\nAutomatic commit from organice app.`;
 
-  // Forgejo requires the blob SHA of the file that an update or delete
-  // replaces.
   const createFile = async (path, content) => {
-    await callContentsApi(path, 'POST', {
-      content: unicodeToBase64(content),
-      message: commitMessage('Create', path),
-    });
+    try {
+      await callContentsApi(path, 'POST', {
+        content: unicodeToBase64(content),
+        message: commitMessage('Create', path),
+      });
+    } catch (error) {
+      if (error.httpStatus === 422 && /file already exists/.test(error.apiMessage)) {
+        throw new FileChangedError('The file already exists.');
+      }
+      throw error;
+    }
   };
 
-  const updateFile = async (path, content) => {
-    const currentFile = await callContentsApi(path);
-    await callContentsApi(path, 'PUT', {
-      content: unicodeToBase64(content),
-      sha: currentFile.sha,
-      message: commitMessage('Update', path),
-    });
+  // Forgejo requires the blob SHA of the file that an update or delete
+  // replaces, and refuses the update when the file has another one. Without
+  // `version`, whatever is there is overwritten.
+  const updateFile = async (path, content, { version } = {}) => {
+    const sha = version || (await callContentsApi(path)).sha;
+    try {
+      await callContentsApi(path, 'PUT', {
+        content: unicodeToBase64(content),
+        sha,
+        message: commitMessage('Update', path),
+      });
+    } catch (error) {
+      // Older versions answer with the status 422, which has other
+      // reasons, too.
+      if (
+        error.httpStatus === 409 ||
+        (error.httpStatus === 422 && /sha does not match/.test(error.apiMessage))
+      ) {
+        throw new FileChangedError();
+      }
+      throw error;
+    }
   };
 
   const deleteFile = async (path) => {

@@ -4,6 +4,7 @@ import { isEmpty } from 'lodash';
 import { orgFileExtensions } from '../lib/org_utils';
 
 import { persistField, getPersistedField } from '../util/settings_persister';
+import FileChangedError from './file_changed_error';
 
 import { Dropbox } from 'dropbox';
 
@@ -57,6 +58,18 @@ export const isNotFoundError = (error) => {
   return typeof summary === 'string' && summary.startsWith('path/not_found');
 };
 
+// The answer to an upload whose `mode` does not allow to replace the file
+// that is there. See `UploadError` in the types of the SDK.
+const isConflictError = (error) => {
+  const uploadError = error && error.status === 409 && error.error && error.error.error;
+  return (
+    !!uploadError &&
+    uploadError['.tag'] === 'path' &&
+    !!uploadError.reason &&
+    uploadError.reason['.tag'] === 'conflict'
+  );
+};
+
 function getCodeFromUrl() {
   return parseQueryString(window.location.search).code;
 }
@@ -96,25 +109,27 @@ export default () => {
       .then(toDirectoryListing);
   };
 
-  const uploadFile = (path, contents) =>
-    new Promise((resolve, reject) =>
-      dbxPromise.then((dbx) => {
-        dbx
-          .filesUpload({
-            path,
-            contents,
-            mode: {
-              '.tag': 'overwrite',
-            },
-            autorename: true,
-          })
-          .then(resolve)
-          .catch(reject);
-      })
-    );
+  // Without `autorename`, Dropbox refuses the upload when `mode` does not
+  // allow it. With it, Dropbox would save a "conflicted copy" instead.
+  // Dropbox accepts a text that the file has already, and writes a file
+  // that was deleted meanwhile again.
+  const uploadFile = (path, contents, mode) =>
+    dbxPromise.then((dbx) => dbx.filesUpload({ path, contents, mode, autorename: false }));
 
-  const updateFile = uploadFile;
-  const createFile = uploadFile;
+  // Without `version`, whatever is there is overwritten.
+  const updateFile = (path, contents, { version } = {}) =>
+    uploadFile(
+      path,
+      contents,
+      version ? { '.tag': 'update', update: version } : { '.tag': 'overwrite' }
+    ).catch((error) => Promise.reject(isConflictError(error) ? new FileChangedError() : error));
+
+  const createFile = (path, contents) =>
+    uploadFile(path, contents, { '.tag': 'add' }).catch((error) =>
+      Promise.reject(
+        isConflictError(error) ? new FileChangedError('The file already exists.') : error
+      )
+    );
 
   const getFileContentsAndMetadata = (path) =>
     dbxPromise
@@ -128,6 +143,7 @@ export default () => {
               resolve({
                 contents: reader.result,
                 lastModifiedAt: response.result.server_modified,
+                version: response.result.rev,
               })
             );
             reader.readAsText(response.result.fileBlob);

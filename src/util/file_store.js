@@ -3,7 +3,11 @@
 // files exceed. IndexedDB may use a large share of the free disk space.
 //
 // One record per file:
-//   { path, contents, isDirty, lastSyncAt, updatedAt }
+//   { path, contents, isDirty, syncedContents, unconfirmedPushes,
+//     lastSyncAt, updatedAt }
+// `syncedContents` is the text that the server had after the last sync,
+// `unconfirmedPushes` are the texts pushed since without an answer.
+// Records from before 2026-12-22 have neither.
 // Contents and the dirty flag live in the same record, so they are always
 // written together. Otherwise unsynced edits could be stored while the
 // flag marking them as unsynced is lost.

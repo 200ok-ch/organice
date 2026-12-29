@@ -12,6 +12,7 @@ import liveSync from '../middleware/live_sync';
 import * as orgActions from './org';
 import { refileSubtree, removeHeader, sync, updateHeaderTitle } from './org';
 import { archiveHeader, downloadFile } from './sync_backend';
+import FileChangedError from '../sync_backend_clients/file_changed_error';
 
 const flushPromises = async () => {
   for (let i = 0; i < 10; i++) await Promise.resolve();
@@ -31,18 +32,21 @@ describe('sync back-end actions', () => {
     });
     const lastSyncAt = new Date('2026-06-01T00:00:00.000Z');
     const beforeLastSync = '2026-01-01T00:00:00.000Z';
-    const afterLastSync = '2026-07-01T00:00:00.000Z';
 
-    // An in-memory sync back-end. `modifiedAt` is the time of the last
-    // remote change of each file; like a real back-end, every write sets
-    // it to the current time. `holdNextPushOf(path)` keeps the next push
+    // An in-memory sync back-end. Like a real one, every write sets the
+    // modification time and the version of the file, and a push that was
+    // made from another version is refused. `holdNextPushOf(path)` keeps the next push
     // of `path` pending until the function it returns is called; with
     // `arrived`, the file is written at once and only the answer is held.
-    const createBackend = (remote, { modifiedAt = {}, failUpdateOf = null } = {}) => {
+    const createBackend = (remote, { failUpdateOf = null } = {}) => {
+      const modifiedAt = {};
+      const versions = {};
       const missing = (filePath) => !(filePath in remote);
+      const versionOf = (filePath) => versions[filePath] || 0;
       const writeRemote = (filePath, contents) => {
         remote[filePath] = contents;
         modifiedAt[filePath] = new Date().toISOString();
+        versions[filePath] = versionOf(filePath) + 1;
       };
       const backend = {
         remote,
@@ -65,43 +69,48 @@ describe('sync back-end actions', () => {
             : Promise.resolve({
                 contents: remote[filePath],
                 lastModifiedAt: modifiedAt[filePath] || beforeLastSync,
+                version: versionOf(filePath),
               })
         ),
-        updateFile: jest.fn((filePath, contents) => {
+        updateFile: jest.fn(async (filePath, contents, { version } = {}) => {
           if (filePath === failUpdateOf) {
-            return Promise.reject(new Error('Insufficient Storage'));
+            throw new Error('Insufficient Storage');
           }
           const write = () => {
+            if (version !== versionOf(filePath)) {
+              throw new FileChangedError();
+            }
             writeRemote(filePath, contents);
             backend.snapshots.push({ [path]: remote[path], [archivePath]: remote[archivePath] });
           };
           const held = backend.heldPushes[filePath];
-          if (held) {
-            delete backend.heldPushes[filePath];
-            if (held.arrived) {
-              write();
-            }
-            return new Promise((resolve) => {
-              held.release = () => {
-                if (!held.arrived) {
-                  write();
-                }
-                resolve();
-              };
-            });
+          if (!held) {
+            write();
+            return;
           }
-          write();
-          return Promise.resolve();
+          delete backend.heldPushes[filePath];
+          if (held.arrived) {
+            write();
+          }
+          await new Promise((resolve) => (held.release = resolve));
+          if (!held.arrived) {
+            write();
+          }
         }),
-        createFile: jest.fn((filePath, contents) => {
+        createFile: jest.fn(async (filePath, contents) => {
+          if (!missing(filePath)) {
+            throw new FileChangedError();
+          }
           writeRemote(filePath, contents);
-          return Promise.resolve();
         }),
       };
       return backend;
     };
 
-    // `files` are the loaded files: their contents, or `{ contents, isDirty }`.
+    // `files` are the loaded files: their contents, or
+    // `{ contents, isDirty, syncedContents }`. A file without unsynced
+    // changes was synced with its contents, one with unsynced changes with
+    // what the server has now.
     const createStoreWith = ({
       client = createBackend({}),
       files = {},
@@ -115,11 +124,17 @@ describe('sync back-end actions', () => {
         'files',
         Map(
           Object.entries(files).map(([filePath, file]) => {
-            const { contents, isDirty = false } =
-              typeof file === 'string' ? { contents: file } : file;
+            const {
+              contents,
+              isDirty = false,
+              syncedContents = isDirty ? client.remote[filePath] : contents,
+            } = typeof file === 'string' ? { contents: file } : file;
             return [
               filePath,
-              parseOrg(contents).set('isDirty', isDirty).set('lastSyncAt', lastSyncAt),
+              parseOrg(contents)
+                .set('isDirty', isDirty)
+                .set('syncedContents', syncedContents)
+                .set('lastSyncAt', lastSyncAt),
             ];
           })
         )
@@ -184,10 +199,10 @@ describe('sync back-end actions', () => {
     afterEach(() => jest.restoreAllMocks());
 
     it('archives into the remote archive file, not into an outdated local copy', async () => {
-      const client = createBackend(
-        { [path]: '* A\n* B\n', [archivePath]: '* Old\n* Archived in Emacs\n' },
-        { modifiedAt: { [archivePath]: afterLastSync } }
-      );
+      const client = createBackend({
+        [path]: '* A\n* B\n',
+        [archivePath]: '* Old\n* Archived in Emacs\n',
+      });
       const store = createStoreWith({
         client,
         files: { [path]: '* A\n* B\n', [archivePath]: '* Old\n' },
@@ -236,13 +251,16 @@ describe('sync back-end actions', () => {
     });
 
     it('does not archive when the archive file has unsynced changes and changed remotely', async () => {
-      const client = createBackend(
-        { [path]: '* A\n* B\n', [archivePath]: '* Archived in Emacs\n' },
-        { modifiedAt: { [archivePath]: afterLastSync } }
-      );
+      const client = createBackend({
+        [path]: '* A\n* B\n',
+        [archivePath]: '* Archived in Emacs\n',
+      });
       const store = createStoreWith({
         client,
-        files: { [path]: '* A\n* B\n', [archivePath]: { contents: '* Edited\n', isDirty: true } },
+        files: {
+          [path]: '* A\n* B\n',
+          [archivePath]: { contents: '* Edited\n', isDirty: true, syncedContents: '* Old\n' },
+        },
       });
 
       const archived = await store.dispatch(archiveHeader(path, headerId(store, 'A')));
@@ -562,7 +580,6 @@ describe('sync back-end actions', () => {
 
         const archiving = store.dispatch(archiveHeader(path, headerId(store, 'A')));
         await archivePushStarted(client);
-        const pushStartedAt = new Date();
         // The archive file is open and edited while the upload runs
         store.dispatch({ type: 'SET_PATH', path: archivePath });
         store.dispatch(updateHeaderTitle(headerId(store, 'Old', archivePath), 'Edited'));
@@ -580,9 +597,6 @@ describe('sync back-end actions', () => {
         expect(titlesIn(store, archivePath)).toEqual(['Edited']);
         // The store does not have what the server has: the sync of the
         // edit sees the pushed version as a change on the server and asks.
-        expect(
-          store.getState().org.present.getIn(['files', archivePath, 'lastSyncAt']).getTime()
-        ).toBeLessThan(pushStartedAt.getTime());
         expect(activePopup(store).get('type')).toEqual('sync-confirmation');
         expect(activePopup(store).getIn(['data', 'path'])).toEqual(archivePath);
         expect(pushedPaths(client)).toEqual([archivePath]);
@@ -601,12 +615,12 @@ describe('sync back-end actions', () => {
         // after it, arrive in the order in which they were sent.
         const heldPushes = [];
         const updateFile = client.updateFile.getMockImplementation();
-        client.updateFile.mockImplementation((filePath, contents) =>
+        client.updateFile.mockImplementation((filePath, contents, options) =>
           filePath === archivePath && (heldPushes.length || hasRemoteHeader(contents, 'A'))
             ? new Promise((resolve) =>
-                heldPushes.push(() => resolve(updateFile(filePath, contents)))
+                heldPushes.push(() => resolve(updateFile(filePath, contents, options)))
               )
-            : updateFile(filePath, contents)
+            : updateFile(filePath, contents, options)
         );
 
         const archiving = store.dispatch(archiveHeader(path, headerId(store, 'A')));
@@ -622,11 +636,40 @@ describe('sync back-end actions', () => {
         expect(client.remote[archivePath]).toMatch(/^\* Edited\n\n\* A\n/);
       });
 
+      it('keeps a change of the archive file that is made elsewhere right before the archive push', async () => {
+        const client = createBackend({ [path]: '* A\n* B\n', [archivePath]: '* Old\n' });
+        const finishArchivePush = client.holdNextPushOf(archivePath);
+        const store = createStoreWith({
+          client,
+          withLiveSync: true,
+          files: { [path]: '* A\n* B\n' },
+        });
+
+        const archiving = store.dispatch(archiveHeader(path, headerId(store, 'A')));
+        await archivePushStarted(client);
+        client.changeElsewhere(archivePath, '* Old\n* Archived in Emacs\n');
+        const shownMessages = [];
+        store.subscribe(() => shownMessages.push(loadingMessage(store)));
+        finishArchivePush();
+        await runFor(10);
+
+        expect(await archiving).toBe(false);
+        expect(shownMessages).toContain(`Not archived. ${archivePath} was changed elsewhere.`);
+        expect(client.remote[archivePath]).toEqual('* Old\n* Archived in Emacs\n');
+        expect(client.remote[path]).toEqual('* A\n* B\n');
+        expect(titlesIn(store, path)).toEqual(['A', 'B']);
+
+        // Archiving again starts with the changed file.
+        const archivingAgain = store.dispatch(archiveHeader(path, headerId(store, 'A')));
+        await runFor(10);
+        expect(await archivingAgain).toBe(true);
+        expect(titlesIn(store, archivePath)).toEqual(['Old', 'Archived in Emacs', 'A']);
+      });
+
       it('never pushes the source without the header when the archive push fails, also after a restart', async () => {
-        const modifiedAt = {};
         const client = createBackend(
           { [path]: '* A\n* B\n', [archivePath]: '* Old\n' },
-          { failUpdateOf: archivePath, modifiedAt }
+          { failUpdateOf: archivePath }
         );
         const store = createStoreWith({
           client,
@@ -640,8 +683,7 @@ describe('sync back-end actions', () => {
 
         // Another client changes the archive file, then organice syncs
         // all files, as on startup or with the sync button.
-        client.remote[archivePath] = '* Old\n* Archived elsewhere\n';
-        modifiedAt[archivePath] = new Date(Date.now() + 60000).toISOString();
+        client.changeElsewhere(archivePath, '* Old\n* Archived elsewhere\n');
         store.dispatch(sync({ forceAction: 'manual' }));
         await runFor(10);
 
@@ -677,10 +719,12 @@ describe('sync back-end actions', () => {
       const holdPushesOf = (client, filePath) => {
         const pushes = [];
         const updateFile = client.updateFile.getMockImplementation();
-        client.updateFile.mockImplementation((pushedPath, contents) =>
+        client.updateFile.mockImplementation((pushedPath, contents, options) =>
           pushedPath === filePath
-            ? new Promise((resolve) => pushes.push(() => resolve(updateFile(pushedPath, contents))))
-            : updateFile(pushedPath, contents)
+            ? new Promise((resolve) =>
+                pushes.push(() => resolve(updateFile(pushedPath, contents, options)))
+              )
+            : updateFile(pushedPath, contents, options)
         );
         return pushes;
       };
@@ -922,10 +966,10 @@ describe('sync back-end actions', () => {
         expect(client.remote[path]).toEqual('* A2\n* B\n');
         // The server refuses every push of the archive file after this one.
         const updateFile = client.updateFile.getMockImplementation();
-        client.updateFile.mockImplementation((filePath, contents) =>
+        client.updateFile.mockImplementation((filePath, contents, options) =>
           filePath === archivePath
             ? Promise.reject(new Error('Insufficient Storage'))
-            : updateFile(filePath, contents)
+            : updateFile(filePath, contents, options)
         );
         finishArchivePush();
         await runFor(10);
@@ -1344,7 +1388,7 @@ describe('sync back-end actions', () => {
           files: { [path]: '* A\n* B\n' },
         });
         // The archive file with the header arrives on the server, the
-        // answer takes longer than the 5 seconds of `lastSyncAt`.
+        // answer takes a while.
         const answerArchivePush = client.holdNextPushOf(archivePath, { arrived: true });
         const archiving = store.dispatch(archiveHeader(path, headerId(store, 'A')));
         await archivePushStarted(client);

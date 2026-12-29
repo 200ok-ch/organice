@@ -37,6 +37,12 @@ When there are updates to the changelog, you will be notified and see a 'gift' i
     - PR: https://github.com/200ok-ch/organice/pull/1164
 *** Unsaved changes in files that are not open are saved when organice starts or returns to the foreground
     - PR: https://github.com/200ok-ch/organice/pull/1164
+*** Changes made elsewhere while organice syncs are no longer overwritten: organice asks
+    - WebDAV servers on another domain need to allow the header =If-Match=.
+    - PR: https://github.com/200ok-ch/organice/pull/1172
+*** No more false sync conflicts when the clocks of server and device differ
+    - See https://github.com/200ok-ch/organice/issues/1125
+    - PR: https://github.com/200ok-ch/organice/pull/1172
 
 * [2026-12-14 Mon]
 ** Added
