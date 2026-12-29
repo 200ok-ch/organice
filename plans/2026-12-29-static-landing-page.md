@@ -83,6 +83,8 @@ public repository. Agreed with munen on 2026-12-29:
 - Pictures: new screenshots of organice with a Getting Things Done setup
   (inbox, next, projects, waiting, contexts), and the profile pictures of the
   quoted users, served from our server.
+- The text names no method: organice is not tied to Getting Things Done, the
+  screenshots only show one way to set it up.
 - The main buttons are the live demo and signing in. The App Store button
   follows when the app is released.
 
