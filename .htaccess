@@ -1,5 +1,5 @@
-# Upload this file by hand, CI does not deploy it. After a change, run
-# bin/test_htaccess.sh.
+# CI tests this file with bin/test_htaccess.sh and uploads it together with the
+# static pages (bin/compile_site_and_upload.sh).
 RewriteEngine On
 
 # The static landing page (site/), once it is uploaded. Only for `/` without a

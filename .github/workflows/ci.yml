@@ -135,7 +135,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.site != 'false' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - name: Install Hugo
@@ -193,13 +193,13 @@ jobs:
       - name: Record deployed commit in deployed-docs.sha
         run: ./bin/ci_upload_marker.sh deployed-docs.sha
 
-  # Uploads the pages only. Whether `/` shows the landing page is decided by
-  # .htaccess, which is uploaded by hand.
+  # Also uploads .htaccess, the server rules for the whole host. The `site` job
+  # tests them first.
   deploy-prod-site:
     if: needs.changes.outputs.site == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/master'
     needs: [changes, site]
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     concurrency: deploy-prod-site
     env:
       FTP_HOST: ${{ secrets.FTP_HOST }}
@@ -209,7 +209,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: Install dependencies
         run: ./bin/ci_install.sh sh -c 'apt-get update -yq && apt-get install -yq lftp hugo'
-      - name: Deploy static pages to https://organice.200ok.ch
+      - name: Deploy static pages and .htaccess to https://organice.200ok.ch
         run: ./bin/compile_site_and_upload.sh
       - name: Record deployed commit in deployed-site.sha
         run: ./bin/ci_upload_marker.sh deployed-site.sha
@@ -240,5 +240,5 @@ jobs:
         run: ./bin/compile_and_upload.sh
       - name: Deploy documentation to https://staging.organice.200ok.ch/documentation.html
         run: ./bin/compile_doc_and_upload.sh
-      - name: Deploy static pages to https://staging.organice.200ok.ch
+      - name: Deploy static pages and .htaccess to https://staging.organice.200ok.ch
         run: ./bin/compile_site_and_upload.sh

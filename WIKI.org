@@ -815,8 +815,8 @@ home-screen installs.
   app's styles and packages.
 - The script depends on the localStorage key =authenticatedSyncService=.
   An e2e test covers it.
-- The rules are in =.htaccess=, which is uploaded by hand.
-  =bin/test_htaccess.sh= tests them.
+- The rules are in =.htaccess=. CI tests them with
+  =bin/test_htaccess.sh= and deploys them with the pages.
 - Signed-out users who are already in the app see the welcome screen at
   =/= until they reload.
 

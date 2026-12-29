@@ -1215,9 +1215,9 @@ the repository decides who gets what:
   Dropbox or GitLab sign-in) and =/?captureFile=...= ([[#capture_templates][capturing]]).
 - As long as =home.html= does not exist, =/= shows the app.
 
-CI uploads the pages, but not =.htaccess=. After a change, run
-=bin/test_htaccess.sh= and upload the file by hand. To turn the landing
-page off, delete =home.html= on the server.
+CI tests =.htaccess= with =bin/test_htaccess.sh= and uploads it with the
+pages. To turn the landing page off, delete =home.html= on the server; the
+next deploy of the pages brings it back.
 
 * Contrib
   :PROPERTIES:

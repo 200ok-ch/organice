@@ -68,9 +68,8 @@ Agreed with munen on 2026-12-29:
 - `X-Robots-Tag: noindex` on the app's `index.html`. Not a meta tag: until
   the rule is live, `/` is the app, and a meta tag would remove
   the site from search results.
-- CI does not upload `.htaccess`; the copy in production is uploaded by hand
-  and older than the one in the repository. That stays as it is, so that the
-  switch is a step of its own.
+- CI uploads `.htaccess` after the pages. So far it was uploaded by hand, and
+  the copy in production was older than the one in the repository.
 
 ### CI
 
@@ -90,10 +89,9 @@ Agreed with munen on 2026-12-29:
 
 ## Go-live
 
-1. Merge. CI deploys the app and the site. `/` still serves the app, so
-   signed-out visitors see the welcome screen.
-2. Upload `.htaccess`. From then on `/` is the static page. Uploading the
-   previous `.htaccess` undoes it.
+1. Test on staging.
+2. Merge. CI deploys the app, the site and `.htaccess`; from then on `/` is
+   the static page. Deleting `home.html` on the server undoes it.
 3. Redirect https://200ok.ch/organice.html (a second landing page with the
    same text, repository `200ok.ch`) to https://organice.200ok.ch/.
 
