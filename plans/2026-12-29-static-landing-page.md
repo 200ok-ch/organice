@@ -80,6 +80,8 @@ public repository. Agreed with munen on 2026-12-29:
 - Not copied: the demo pictures (not covered by the MIT licence) and the
   plugins (jQuery, slick, AOS, fancyBox, which is GPL or paid, maps). A few
   lines of JavaScript open the menu on phones.
+- Pictures are lossless WebP in exactly the sizes shown, for 1x, 2x and 3x
+  (`bin/resize_site_images.sh`): lossy compression blurs thin coloured text.
 - Pictures: new screenshots of organice with a Getting Things Done setup
   (inbox, next, projects, waiting, contexts), and the profile pictures of the
   quoted users, served from our server.
