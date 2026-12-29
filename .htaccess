@@ -1,4 +1,18 @@
+# Upload this file by hand, CI does not deploy it. After a change, run
+# bin/test_htaccess.sh.
 RewriteEngine On
+
+# The static landing page (site/), once it is uploaded. Only for `/` without a
+# query string: `/?code=...` is the return from a Dropbox or GitLab sign-in and
+# `/?captureFile=...` a capture, both belong to the app.
+RewriteCond %{QUERY_STRING} ^$
+RewriteCond %{DOCUMENT_ROOT}/home.html -f
+RewriteRule ^$ /home.html [L]
+
+# The privacy policy used to be a page of the app.
+RewriteCond %{DOCUMENT_ROOT}/privacy-policy.html -f
+RewriteRule ^privacy-policy/?$ /privacy-policy.html [R=301,L]
+
 RewriteCond %{DOCUMENT_ROOT}%{REQUEST_URI} -f [OR]
 RewriteCond %{DOCUMENT_ROOT}%{REQUEST_URI} -d
 RewriteRule ^ - [L]
@@ -14,9 +28,17 @@ RewriteRule ^ /index.html [L]
   </IfModule>
 </FilesMatch>
 
-# Cache index.html with short expiration to allow updates
-<FilesMatch "index\.html$">
+# Cache pages with short expiration to allow updates
+<FilesMatch "^(index|home|privacy-policy)\.html$">
   <IfModule mod_headers.c>
     Header set Cache-Control "public, max-age=300, must-revalidate"
+  </IfModule>
+</FilesMatch>
+
+# The app is an empty page to search engines, the landing page is what they
+# should list. Not a meta tag in the app: without home.html, `/` is the app.
+<FilesMatch "^index\.html$">
+  <IfModule mod_headers.c>
+    Header set X-Robots-Tag "noindex"
   </IfModule>
 </FilesMatch>

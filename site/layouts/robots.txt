@@ -1,0 +1,6 @@
+{{- /* The app's pages are allowed: they answer with X-Robots-Tag: noindex
+(.htaccess), which search engines only see when they may load them. */ -}}
+User-agent: *
+Allow: /
+
+Sitemap: {{ "sitemap.xml" | absURL }}

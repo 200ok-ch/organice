@@ -1,0 +1,12 @@
+# The static pages of https://organice.200ok.ch. They share the directory on
+# the server with the app, see "Landing page" in README.org.
+baseURL = "https://organice.200ok.ch/"
+languageCode = "en"
+title = "organice"
+# /privacy-policy.html, next to the app's /documentation.html
+uglyURLs = true
+enableRobotsTXT = true
+disableKinds = ["taxonomy", "term", "section", "RSS"]
+
+[params]
+description = "Free and open source app for Org mode files on your phone and in the browser. Todos, agenda and notes, in sync with Dropbox, GitLab, Forgejo or WebDAV."

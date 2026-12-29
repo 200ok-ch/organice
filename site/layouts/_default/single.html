@@ -1,0 +1,9 @@
+{{ define "main" }}
+      <article>
+        <h1>{{ .Title }}</h1>
+        {{- with .Date }}
+        <p class="hint">Last updated: {{ .Format "January 2, 2006" }}</p>
+        {{- end }}
+        {{ .Content }}
+      </article>
+{{ end }}
