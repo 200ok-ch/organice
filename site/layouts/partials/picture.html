@@ -1,5 +1,12 @@
-{{- /* A screenshot in normal and double resolution: name, width, class, alt, lazy */ -}}
-{{- $image := resources.Get (printf "images/%s.png" .name) }}
-{{- $small := $image.Resize (printf "%dx webp" .width) }}
-{{- $large := $image.Resize (printf "%dx webp" (mul .width 2)) -}}
-<img class="{{ .class }}" src="{{ $small.RelPermalink }}" srcset="{{ $small.RelPermalink }} 1x, {{ $large.RelPermalink }} 2x" width="{{ $small.Width }}" height="{{ $small.Height }}" alt="{{ .alt }}"{{ if .lazy }} loading="lazy"{{ end }}>
+{{- /* A screenshot in normal, double and triple resolution, made by
+bin/resize_site_images.sh: name, width (without the frame), frame (width of
+the frame on both sides), class, alt, lazy */ -}}
+{{- $file := printf "images/sized/%s-%d@%%d.webp" .name .width }}
+{{- $one := resources.Get (printf $file 1) }}
+{{- $two := resources.Get (printf $file 2) }}
+{{- $three := resources.Get (printf $file 3) }}
+{{- if not (and $one $two $three) }}
+{{- errorf "No pictures for %s in width %d, run bin/resize_site_images.sh" .name .width }}
+{{- else -}}
+<img class="{{ .class }}" src="{{ $one.RelPermalink }}" srcset="{{ $one.RelPermalink }} 1x, {{ $two.RelPermalink }} 2x, {{ $three.RelPermalink }} 3x" width="{{ add $one.Width .frame }}" height="{{ add $one.Height .frame }}" alt="{{ .alt }}"{{ if .lazy }} loading="lazy"{{ end }}>
+{{- end }}
