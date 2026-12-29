@@ -7,7 +7,12 @@ import './stylesheet.css';
 import Header from '../Header';
 
 import * as orgActions from '../../../../actions/org';
-import { numSubheadersOfHeaderWithId, hasHeaderContent } from '../../../../lib/org_utils';
+import {
+  numSubheadersOfHeaderWithId,
+  hasHeaderContent,
+  isHeaderInPlace,
+} from '../../../../lib/org_utils';
+import { hapticImpact } from '../../../../lib/haptics';
 
 import _ from 'lodash';
 import classNames from 'classnames';
@@ -415,6 +420,8 @@ class HeaderList extends PureComponent {
       return;
     }
 
+    hapticImpact('medium');
+
     this.setState({
       draggingHeaderId: this.longPressCandidate.headerId,
       draggingStartY: this.longPressCandidate.startY,
@@ -472,6 +479,11 @@ class HeaderList extends PureComponent {
     }
 
     if (shouldPersist && draggingHeaderId && dropTargetHeaderId && dropPosition) {
+      // Vibrate only when the header really moves
+      const { headers } = this.props;
+      if (!isHeaderInPlace(headers, draggingHeaderId, dropTargetHeaderId, dropPosition)) {
+        hapticImpact('light');
+      }
       this.props.org.moveHeaderToPosition(draggingHeaderId, dropTargetHeaderId, dropPosition);
     }
 

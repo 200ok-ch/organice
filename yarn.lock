@@ -1369,6 +1369,11 @@
   dependencies:
     tslib "^2.1.0"
 
+"@capacitor/haptics@^9.0.0":
+  version "9.0.0"
+  resolved "https://registry.yarnpkg.com/@capacitor/haptics/-/haptics-9.0.0.tgz#370fafa449c1fe903c8949ecf7e65ac9c29a7c90"
+  integrity sha512-WQCYaUm8Mq84JeB7vhfnChZuNjSZsTMa8hYRNhsEVwPKCuToMx3kKe3E2l6p21PjA1eeaEpbG2WXIf3uXjhIbw==
+
 "@capacitor/ios@^9.0.0":
   version "9.0.0"
   resolved "https://registry.yarnpkg.com/@capacitor/ios/-/ios-9.0.0.tgz#00baf109cf3c5c009602d2e7c2c95743ce8db185"
